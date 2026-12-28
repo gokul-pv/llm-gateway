@@ -48,7 +48,7 @@ Each target is checked by something outside this project.
 | Target | Outside check | Status |
 |---|---|---|
 | Adds under **10 ms** at the 99th percentile (99 of 100 calls are faster) | Raw load-test output | **Partly.** Forwarding alone added about 1 ms at the median and under 6 ms at p99 in every run. Database, encryption and real network are not included. Full check: M5 |
-| Provider's bill never passes the cap (text calls) | The provider's own bill | **Passed against a pretend provider** that keeps its own bill, using SQLite. Postgres: first run outside the sandbox or in CI. Real bill: M3 |
+| Provider's bill never passes the cap (text calls) | The provider's own bill | **Passed against a pretend provider** that keeps its own bill, on SQLite and Postgres. Real bill: M3 |
 | OpenAI's library works with only the address and key changed | The unmodified library | **Passed** on example streams. Real providers: M2 |
 | Our chunks match OpenAI's format | OpenAI's published definition | **Passed** for streaming chunks. Other responses: M2 |
 | A planted fake key never appears in a log, error, trace or database dump | Text search over all of them | M1, then every CI run |

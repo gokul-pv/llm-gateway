@@ -12,8 +12,8 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
 | 0.1 | Plan, decisions, threat model | Architect | M | Done: this folder |
-| 0.2 | Experiments: delay, cap, compatibility, security | Backend | M | Done on SQLite: `uv run pytest` passes |
-| 0.3 | Run the cap tests on Postgres | Backend | S | `REQUIRE_POSTGRES=1 uv run pytest experiments/cap` passes |
+| 0.2 | Experiments: delay, cap, compatibility, security | Backend | M | Done: `uv run pytest` passes |
+| 0.3 | Run the cap tests on Postgres | Backend | S | Done 2026-12-28: `REQUIRE_POSTGRES=1 uv run pytest experiments/cap` passes |
 | 0.4 | Measure the delay of reserving in Postgres | Backend | S | Raw results saved; decision 4 updated |
 | 0.5 | GitHub repository with CI and branch protection | Platform | S | A pull request with a failing test cannot be merged, even by the owner |
 | 0.6 | Prove the secret scan | Security | S | A commit with a planted fake key is blocked on the laptop and in CI |

@@ -81,14 +81,17 @@ provider bills the whole answer even if the caller leaves, which is the worst ca
 | 120 mixed calls, 3 random orders | not run | 80% |
 | Gateway killed in the middle | not run | 90% |
 
+The percentages for our design come from the SQLite run. The same tests also **passed on
+Postgres 18** on 2026-12-28 (all 9 tests; glc was not part of that run). They check
+that the bill is between 50% and 100% of the cap. The exact percentages were not saved.
+To run them: `REQUIRE_POSTGRES=1 uv run pytest experiments/cap`.
+
 In the three bold rows glc refused nothing, so the percentage only depends on how many
 calls we sent. Raw data: [`results.jsonl`](cap/results.jsonl).
 
 **What it does not prove:**
 
-- **Our design ran on SQLite, not yet on Postgres.** Postgres could not start in the
-  restricted environment used here. The same tests are ready for it and run with
-  `REQUIRE_POSTGRES=1`.
+- **Speed.** We have not measured how long a reservation takes in Postgres (task M0.4).
 - glc's own limits on calls per minute were raised for this test. See
   [what we learned from glc](../docs/architecture/lessons-from-glc.md).
 - The upper limit for input tokens is an assumption until task M3.5 tests it.
