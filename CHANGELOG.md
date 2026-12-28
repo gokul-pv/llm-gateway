@@ -16,6 +16,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Plan for limits on use and for deleting an account, because anyone can sign up.
 - Backend base: control API and gateway start, check their settings and report their health.
 - Database changes that can be applied and undone, with tables for workspaces and keys.
+- First complete call: gateway key, spending cap, OpenAI-compatible provider, streaming.
+- Provider keys are locked with a key pair and tied to their owner.
 
 ### Fixed
 

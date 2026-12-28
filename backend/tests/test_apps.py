@@ -4,14 +4,17 @@ import urllib.error
 from urllib.parse import urlsplit
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
+from backend.shared.keys import private_key_text
 from experiments.common.processes import get_json, on_postgres, running_app
 
 DISCONNECT = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'"
-APPS = ["backend.control.app:app", "backend.gateway.app:app"]
+KEY = {"LLM_GATEWAY_DECRYPTION_KEY": private_key_text(X25519PrivateKey.generate())}
+APPS = [("backend.control.app:app", {}), ("backend.gateway.app:app", KEY)]
 
 
-@pytest.mark.parametrize("app", APPS)
+@pytest.mark.parametrize(("app", "extra"), APPS)
 @pytest.mark.parametrize(
     "settings",
     [
@@ -20,14 +23,14 @@ APPS = ["backend.control.app:app", "backend.gateway.app:app"]
         {"LLM_GATEWAY_DATABASE_URL": "postgresql://nobody@127.0.0.1:1/nothing"},
     ],
 )
-def test_a_wrong_setting_stops_startup(app, settings):
-    with pytest.raises(RuntimeError, match="stopped early"), running_app(app, **settings):
+def test_a_wrong_setting_stops_startup(app, extra, settings):
+    with pytest.raises(RuntimeError, match="stopped early"), running_app(app, **extra, **settings):
         pass
 
 
-@pytest.mark.parametrize("app", APPS)
-def test_health_follows_the_database(app, postgres_server, database_url):
-    with running_app(app, LLM_GATEWAY_DATABASE_URL=database_url) as url:
+@pytest.mark.parametrize(("app", "extra"), APPS)
+def test_health_follows_the_database(app, extra, postgres_server, database_url):
+    with running_app(app, LLM_GATEWAY_DATABASE_URL=database_url, **extra) as url:
         assert get_json(f"{url}/health") == {"status": "ok"}
 
         # Cut this test's own database off, as if it had gone down.

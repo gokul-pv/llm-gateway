@@ -1,6 +1,6 @@
 # Set up the project
 
-The product does not forward calls yet. This gets the tests and the two programs running.
+There is no login or page to add keys yet. This gets the tests and the two programs running.
 
 ## You need
 
@@ -46,7 +46,16 @@ uv run python -m backend.migrations.run upgrade head
 uv run uvicorn backend.control.app:app --port 8001
 ```
 
-The gateway is `backend.gateway.app:app`. Both answer `GET /health`: 200 when they reach
+The gateway also needs the half of the key pair that opens provider keys. Make one, and give it to
+the gateway only: the control API and the database changes refuse to run with it.
+
+```bash
+LLM_GATEWAY_DECRYPTION_KEY="$(uv run python -m backend.shared.keys)" \
+  uv run uvicorn backend.gateway.app:app --port 8002
+```
+
+This makes a new key at every start, which is enough for a look. Stored provider keys open only
+with the key they were locked for. Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes.
 

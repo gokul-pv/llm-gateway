@@ -10,7 +10,11 @@ from backend.migrations.run import config
 FILL = """
 WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
      p AS (INSERT INTO provider_keys (workspace_id, provider, encrypted_key)
-           SELECT id, 'openai', '\\x00' FROM w)
+           SELECT id, 'openai', '\\x00' FROM w RETURNING id, workspace_id),
+     b AS (INSERT INTO budgets (provider_key_id, workspace_id, cap_nanos)
+           SELECT id, workspace_id, 100 FROM p RETURNING provider_key_id, workspace_id),
+     r AS (INSERT INTO reservations (provider_key_id, workspace_id, amount_nanos)
+           SELECT provider_key_id, workspace_id, 10 FROM b)
 INSERT INTO gateway_keys (workspace_id, name, key_hash)
 SELECT id, 'my app', sha256('fake-key') FROM w
 """
@@ -69,6 +73,7 @@ def test_deleting_a_workspace_deletes_its_keys(database_url):
         try:
             return await connection.fetchval(
                 "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
+                " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM reservations)"
             )
         finally:
             await connection.close()

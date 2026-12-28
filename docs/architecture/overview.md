@@ -1,6 +1,7 @@
 # Architecture
 
-**Status: design. Only the experiments exist today.**
+**Status: the gateway makes a complete call to an OpenAI-compatible provider, tested with a
+pretend one. Login, the web page and the other providers are still a design.**
 
 ```mermaid
 flowchart LR
@@ -33,7 +34,7 @@ provider keys, because it has no right to decrypt them.
 
 1. **Check the gateway key.** Look up its hash. Unknown key: stop.
 2. **Read the request once** into a strict object.
-3. **Find the provider key.** Decrypt it, or use the copy in memory (at most 5 minutes old).
+3. **Find the provider key.** Decrypt it for this call. With a key service (M6), a copy stays in memory for at most 5 minutes.
 4. **Reserve** the most this call can cost. Does not fit under the cap: stop with a clear error.
 5. **Translate and send.** The provider's address comes from our own list.
 6. **Pass the answer back** piece by piece, translated to OpenAI's format.
@@ -49,7 +50,7 @@ Steps 1 to 4 happen before anything costs money.
 > spent + reserved + the most this call can cost ≤ cap
 
 One database statement does both the check and the reservation, so two calls cannot
-both take the last of the money. See [`ledger.py`](../../experiments/cap/ledger.py).
+both take the last of the money. See [`ledger.py`](../../backend/gateway/ledger.py).
 
 - **Most it can cost** = bytes of input × input price + output limit × output price.
   We assume a token covers at least one byte, so bytes are a safe upper limit for text.
@@ -70,16 +71,34 @@ page must say this. A cap set at the provider as well is a good second barrier.
 |---|---|
 | `users`, `sessions` | GitHub user id; hash of the session token |
 | `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
-| `provider_keys` | Encrypted key, last four characters, free or paid |
+| `provider_keys` | One per provider: encrypted key, last four characters, free or paid |
 | `gateway_keys` | One per app: its name and a hash. The key is shown once |
 | `fallbacks` | The backup a user chose for a model |
 | `budgets`, `reservations` | Cap, spent, reserved; one row per open call |
 | `calls` | App, provider, each try, time, model, tokens, cost, delay. **Never the prompt or the answer** |
-| `prices` | Price and the date from which it applies |
+| `prices` | Price for a million tokens; later also the date from which it applies |
 | `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change; the app can add entries but not change them |
 
-Every table has a `workspace_id` from the first day. Adding it later would mean
+Every table except `prices` has a `workspace_id` from the first day. Adding it later would mean
 changing every query.
+
+## Libraries
+
+We use the common Python choice for each job, and write our own only where a test showed why.
+
+| Job | Library |
+|---|---|
+| Control API | FastAPI |
+| Forwarding | Starlette, which FastAPI is built on, and `httpx2` |
+| Checking input, provider answers and settings | Pydantic |
+| Database | `asyncpg` with plain SQL. The cap depends on one exact statement, so we want to see it |
+| Database changes | Alembic |
+| Encryption | `cryptography` |
+| Tests, format, types, packages | pytest, Ruff, mypy, uv |
+
+**Not used: `pydantic-settings`.** It accepted a misspelled setting name without a word
+(tried 2026-12-28), and a misspelled setting must stop the program. A few lines on top of
+Pydantic do that.
 
 ## Design patterns used, and why
 

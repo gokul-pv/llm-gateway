@@ -1,0 +1,230 @@
+"""One call from start to end. Everything up to the reservation is free of charge.
+
+1. Check the gateway key.      4. Reserve the most the call can cost.
+2. Read the request once.      5. Send it, and pass the answer back.
+3. Find the key and price.     6. Settle with the real cost.
+"""
+
+import asyncio
+import contextlib
+import json
+import logging
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from typing import Annotated
+from uuid import UUID
+
+import asyncpg
+import httpx2
+from cryptography.exceptions import InvalidTag
+from pydantic import BaseModel, Field, SecretStr, ValidationError
+from starlette.requests import Request
+from starlette.responses import Response, StreamingResponse
+from starlette.types import Receive, Scope, Send
+
+from backend.gateway.errors import Refusal, error_body
+from backend.gateway.ledger import DATABASE_LIMIT, Ledger, Price
+from backend.gateway.providers import ADDRESSES
+from backend.gateway.request import read_request
+from backend.shared.keys import hash_gateway_key, open_provider_key
+
+log = logging.getLogger(__name__)
+
+FIND_ROUTE = """
+SELECT k.id, k.encrypted_key, p.input_nanos_per_million, p.output_nanos_per_million
+FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
+WHERE k.workspace_id = $1 AND k.provider = $2
+"""
+
+
+class Usage(BaseModel):
+    prompt_tokens: Annotated[int, Field(ge=0)]
+    completion_tokens: Annotated[int, Field(ge=0)]
+
+
+class Answer(BaseModel):
+    """The parts we read from a provider's answer, or from one piece of a stream."""
+
+    choices: list | None = None
+    usage: Usage | None = None
+    error: object = None  # some providers report an error inside a 200 answer
+
+
+def read_answer(data: bytes) -> Answer | None:
+    try:
+        return Answer.model_validate_json(data)
+    except ValidationError:
+        return None  # the cost stays unknown, so the call is charged in full
+
+
+@dataclass(frozen=True)
+class Reserved:
+    ledger: Ledger
+    id: UUID
+    price: Price
+
+    async def settle(self, usage: Usage | None) -> None:
+        cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens) if usage else None
+        await self.ledger.settle(self.id, cost)
+
+
+@contextlib.asynccontextmanager
+async def needs_database() -> AsyncIterator[None]:
+    """If the database does not answer we cannot check the cap, so we refuse."""
+    try:
+        async with asyncio.timeout(DATABASE_LIMIT):
+            yield
+    except Exception as problem:
+        log.error("database unavailable: %s", type(problem).__name__)
+        message = "The gateway cannot check the spending cap right now. Please try again."
+        raise Refusal(503, "database_unavailable", message) from None
+
+
+async def find_workspace(pool: asyncpg.Pool, request: Request) -> UUID:
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    found = None
+    if scheme.lower() == "bearer" and key:
+        async with needs_database():
+            found = await pool.fetchval(
+                "SELECT workspace_id FROM gateway_keys WHERE key_hash = $1", hash_gateway_key(key)
+            )
+    if not found:
+        raise Refusal(401, "invalid_api_key", "This gateway key is missing or not valid.")
+    return found
+
+
+async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID, SecretStr, Price]:
+    """The stored key that pays for this model, and the model's price."""
+    provider, _, model = name.partition("/")
+    if provider not in ADDRESSES or not model:
+        message = "Write the model as provider/model. Known providers: " + ", ".join(ADDRESSES)
+        raise Refusal(404, "model_not_found", message)
+    async with needs_database():
+        row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
+    if not row:
+        raise Refusal(404, "provider_key_missing", f"There is no stored key for {provider}.")
+    if row["input_nanos_per_million"] is None:
+        message = f"We have no price for {name}, so its cost cannot be limited."
+        raise Refusal(400, "model_without_price", message)
+    try:
+        key = open_provider_key(
+            request.app.state.private_key, workspace, provider, row["encrypted_key"]
+        )
+    except InvalidTag:
+        log.error("provider key %s does not open", row["id"])
+        message = "The stored provider key cannot be read. Please add it again."
+        raise Refusal(500, "provider_key_unreadable", message) from None
+    price = Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
+    return row["id"], key, price
+
+
+async def completions(request: Request) -> Response:
+    state = request.app.state
+    workspace = await find_workspace(state.pool, request)
+    asked = read_request(await request.body())
+    key_id, key, price = await find_route(request, workspace, asked.model)
+    provider, _, model = asked.model.partition("/")
+    body = asked.for_provider(model)
+
+    # We assume that a token covers at least one byte, so the bytes we send are a safe upper
+    # limit for input tokens. This holds for text only; request.py allows nothing else.
+    async with needs_database():
+        found = await state.ledger.reserve(key_id, price.cost(len(body), asked.max_output))
+    if not found:
+        message = "This call could go over the spending cap, so it was not sent."
+        raise Refusal(402, "spending_cap_reached", message)
+    reserved = Reserved(state.ledger, found, price)
+
+    headers = {
+        "Authorization": f"Bearer {key.get_secret_value()}",
+        "Content-Type": "application/json",
+    }
+    url = f"{ADDRESSES[provider]}/chat/completions"
+    try:
+        answer = await state.client.send(
+            state.client.build_request("POST", url, content=body, headers=headers), stream=True
+        )
+        if answer.status_code == 200 and asked.stream:
+            return Relay(answer, reserved, show_usage=asked.stream_options.include_usage)
+        try:
+            content = await answer.aread()
+        finally:
+            await answer.aclose()
+    except httpx2.TimeoutException:
+        await reserved.settle(None)
+        raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
+    except httpx2.HTTPError as problem:
+        # Only the type: the text of some errors contains the header with the key.
+        log.warning("%s failed: %s", provider, type(problem).__name__)
+        await reserved.settle(None)
+        raise Refusal(502, "provider_failed", f"The connection to {provider} failed.") from None
+
+    read = read_answer(content) if answer.status_code == 200 else None
+    await reserved.settle(read.usage if read else None)
+    if read and read.error:
+        raise Refusal(502, "provider_failed", f"{provider} reported an error.")
+    if answer.status_code != 200:
+        # Not the provider's own text: it can contain a part of the key.
+        message = f"{provider} refused the call with status {answer.status_code}."
+        raise Refusal(502, "provider_failed", message)
+    return Response(content, media_type="application/json")
+
+
+async def lines(answer: httpx2.Response) -> AsyncIterator[bytes]:
+    """Split only where the format says so.
+
+    The client's own aiter_lines also splits at rare characters such as U+2028, which may
+    stand inside an event.
+    """
+    rest = b""
+    async for part in answer.aiter_bytes():
+        *whole, rest = (rest + part).split(b"\n")
+        for line in whole:
+            yield line.removesuffix(b"\r")
+    if rest:
+        yield rest
+
+
+class Relay(StreamingResponse):
+    """Passes a stream on. However it ends, the provider call is closed and settled."""
+
+    def __init__(self, answer: httpx2.Response, reserved: Reserved, show_usage: bool):
+        super().__init__(self.events(), media_type="text/event-stream")
+        self.answer = answer
+        self.reserved = reserved
+        self.show_usage = show_usage
+        self.usage: Usage | None = None
+        self.finished = False
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # A count from an unfinished stream can be too low, so we do not trust it.
+            try:
+                await self.reserved.settle(self.usage if self.finished else None)
+            finally:
+                await self.answer.aclose()
+
+    async def events(self) -> AsyncIterator[bytes]:
+        try:
+            async for line in lines(self.answer):
+                if not line.startswith(b"data:"):
+                    continue
+                data = line.removeprefix(b"data:").strip()
+                if data == b"[DONE]":
+                    self.finished = True
+                elif piece := read_answer(data):
+                    if piece.error:
+                        break  # our own error follows; the provider's can contain the key
+                    self.usage = piece.usage or self.usage
+                    if piece.usage and not piece.choices and not self.show_usage:
+                        continue  # the app did not ask for it and may not expect it
+                yield b"data: " + data + b"\n\n"
+        except httpx2.HTTPError as problem:
+            log.warning("a stream broke: %s", type(problem).__name__)
+        if not self.finished:
+            # No [DONE]: a cut answer must not look complete.
+            message = "The provider stopped before the answer was complete."
+            error = error_body("api_error", "provider_failed", message)
+            yield b"data: " + json.dumps(error).encode() + b"\n\n"

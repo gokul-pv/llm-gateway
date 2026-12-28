@@ -1,8 +1,8 @@
 # Rules for coding agents
 
 An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spending caps
-that hold. The product is in `backend/`, and it is only a base so far: two programs that start,
-and the first tables. `experiments/` holds the tests behind the design, not product code.
+that hold. The product is in `backend/`. The gateway makes complete calls to an
+OpenAI-compatible provider; there is no login or web page yet. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first
 
@@ -51,7 +51,8 @@ test, security control, clear error or audit entry.
 3. Only one open branch at a time may add a database change.
 4. No load or speed test while another session is working.
 5. Start no new task while two branches wait for the owner's review.
-6. End with a commit, the text for the pull request and a list of what you did **not** check. The owner pushes and merges.
+6. One pull request is enough whenever one can do the job. Small fixes, documents and test evidence go into the branch of the task. Split only when sessions work at the same time or one part must be merged first.
+7. End with a commit, the text for the pull request and a list of what you did **not** check. The owner pushes and merges.
 
 ## Always
 

@@ -3,7 +3,7 @@
 Rule: **when we are not sure that a call is allowed and affordable, we refuse it.**
 A refused call is annoying. An uncapped one can cost real money.
 
-Rows marked "tested" were tested in the experiments, not in the product.
+"Tested" means in the product, against a pretend provider. "Experiment" means tested only there.
 
 | What fails | What the gateway does | What the caller sees | Status |
 |---|---|---|---|
@@ -12,11 +12,11 @@ Rows marked "tested" were tested in the experiments, not in the product.
 | The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Planned, M1 |
 | Provider fails **in the middle** of a stream | Does not retry: the caller already has part of an answer | An error event and no `[DONE]`; OpenAI's library raises an error | Tested |
 | Caller leaves mid-stream | Closes the provider call and charges the full reservation | - | Tested |
-| Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested |
-| Postgres is down | Refuses all calls. The cap cannot be checked | 503 with "try again" | Planned, M3 |
-| Key service is down | Uses keys already in memory for up to 5 minutes, then refuses | Nothing, then 503 | Planned, M1 |
-| Provider is slow | Gives up after a time limit for each phase | 504 | Planned, M2 |
-| A model has no known price | Refuses it on a paid key | An error naming the model | Planned, M3 |
+| Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested, except the charge after 15 minutes (experiment) |
+| Postgres is down | Refuses all calls. The cap cannot be checked | 503 with "try again" | Tested |
+| Key service is down | Uses keys already in memory for up to 5 minutes, then refuses | Nothing, then 503 | Planned, M6. There is no key service before that |
+| Provider is slow | Gives up after a time limit for each phase | 504 | Built, not tested |
+| A model has no known price | Refuses it on a paid key | An error naming the model | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 
 ## Two details that are easy to miss
@@ -29,7 +29,7 @@ Clients ignore these.
 
 **A failed call may still cost money.** If the connection breaks after sending, we
 cannot know whether the provider billed it, so we charge it. If the connection was
-never opened, nothing was sent and the reservation is released. The experiment does
+never opened, nothing was sent and the reservation is released. The gateway does
 not make this distinction yet and charges both. That is task M3.4.
 
 ## Redis
