@@ -57,7 +57,18 @@ def remove_cookie(response: Response, settings: ControlSettings, name: str) -> N
 
 
 def read_cookie(request: HTTPConnection, name: str) -> str:
-    return request.cookies.get(cookie_name(request.app.state.settings, name), "")
+    """Compare the exact name, as the browser did when it accepted the cookie.
+
+    Starlette's request.cookies also removes odd bytes such as 0xA0 around a name. Another
+    subdomain could then set a cookie that the browser accepts and we take for "__Host-".
+    """
+    wanted = cookie_name(request.app.state.settings, name)
+    for header in request.headers.getlist("cookie"):
+        for pair in header.split(";"):
+            found, _, value = pair.partition("=")
+            if found.strip(" \t") == wanted:
+                return value.strip(" \t")
+    return ""
 
 
 def hash_token(token: str) -> bytes:

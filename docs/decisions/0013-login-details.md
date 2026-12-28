@@ -32,6 +32,9 @@ login is fixed, so a link cannot send them elsewhere.
 
 Over HTTPS the cookie names start with `__Host-`. A browser accepts such a cookie only from our exact
 address, not from another subdomain ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes)).
+We read these cookies ourselves, because the framework's reader removes some odd bytes around a name.
+With it, another subdomain could plant a cookie that the browser accepts and we take for ours
+([this kind of attack](https://portswigger.net/research/cookie-chaos-how-to-bypass-host-and-secure-cookie-prefixes)).
 
 A user has one workspace, and `users.workspace_id` points to it. Two first logins at the same moment
 wait for each other, so they cannot make two.

@@ -1,6 +1,7 @@
 """Sign in, stay signed in and sign out, against a pretend GitHub."""
 
 import asyncio
+import http.client
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -289,29 +290,66 @@ def test_a_change_from_another_website_is_refused(world, origin):
     assert browser.me().status_code == 200
 
 
-def test_cookies_are_locked_down(world):
-    public = "https://gateway.example.com"
-    with running_app(
-        "backend.tests.pretend_control:app", 1, **settings(world.database, world.github, public)
-    ) as url:
-        answer = httpx2.get(f"{url}/login/github")
-        attempt = answer.headers["set-cookie"]
-        back = httpx2.get(answer.headers["location"], headers={"X-Person": "ann"})
-        answer = httpx2.get(
-            back.headers["location"].replace(public, url),
-            headers={"Cookie": attempt.partition(";")[0]},
-        )
-        session = answer.headers.get_list("set-cookie")[0]
-        assert "planted" not in session
-        for cookie, name, seconds in [(attempt, "login", 600), (session, "session", 86400)]:
-            assert cookie.startswith(f"__Host-{name}=")
-            assert {part.strip().lower() for part in cookie.split(";")[1:]} == {
-                "httponly",
-                "secure",
-                "samesite=lax",
-                "path=/",
-                f"max-age={seconds}",
-            }
+HTTPS = "https://gateway.example.com"
+
+
+@pytest.fixture(scope="module")
+def https_url(world) -> Iterator[str]:
+    """The control API as it runs behind HTTPS, where the cookies have their strict names."""
+    values = settings(world.database, world.github, HTTPS)
+    with running_app("backend.tests.pretend_control:app", 1, **values) as url:
+        yield url
+
+
+def https_cookies(url: str, person: str) -> tuple[str, str]:
+    """Sign in, and return both cookies as the server sent them."""
+    answer = httpx2.get(f"{url}/login/github")
+    attempt = answer.headers["set-cookie"]
+    back = httpx2.get(answer.headers["location"], headers={"X-Person": person})
+    answer = httpx2.get(
+        back.headers["location"].replace(HTTPS, url),
+        headers={"Cookie": attempt.partition(";")[0]},
+    )
+    return attempt, answer.headers.get_list("set-cookie")[0]
+
+
+def test_cookies_are_locked_down(https_url):
+    attempt, session = https_cookies(https_url, "ann")
+    for cookie, name, seconds in [(attempt, "login", 600), (session, "session", 86400)]:
+        assert cookie.startswith(f"__Host-{name}=")
+        assert {part.strip().lower() for part in cookie.split(";")[1:]} == {
+            "httponly",
+            "secure",
+            "samesite=lax",
+            "path=/",
+            f"max-age={seconds}",
+        }
+
+
+@pytest.mark.parametrize("odd", ["\xa0", "\x85", "\x1c"])
+def test_another_subdomain_cannot_plant_a_cookie(https_url, odd):
+    """A browser does not see "__Host-" behind an odd byte, so it accepts such a cookie from
+    evil.example.com. We must not read it as ours, for a session or for a started login."""
+
+    def get(path: str, cookie: str) -> int:
+        # Not httpx2: this sends the odd byte exactly as it is.
+        connection = http.client.HTTPConnection(urlsplit(https_url).netloc, timeout=10)
+        try:
+            connection.request("GET", path, headers={"Cookie": cookie})
+            return connection.getresponse().status
+        finally:
+            connection.close()
+
+    attacker = https_cookies(https_url, "ben")[1].partition(";")[0]
+    assert get("/me", attacker) == 200
+    assert get("/me", odd + attacker) in (400, 401)
+
+    answer = httpx2.get(f"{https_url}/login/github")
+    attempt = answer.headers["set-cookie"].partition(";")[0]
+    back = httpx2.get(answer.headers["location"], headers={"X-Person": "ben"})
+    way_back = back.headers["location"].removeprefix(HTTPS)
+    assert get(way_back, odd + attempt) == 400
+    assert get(way_back, attempt) == 303  # the same without the odd byte works
 
 
 def test_no_secret_in_logs_errors_or_the_database(database_url, github, capfd):
