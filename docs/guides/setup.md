@@ -1,0 +1,52 @@
+# Set up the project
+
+There is no product to run yet. This gets the experiments running.
+
+## You need
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python.
+- PostgreSQL, for the complete spending-cap tests. We expect any supported version to work, but have not tested this yet. `initdb` and `postgres` must be on your `PATH`. Without them, those tests are skipped.
+
+## Steps
+
+```bash
+uv sync
+uv run pytest
+```
+
+The tests start their own empty Postgres in a temporary folder and remove it afterwards.
+They do not touch a Postgres that you already run.
+
+The compatibility test downloads OpenAI's API definition once (about 6 MB) and checks it against a fixed hash.
+
+## Before your first commit
+
+```bash
+uv run pre-commit install
+```
+
+From then on, each commit is checked for secrets, formatting, code problems, types and
+the form of its message.
+
+## If something goes wrong
+
+| Message | Do this |
+|---|---|
+| `Postgres cannot start here` | Read the reason after it. Often `initdb` is not on the `PATH` |
+| `no free shared-memory slot` | See [below](#no-free-shared-memory-slot) |
+| `set GLC_PATH to a glc checkout` | Nothing. These tests compare with another project and are optional |
+| `invalid peer certificate` during `uv sync` | Your network may replace certificates. Point `SSL_CERT_FILE` to your certificate file. Do not switch checking off |
+
+### No free shared-memory slot
+
+Every Postgres server needs one small piece of shared memory, and macOS allows only a
+few in total. Crashed programs can leave theirs behind. To see the limit and what is
+in use:
+
+```bash
+sysctl kern.sysv.shmmni; ipcs -m -a
+```
+
+`NATTCH` is the number of programs using a piece. A piece with 0 is probably left over.
+Before removing one with `ipcrm -m <ID>`, check that the program that made it (`CPID`)
+is no longer running. A restart of the computer also clears them all.

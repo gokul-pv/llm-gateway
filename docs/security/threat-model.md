@@ -1,0 +1,67 @@
+# Threat model: the life of a provider key
+
+A provider key can spend its owner's money until someone cancels it. This page
+follows one key from the browser to the provider and asks at each step: who could
+steal it, and what stops them?
+
+**Status: design.** The "Built in" column names the milestone. Nothing here is in a
+product yet.
+
+## Step by step
+
+| # | Where the key is | Who could take it | What stops them | Built in |
+|---|---|---|---|---|
+| 1 | Typed into the web page | A malicious script on the page | Strict content security policy; no outside scripts; field is never filled again | M4 |
+| 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address | M1 |
+| 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
+| 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the master key is in the key service, not in the database | M1 |
+| 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
+| 6 | In the gateway's memory | Someone who breaks into the gateway | Kept 5 minutes at most; container without a shell, read-only and not root | M1, M6 |
+| 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
+| 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; planted-key search in CI | M1 |
+| 9 | After the user deletes it | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
+
+**The remaining weak point is step 6.** The gateway must hold the key to use it. Someone
+who fully controls a running gateway can read the keys it uses. We can make this
+harder, limit how many keys are exposed, and notice it. We cannot make it impossible.
+
+## Other attacks, by type
+
+This uses STRIDE, a common checklist of six kinds of attack.
+
+| Type | Example here | Answer |
+|---|---|---|
+| Pretending to be someone | Guessing or stealing a gateway key | 256 random bits; stored as a hash; can be cancelled at once |
+| | Tricking someone during GitHub login | `state` and PKCE, which [GitHub strongly recommends](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) |
+| Changing data | Another website acting as the user | `SameSite` cookies and an origin check |
+| Denying an action | "I did not raise that cap" | Audit log that the app can add to but not change |
+| Leaking data | One customer seeing another's data | `workspace_id` in every query, database row rules as a second barrier, tests with two customers |
+| | Prompts in our database | We do not store them |
+| Blocking the service | One user sending huge or endless requests | Limits on size, time and open calls per key |
+| Gaining rights | A member acting as an owner | Rights checked on the server for each route |
+
+We ask GitHub for **no scopes**, which means [public information only](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps).
+A stolen GitHub token from us could not touch anyone's code.
+
+## Encryption in simple words
+
+Each provider key is locked with its own small key (a *data key*). That small key is
+locked by a master key that never leaves the cloud's key service. This is called
+*envelope encryption*. The owner's id is part of the lock
+([encryption context](https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html)).
+
+On a developer's laptop, a local master key replaces the cloud service. The program
+refuses to start in production with it.
+
+## Attacks through the build
+
+Real gateways were attacked this way twice in 2026; see [cases 6 and 7](lessons-from-incidents.md#6-poisoned-packages-march-2026).
+
+## Not covered
+
+- A user's own infected computer.
+- A provider that is itself broken into.
+- Dishonest cloud staff.
+- Prompt injection. The gateway passes text along and does not act on it.
+
+*Outside facts checked on 2026-12-28.*
