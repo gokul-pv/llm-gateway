@@ -39,6 +39,9 @@ provider keys, because it has no right to decrypt them.
 6. **Pass the answer back** piece by piece, translated to OpenAI's format.
 7. **Settle:** replace the reservation with the real cost.
 
+If the provider fails before step 6 and the user chose a backup, steps 3 to 5 run once more
+for the backup, with a reservation of its own ([rules](../decisions/0011-failover.md)).
+
 Steps 1 to 4 happen before anything costs money.
 
 ## How the spending cap holds
@@ -68,11 +71,12 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `users`, `sessions` | GitHub user id; hash of the session token |
 | `workspaces`, `members` | Owner of everything below. One person at first, teams later |
 | `provider_keys` | Encrypted key, last four characters, free or paid |
-| `gateway_keys` | Hash only; the key is shown once |
+| `gateway_keys` | One per app: its name and a hash. The key is shown once |
+| `fallbacks` | The backup a user chose for a model |
 | `budgets`, `reservations` | Cap, spent, reserved; one row per open call |
-| `calls` | Time, model, tokens, cost, delay. **Never the prompt or the answer** |
+| `calls` | App, provider, each try, time, model, tokens, cost, delay. **Never the prompt or the answer** |
 | `prices` | Price and the date from which it applies |
-| `audit_log` | Who added, changed or removed a key or cap |
+| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change; the app can add entries but not change them |
 
 Every table has a `workspace_id` from the first day. Adding it later would mean
 changing every query.

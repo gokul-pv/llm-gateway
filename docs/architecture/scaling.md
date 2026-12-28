@@ -10,13 +10,14 @@ the load tests in M5.
 |---|---|---|
 | More gateway copies, added automatically | CPU above 60%, or open streams near the limit | Built in from M6; the gateway keeps no state |
 | `aiohttp` or a compiled gateway for the busiest path | Gateway CPU is a real part of the cost | `aiohttp` used about a third less CPU in our test, but its slowest streams were slower |
-| Budgets in Redis, copied to Postgres | Reserving takes over 5 ms at p99, or one key passes 200 calls per second | Two sources of truth about money is a serious cost |
+| Budgets in Redis, copied to Postgres | Reserving takes over 5 ms at p99 on the development server, or in production | Two sources of truth about money is a serious cost |
 | `calls` split by month, old data in object storage | Table above 100 million rows | One table is easier |
 | Several regions | Users far away see over 100 ms extra | Budgets must then be divided between regions |
 | Abuse protection and sign-up limits | Opening to the public | Invitation only at first |
 
-**The first limit will probably be one busy key.** All calls on one key update the same
-budget row, and they queue for it. More gateway copies do not help. The first answer
+**One busy key will be a limit at some point.** All calls on one key update the same
+budget row, and they queue for it. On a laptop this was not a problem up to 200 calls per
+second, and the most we reached was about 5,200 ([measurement](../../experiments/README.md#2-spending-cap)). More gateway copies do not help. The first answer
 is to split a budget into several parts; the second is Redis.
 
 **Capacity.** In our test, a stream of 20 pieces used about 3.5 ms of CPU, so one process

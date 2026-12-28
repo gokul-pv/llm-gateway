@@ -91,10 +91,39 @@ calls we sent. Raw data: [`results.jsonl`](cap/results.jsonl).
 
 **What it does not prove:**
 
-- **Speed.** We have not measured how long a reservation takes in Postgres (task M0.4).
 - glc's own limits on calls per minute were raised for this test. See
   [what we learned from glc](../docs/architecture/lessons-from-glc.md).
 - The upper limit for input tokens is an assumption until task M3.5 tests it.
+
+### How long does a reservation take?
+
+```bash
+uv run python -m experiments.cap.speed
+```
+
+**Method.** Calls start on a fixed schedule. Each one reserves, waits as if a provider
+answered, and settles. The table already holds 100,000 old calls. Three rounds in mixed order,
+Postgres 18 on the same laptop, one gateway process with 10 connections.
+
+| Reserving, in milliseconds | p50 | p99 | p99 in single rounds |
+|---|---|---|---|
+| 100 calls per second, 100 keys | 1.2 | 3.6 | 2.6 to 11.7 |
+| 100 calls per second, one key | 1.2 | 5.3 | 5.2 to 6.0 |
+| 200 calls per second, one key | 1.0 | 3.1 | 3.1 to 3.7 |
+| 400 calls per second, one key | 0.9 | 10.8 | 5.9 to 25.7 |
+| *Comparison:* only read | 0.7 | 1.4 | 1.2 to 4.2 |
+| *Comparison:* do not wait for the disk | 1.0 | 3.6 | 3.1 to 7.2 |
+
+Settling takes about as long, but with streaming the caller already has the answer by then. One key reached at
+most about 5,200 calls per second. Raw data: [`speed.json`](cap/speed.json).
+
+**What it means.** A typical call waits about 1 ms. The slowest 1% are around our limit of
+5 ms and change a lot between rounds, so **this does not settle the question**. Neither
+queueing for one key nor waiting for the disk explains them clearly.
+
+**What it does not prove.** Laptop, database and test shared 8 GB of memory. In the
+cloud, the database is on another machine, which adds a network trip. We repeat this on
+the development server (task M0.7).
 
 ## 3. Compatibility
 

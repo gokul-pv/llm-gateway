@@ -16,7 +16,7 @@ becomes the one place that holds every key. So it has to be safe first.
 
 | Question | Result | Still open |
 |---|---|---|
-| Is Python fast enough? | Forwarding added about 1 ms at the median and 1 to 3 ms at p99 | Database, encryption and real network |
+| Is Python fast enough? | Forwarding added about 1 ms at the median and 1 to 3 ms at p99. Reserving in Postgres added about 1 ms more, but 3 to 11 ms at p99 | The slowest database calls, encryption and real network |
 | Can the cap be broken? | No, in every scenario we tried. An existing gateway let through 3 to 5 times its cap | A real provider's bill |
 | Can OpenAI's own library read other providers' streams? | Yes, for our hand-written examples | Real providers |
 | Do our fixes stop attacks that hit a real gateway? | Yes, in 5 of 5 small demos | Build them into the product |

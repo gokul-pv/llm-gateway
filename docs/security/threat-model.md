@@ -37,6 +37,7 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | Denying an action | "I did not raise that cap" | Audit log that the app can add to but not change |
 | Leaking data | One customer seeing another's data | `workspace_id` in every query, database row rules as a second barrier, tests with two customers |
 | | Prompts in our database | We do not store them |
+| | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
 | Blocking the service | One user sending huge or endless requests | Limits on size, time and open calls per key |
 | Gaining rights | A member acting as an owner | Rights checked on the server for each route |
 

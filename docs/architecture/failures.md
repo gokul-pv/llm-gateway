@@ -7,7 +7,9 @@ Rows marked "tested" were tested in the experiments, not in the product.
 
 | What fails | What the gateway does | What the caller sees | Status |
 |---|---|---|---|
-| Provider refuses, or fails **before** the first piece of the answer | Tries again once if that is safe | The answer, or a clear error | Planned, M2 |
+| Provider is overloaded or fails **before** the first piece of the answer | Tries the backup the user chose, once. No backup: stops ([rules](../decisions/0011-failover.md)) | The answer and who gave it, or a clear error | Planned, M3 |
+| Provider rejects the request or the key | Does not switch, because that would hide the problem | A clear error | Planned, M2 |
+| The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Planned, M1 |
 | Provider fails **in the middle** of a stream | Does not retry: the caller already has part of an answer | An error event and no `[DONE]`; OpenAI's library raises an error | Tested |
 | Caller leaves mid-stream | Closes the provider call and charges the full reservation | - | Tested |
 | Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested |

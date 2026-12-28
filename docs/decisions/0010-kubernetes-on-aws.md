@@ -20,6 +20,8 @@ How do we deploy without being tied to one cloud?
 
 Only two parts know about AWS: the Terraform folder and the key-service adapter. The chart is tested on a local cluster first, which is free.
 
+*Update, 2026-12-28, decided by the project owner:* that cluster runs on a development server, not on the laptop, which has too little memory for Docker and Kubernetes.
+
 ## What it costs us
 
 EKS, Amazon's Kubernetes service, costs [$0.10 per hour for each cluster](https://aws.amazon.com/eks/pricing/) (checked 2026-12-28). That is about $73 a month before machines, database and load balancer. So M6 creates it for a test and then removes it.
