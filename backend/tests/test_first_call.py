@@ -37,6 +37,7 @@ MODELS = (
     "false-count",
     "error-in-200",
     "full-message",
+    "says",
 )
 
 
@@ -187,7 +188,7 @@ def test_a_provider_that_refuses(world, model, stream):
     before = len(world.seen())
     body = {"model": f"openai/{model}", "messages": HELLO, "stream": stream}
     answer = post(world, customer.gateway_key, body)
-    assert answer.status_code == 502
+    assert answer.status_code == 424  # not one that OpenAI's library tries again
     assert PROVIDER_KEY not in answer.text
     assert len(world.seen()) == before + 1
     assert world.settled(customer) > 0
@@ -233,7 +234,7 @@ def test_a_key_moved_to_another_customer_is_not_used(world):
         victim.provider_key,
         thief.provider_key,
     )
-    assert post(world, thief.gateway_key).status_code == 500
+    assert post(world, thief.gateway_key).status_code == 424
     assert len(world.seen()) == before
 
 

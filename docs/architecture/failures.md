@@ -8,7 +8,9 @@ A refused call is annoying. An uncapped one can cost real money.
 | What fails | What the gateway does | What the caller sees | Status |
 |---|---|---|---|
 | Provider is overloaded or fails **before** the first piece of the answer | Tries the backup the user chose, once. No backup: stops ([rules](../decisions/0011-failover.md)) | The answer and who gave it, or a clear error | Planned, M3 |
-| Provider rejects the request or the key | Does not switch, because that would hide the problem | A clear error | Planned, M2 |
+| Provider rejects the request | Does not switch, because that would hide the problem. Charges the full reservation until task 3.4 | The provider's status and our own words, never the provider's text | Tested |
+| Provider rejects the stored key, or the account has no credit left | The same | 424 or 402. [Why not the provider's status](#which-status-an-app-sees) | Tested |
+| Something unexpected goes wrong inside the gateway | Charges the full reservation if there is one. Logs where it happened, without the error's text once a provider key is open | 500 | Tested |
 | The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Planned, M1 |
 | Provider fails **in the middle** of a stream | Does not retry: the caller already has part of an answer | An error event and no `[DONE]`; OpenAI's library raises an error | Tested |
 | Caller leaves mid-stream | Closes the provider call and charges the full reservation | - | Tested |
@@ -31,6 +33,21 @@ Clients ignore these.
 cannot know whether the provider billed it, so we charge it. If the connection was
 never opened, nothing was sent and the reservation is released. The gateway does
 not make this distinction yet and charges both. That is task M3.4.
+
+## Which status an app sees
+
+OpenAI's library tries again by itself after 408, 409, 429 and every status from 500
+(version 3.74.1, checked 2026-12-28). Each try is a new call with its own reservation. So a call that
+can never succeed gets a status that is not tried again:
+
+| Status | Meaning | Tried again by the library |
+|---|---|---|
+| 400, 404, 405, 415 | The request is wrong. The message names the field or the reason | No |
+| 401 | The **gateway** key is wrong. Never used for a provider key | No |
+| 402 | The spending cap is reached (`spending_cap_reached`), or the account at the provider has no credit left (`provider_credit_used_up`). OpenAI reports the second one as 429, but [says that trying again does not help](https://developers.openai.com/api/docs/guides/error-codes) (checked 2026-12-28) | No |
+| 424 | Somebody has to repair something first: the stored provider key is rejected or cannot be read, or the provider gave an answer we do not understand, such as a redirect | No |
+| Other 4xx and 5xx from the provider | Passed on as they are, with `Retry-After` if it is a plain number of seconds | Depends on the status |
+| 500, 502, 503, 504 | A mistake in the gateway; no connection to the provider; no database; too slow | Yes |
 
 ## Redis
 

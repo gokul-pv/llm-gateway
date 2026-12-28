@@ -6,9 +6,10 @@ from collections.abc import AsyncIterator
 
 import httpx2
 from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
 from starlette.routing import Route
 
-from backend.gateway.errors import Refusal, refusal_answer
+from backend.gateway.errors import Refusal, mistake_answer, refusal_answer, routing_answer
 from backend.gateway.forward import completions
 from backend.gateway.ledger import Ledger
 from backend.shared.keys import private_key_from_text
@@ -38,5 +39,11 @@ app = Starlette(
         Route("/v1/chat/completions", completions, methods=["POST"]),
     ],
     lifespan=lifespan,
-    exception_handlers={Refusal: refusal_answer},
+    exception_handlers={
+        Refusal: refusal_answer,
+        HTTPException: routing_answer,
+        Exception: mistake_answer,
+    },
 )
+# An address with a "/" too many is unknown, like any other. We redirect nobody.
+app.router.redirect_slashes = False

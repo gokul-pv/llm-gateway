@@ -30,6 +30,14 @@ async def completions(request: Request) -> Response:
         case "bad-key":
             secret = request.headers["authorization"]
             return JSONResponse({"error": {"message": f"Incorrect API key: {secret}"}}, 401)
+        case "says":
+            # The message holds the refusal that the test wants, as JSON.
+            wanted = json.loads(body["messages"][0]["content"])
+            secret = f"provider's own words {request.headers['authorization']}"
+            error = {"message": secret, **wanted.get("error", {})}
+            text = wanted.get("body", json.dumps({"error": error}))
+            headers = {"Location": "/elsewhere", "X-Secret": secret, **wanted.get("headers", {})}
+            return Response(text, wanted["status"], headers)
         case "error-in-200":
             error = {"error": {"message": f"Bad key: {request.headers['authorization']}"}}
             if body.get("stream"):

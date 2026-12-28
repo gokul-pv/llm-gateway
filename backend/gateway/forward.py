@@ -22,8 +22,9 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from backend.gateway.errors import Refusal, error_body
+from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, Ledger, Price
+from backend.gateway.provider_errors import provider_refusal
 from backend.gateway.providers import ADDRESSES
 from backend.gateway.request import read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
@@ -113,7 +114,7 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
     except InvalidTag:
         log.error("provider key %s does not open", row["id"])
         message = "The stored provider key cannot be read. Please add it again."
-        raise Refusal(500, "provider_key_unreadable", message) from None
+        raise Refusal(424, "provider_key_unreadable", message) from None
     price = Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
     return row["id"], key, price
 
@@ -161,15 +162,19 @@ async def completions(request: Request) -> Response:
         log.warning("%s failed: %s", provider, type(problem).__name__)
         await reserved.settle(None)
         raise Refusal(502, "provider_failed", f"The connection to {provider} failed.") from None
+    except BaseException as problem:
+        await reserved.settle(None)
+        if not isinstance(problem, Exception):
+            raise  # the program is stopping
+        log_without_text(problem)
+        raise our_mistake() from None
 
     read = read_answer(content) if answer.status_code == 200 else None
     await reserved.settle(read.usage if read else None)
     if read and read.error:
         raise Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
-        # Not the provider's own text: it can contain a part of the key.
-        message = f"{provider} refused the call with status {answer.status_code}."
-        raise Refusal(502, "provider_failed", message)
+        raise provider_refusal(provider, answer, content)
     return Response(content, media_type="application/json")
 
 
@@ -226,6 +231,8 @@ class Relay(StreamingResponse):
                 yield b"data: " + data + b"\n\n"
         except httpx2.HTTPError as problem:
             log.warning("a stream broke: %s", type(problem).__name__)
+        except Exception as problem:
+            log_without_text(problem)
         if not self.finished:
             # No [DONE]: a cut answer must not look complete.
             message = "The provider stopped before the answer was complete."
