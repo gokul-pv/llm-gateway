@@ -174,7 +174,9 @@ def new_database(server: str) -> Iterator[str]:
     name = f"llm_gateway_test_{secrets.token_hex(6)}"
     on_postgres(server, f"CREATE DATABASE {name}")
     try:
-        yield urlsplit(server)._replace(path=f"/{name}").geturl()
+        parts = urlsplit(server)
+        # geturl() would drop the "//" when there is no host, as in postgresql:///postgres.
+        yield f"{parts.scheme}://{parts.netloc}/{name}" + (f"?{parts.query}" if parts.query else "")
     finally:
         on_postgres(server, f"DROP DATABASE {name} WITH (FORCE)")
 

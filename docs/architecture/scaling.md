@@ -13,7 +13,7 @@ the load tests in M5.
 | Budgets in Redis, copied to Postgres | Reserving takes over 5 ms at p99 on the development server, or in production | Two sources of truth about money is a serious cost |
 | `calls` split by month, old data in object storage | Table above 100 million rows | One table is easier |
 | Several regions | Users far away see over 100 ms extra | Budgets must then be divided between regions |
-| Abuse protection and sign-up limits | Opening to the public | Invitation only at first |
+| Stronger protection against abuse, such as sign-up limits | Accounts made only to misuse the service | Anyone with a GitHub account may sign up from the start, so limits on calls and stored keys come with the MVP |
 
 **One busy key will be a limit at some point.** All calls on one key update the same
 budget row, and they queue for it. On a laptop this was not a problem up to 200 calls per
@@ -27,12 +27,13 @@ could handle at most a few hundred such streams per second. Longer answers cost 
 
 | Change | Trigger |
 |---|---|
-| Teams, roles and caps per team | First customer with more than one user |
+| Teams (a `members` table), roles and caps per team | First customer with more than one user |
 | Company login (SAML or OIDC) and automatic user removal (SCIM) | First customer that asks |
 | Customer's own encryption key | A customer's security review requires it |
 | Audit log export | Same |
 | Installation in the customer's own cloud | Same. The Helm chart from M6 is the base |
 | SOC 2 report | A deal depends on it; it takes months, so decide early |
 
-`workspace_id` everywhere, the audit log and the replaceable key service exist from
-the MVP, because these are expensive to add later.
+`workspace_id` everywhere, the audit log and provider keys encrypted for the gateway only exist
+from the MVP, because these are expensive to add later. The cloud key service comes in M6,
+when there is a cloud to test it in.

@@ -3,7 +3,15 @@ name = "llm-gateway"
 version = "0.0.0"
 description = "One OpenAI-compatible endpoint in front of many model providers, with spending caps that hold."
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.168.4",
+    "pydantic>=2.14.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "starlette>=1.11.2",
+    "uvicorn[standard]>=0.58.0",
+]
 
 [dependency-groups]
 dev = ["mypy", "pre-commit", "pytest", "pytest-asyncio", "ruff"]
@@ -37,7 +45,8 @@ target-version = "py313"
 select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
 
 [tool.ruff.lint.per-file-ignores]
-# Tests use assert; experiments start local processes and use fake keys.
+# Tests use assert and fake secrets; experiments start local processes and use fake keys.
+"backend/tests/**" = ["S101", "S105", "S106"]
 "experiments/**" = ["S101", "S104", "S105", "S106", "S311", "S603", "S607"]
 # This folder holds deliberately unsafe code, so the rules must not hide it.
 "experiments/security/**/vulnerable.py" = ["S608"]
@@ -51,5 +60,5 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["experiments"]
+testpaths = ["backend", "experiments"]
 pythonpath = ["."]

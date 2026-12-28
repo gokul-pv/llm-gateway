@@ -27,7 +27,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy experiments
+      - run: uv run mypy backend experiments
       - name: Tests, including the ones that need Postgres
         env:
           REQUIRE_POSTGRES: "1"

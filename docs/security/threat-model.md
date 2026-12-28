@@ -19,7 +19,7 @@ product yet.
 | 6 | In the gateway's memory | Someone who breaks into the gateway | Kept 5 minutes at most; container without a shell, read-only and not root | M1, M6 |
 | 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
 | 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; planted-key search in CI | M1 |
-| 9 | After the user deletes it | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
+| 9 | After the user deletes it, or the whole account | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
 
 **The remaining weak point is step 6.** The gateway must hold the key to use it. Someone
 who fully controls a running gateway can read the keys it uses. We can make this
@@ -38,8 +38,8 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | Leaking data | One customer seeing another's data | `workspace_id` in every query, database row rules as a second barrier, tests with two customers |
 | | Prompts in our database | We do not store them |
 | | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
-| Blocking the service | One user sending huge or endless requests | Limits on size, time and open calls per key |
-| Gaining rights | A member acting as an owner | Rights checked on the server for each route |
+| Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | Limits on size, time, open calls and stored keys (task 1.10) |
+| Gaining rights | Using a route without signing in | Every route needs a login unless it is listed as public (task 1.6). There are no roles yet |
 
 We ask GitHub for **no scopes**, which means [public information only](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps).
 A stolen GitHub token from us could not touch anyone's code.

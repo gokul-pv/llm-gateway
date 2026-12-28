@@ -1,0 +1,76 @@
+import asyncio
+
+import asyncpg
+import pytest
+from alembic import command
+from alembic.script import ScriptDirectory
+
+from backend.migrations.run import config
+
+FILL = """
+WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
+     p AS (INSERT INTO provider_keys (workspace_id, provider, encrypted_key)
+           SELECT id, 'openai', '\\x00' FROM w)
+INSERT INTO gateway_keys (workspace_id, name, key_hash)
+SELECT id, 'my app', sha256('fake-key') FROM w
+"""
+
+
+async def shape(url: str) -> set[tuple]:
+    """Every column of every table, so we can compare two states of the database."""
+    connection = await asyncpg.connect(url)
+    try:
+        rows = await connection.fetch(
+            "SELECT table_name, column_name, data_type, is_nullable, column_default "
+            "FROM information_schema.columns WHERE table_schema = 'public'"
+        )
+        return {tuple(row) for row in rows if row["table_name"] != "alembic_version"}
+    finally:
+        await connection.close()
+
+
+async def run(url: str, sql: str) -> None:
+    connection = await asyncpg.connect(url)
+    try:
+        await connection.execute(sql)
+    finally:
+        await connection.close()
+
+
+def test_only_one_change_is_the_latest():
+    """Two branches that both add "the next" change would break the order."""
+    heads = ScriptDirectory.from_config(config("postgresql://unused")).get_heads()
+    assert len(heads) == 1, f"more than one latest change: {heads}"
+
+
+@pytest.mark.parametrize("filled", [False, True])
+def test_up_down_up(database_url, filled):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    first = asyncio.run(shape(database_url))
+    assert first
+    if filled:
+        asyncio.run(run(database_url, FILL))
+
+    command.downgrade(settings, "base")
+    assert asyncio.run(shape(database_url)) == set()
+
+    command.upgrade(settings, "head")
+    assert asyncio.run(shape(database_url)) == first
+
+
+def test_deleting_a_workspace_deletes_its_keys(database_url):
+    command.upgrade(config(database_url), "head")
+    asyncio.run(run(database_url, FILL))
+    asyncio.run(run(database_url, "DELETE FROM workspaces"))
+
+    async def left() -> int:
+        connection = await asyncpg.connect(database_url)
+        try:
+            return await connection.fetchval(
+                "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
+            )
+        finally:
+            await connection.close()
+
+    assert asyncio.run(left()) == 0
