@@ -1,6 +1,7 @@
 # Set up the project
 
-There is no login or page to add keys yet. This gets the tests and the two programs running.
+You can sign in with GitHub, but there is no web page to add keys yet. This gets the tests and the two
+programs running.
 
 ## You need
 
@@ -43,8 +44,19 @@ Make a new, empty database, and name it in a setting. Every setting starts with
 createdb llm_gateway_dev
 export LLM_GATEWAY_DATABASE_URL="postgresql:///llm_gateway_dev?host=/tmp"
 uv run python -m backend.migrations.run upgrade head
-uv run uvicorn backend.control.app:app --port 8001
 ```
+
+The control API also needs to know its own address, and our app's registration at GitHub
+([see below](#sign-in-with-github)). To see it start, any text will do for the last two:
+
+```bash
+LLM_GATEWAY_PUBLIC_URL="http://127.0.0.1:8001" \
+LLM_GATEWAY_GITHUB_CLIENT_ID="fake-id" \
+LLM_GATEWAY_GITHUB_CLIENT_SECRET="fake-secret" \
+  uv run uvicorn backend.control.app:app --port 8001
+```
+
+Give these three to the control API only. The gateway and the database changes refuse to run with them.
 
 The gateway also needs the half of the key pair that opens provider keys. Make one, and give it to
 the gateway only: the control API and the database changes refuse to run with it.
@@ -58,6 +70,25 @@ This makes a new key at every start, which is enough for a look. Stored provider
 with the key they were locked for. Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes.
+
+## Sign in with GitHub
+
+You need your own *OAuth app*, which is GitHub's name for a program that people sign in to. It is
+free ([GitHub's guide](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app),
+checked 2026-12-28):
+
+1. On GitHub, open **Settings > Developer settings > OAuth apps > New OAuth App**.
+2. Homepage URL: `http://127.0.0.1:8001`
+3. Authorization callback URL: `http://127.0.0.1:8001/login/github/callback`
+4. Leave **Enable Device Flow** off. **Expire user access tokens** can stay on.
+5. Register it, then make a client secret on the app's page.
+
+Start the control API with the client id and the client secret instead of the fake values. Never put the
+secret in a file of this repository. Then open `http://127.0.0.1:8001/login/github`, exactly like this and
+not with `localhost`: the address must be the same as in `LLM_GATEWAY_PUBLIC_URL`. After login you see
+the id of your workspace.
+
+For a real server use a second OAuth app and an `https://` address.
 
 ## Before your first commit
 

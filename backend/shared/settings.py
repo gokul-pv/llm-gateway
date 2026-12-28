@@ -5,10 +5,12 @@ setting was read differently in two places and left a route open, so we read set
 once, here. See docs/security/lessons-from-incidents.md, case 5.
 """
 
+import re
 from collections.abc import Mapping
+from typing import Annotated
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from backend.shared.keys import private_key_from_text
 
@@ -16,6 +18,12 @@ PREFIX = "LLM_GATEWAY_"
 ADDRESS = (
     "must look like postgresql://user:password@host:port/database, "
     "with special characters in the password escaped (for example %2F for /)"
+)
+# Written exactly as a browser writes it in its Origin header, because we compare the two.
+# Without encryption only on the developer's own computer.
+PUBLIC_URL = re.compile(
+    r"https://[a-z0-9][a-z0-9.-]*(:(?!443$)[0-9]{1,5})?"
+    r"|http://(localhost|127\.0\.0\.1)(:(?!80$)[0-9]{1,5})?"
 )
 
 
@@ -37,6 +45,24 @@ class Settings(BaseModel):
         database = parts.path.removeprefix("/")
         if parts.scheme != "postgresql" or parts.fragment or not database or "/" in database:
             raise ValueError(ADDRESS)
+        return value
+
+
+class ControlSettings(Settings):
+    """Only the control API has these. They belong to our app's registration at GitHub."""
+
+    public_url: str
+    github_client_id: Annotated[str, Field(min_length=1)]
+    github_client_secret: Annotated[SecretStr, Field(min_length=1)]
+
+    @field_validator("public_url")
+    @classmethod
+    def is_our_address(cls, value: str) -> str:
+        if not PUBLIC_URL.fullmatch(value):
+            raise ValueError(
+                "must look like https://gateway.example.com: small letters, no path and no "
+                "slash at the end. http:// is allowed for localhost and 127.0.0.1 only"
+            )
         return value
 
 

@@ -18,6 +18,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Database changes that can be applied and undone, with tables for workspaces and keys.
 - First complete call: gateway key, spending cap, OpenAI-compatible provider, streaming.
 - Provider keys are locked with a key pair and tied to their owner.
+- Sign in with GitHub, with sessions that end after a day or at once with a logout.
+- Every route of the control API needs a login, unless it is on a short public list.
+- The key encryption is checked with the official test values of its standard.
+- Requests with tools, sampling settings, text parts and output formats.
+- Errors in OpenAI's shape for everything the gateway answers.
+- Limits on the size and time of a request.
 
 ### Fixed
 

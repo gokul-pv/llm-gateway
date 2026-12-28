@@ -14,7 +14,11 @@ WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
      b AS (INSERT INTO budgets (provider_key_id, workspace_id, cap_nanos)
            SELECT id, workspace_id, 100 FROM p RETURNING provider_key_id, workspace_id),
      r AS (INSERT INTO reservations (provider_key_id, workspace_id, amount_nanos)
-           SELECT provider_key_id, workspace_id, 10 FROM b)
+           SELECT provider_key_id, workspace_id, 10 FROM b),
+     u AS (INSERT INTO users (workspace_id, github_id) SELECT id, 1 FROM w
+           RETURNING id, workspace_id),
+     s AS (INSERT INTO sessions (token_hash, user_id, workspace_id, expires_at)
+           SELECT sha256('fake-token'), id, workspace_id, now() FROM u)
 INSERT INTO gateway_keys (workspace_id, name, key_hash)
 SELECT id, 'my app', sha256('fake-key') FROM w
 """
@@ -63,7 +67,7 @@ def test_up_down_up(database_url, filled):
     assert asyncio.run(shape(database_url)) == first
 
 
-def test_deleting_a_workspace_deletes_its_keys(database_url):
+def test_deleting_a_workspace_deletes_everything_in_it(database_url):
     command.upgrade(config(database_url), "head")
     asyncio.run(run(database_url, FILL))
     asyncio.run(run(database_url, "DELETE FROM workspaces"))
@@ -74,6 +78,7 @@ def test_deleting_a_workspace_deletes_its_keys(database_url):
             return await connection.fetchval(
                 "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
                 " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM reservations)"
+                " + (SELECT count(*) FROM users) + (SELECT count(*) FROM sessions)"
             )
         finally:
             await connection.close()

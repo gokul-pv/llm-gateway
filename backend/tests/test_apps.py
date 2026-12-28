@@ -11,7 +11,12 @@ from experiments.common.processes import get_json, on_postgres, running_app
 
 DISCONNECT = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'"
 KEY = {"LLM_GATEWAY_DECRYPTION_KEY": private_key_text(X25519PrivateKey.generate())}
-APPS = [("backend.control.app:app", {}), ("backend.gateway.app:app", KEY)]
+GITHUB = {
+    "LLM_GATEWAY_PUBLIC_URL": "https://gateway.example.com",
+    "LLM_GATEWAY_GITHUB_CLIENT_ID": "fake-id",
+    "LLM_GATEWAY_GITHUB_CLIENT_SECRET": "fake-secret",
+}
+APPS = [("backend.control.app:app", GITHUB), ("backend.gateway.app:app", KEY)]
 
 
 @pytest.mark.parametrize(("app", "extra"), APPS)

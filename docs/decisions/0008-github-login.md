@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-28
 - **Decided by:** Human (project owner) chose GitHub; the agent chose the details
-- **Status:** Accepted, not built
+- **Status:** Accepted; built and tested with a pretend GitHub. Details in [decision 13](0013-login-details.md)
 
 ## Question
 

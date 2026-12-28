@@ -5,7 +5,7 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 5 and 7 without the network rule, and the encryption of step 4.
+steps 5 and 7 without the network rule, the encryption of step 4, and signing in (with a pretend GitHub).
 
 ## Step by step
 
@@ -32,17 +32,23 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | Type | Example here | Answer |
 |---|---|---|
 | Pretending to be someone | Guessing or stealing a gateway key | 256 random bits; stored as a hash; can be cancelled at once |
-| | Tricking someone during GitHub login | `state` and PKCE, which [GitHub strongly recommends](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) |
-| Changing data | Another website acting as the user | `SameSite` cookies and an origin check |
+| | Tricking someone during GitHub login | **Tested:** `state` and PKCE, which [GitHub strongly recommends](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps). Both are tied to the browser that started |
+| | Stealing a session | **Tested:** scripts cannot read the cookie; the database has only a hash; a session ends after one day, or at once with a logout |
+| | Sending someone to a false page after login | **Tested:** the address after login is fixed |
+| Changing data | Another website acting as the user | **Tested:** `SameSite` cookies and an origin check |
 | Denying an action | "I did not raise that cap" | Audit log that the app can add to but not change |
 | Leaking data | One customer seeing another's data | `workspace_id` in every query, database row rules as a second barrier, tests with two customers |
 | | Prompts in our database | We do not store them |
 | | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
 | Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | Limits on size, time, open calls and stored keys (task 1.10) |
-| Gaining rights | Using a route without signing in | Every route needs a login unless it is listed as public (task 1.6). There are no roles yet |
+| Gaining rights | Using a route without signing in | **Tested:** every route needs a login unless it is listed as public. A test tries all routes. There are no roles yet |
 
 We ask GitHub for **no scopes**, which means [public information only](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps).
-A stolen GitHub token from us could not touch anyone's code.
+A stolen GitHub token from us could not touch anyone's code. We drop the token right after login.
+We store GitHub's number for the account, not the name or email.
+
+**Still open:** nothing limits how often a stranger can start a login. Each finished attempt makes us
+ask GitHub once.
 
 ## Encryption in simple words
 
