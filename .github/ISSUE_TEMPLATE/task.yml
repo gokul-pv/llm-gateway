@@ -1,0 +1,14 @@
+name: Task
+description: One piece of work from the milestones
+labels: [task]
+body:
+  - type: input
+    id: number
+    attributes:
+      label: Task number from docs/product/milestones.md
+  - type: textarea
+    id: check
+    attributes:
+      label: Which check shows that it is done?
+    validations:
+      required: true
