@@ -20,7 +20,7 @@ A refused call is annoying. An uncapped one can cost real money.
 | Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
-| Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | A cut connection | Tested |
+| Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
 | A model has no known price | Refuses it on a paid key | An error naming the model | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 
@@ -38,15 +38,21 @@ never opened, nothing was sent and the reservation is released. The gateway does
 not make this distinction yet and charges both. That is task M3.4.
 
 **The gateway cannot limit everything itself.** Its limits begin when the first lines of a
-request, the headers, have arrived. The web server in front of it, Uvicorn, sets no time limit for a caller who sends
-those lines slowly, and it reads and throws away the rest of a request that was already
-refused. The load balancer has to limit both (planned, M6).
+request, the headers, have arrived. Uvicorn, the web server that runs the gateway, has no
+time limit for a caller who
+
+- sends those first lines slowly,
+- goes on sending a request that was already refused (the rest is thrown away), or
+- does not take the last part of an answer. The call is over by then, but its connection
+  stays open until the caller leaves.
+
+The load balancer has to limit these (planned, M6).
 
 ## Which status an app sees
 
 OpenAI's library tries again by itself after 408, 409, 429 and every status from 500
-(version 3.74.1, checked 2026-12-28). Each try is a new call with its own reservation. So a call that
-can never succeed gets a status that is not tried again:
+(version 3.74.1, checked 2026-12-28). Each try is a new call with its own reservation. So a
+call that can never succeed gets a status that is not tried again:
 
 | Status | Meaning | Tried again by the library |
 |---|---|---|

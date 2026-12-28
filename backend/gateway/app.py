@@ -25,7 +25,6 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
     timeout = httpx2.Timeout(
         limits.PROVIDER_SILENCE_SECONDS,
         connect=limits.CONNECT_SECONDS,
-        pool=limits.CONNECT_SECONDS,  # to wait until one of our connections is free
         write=limits.PROVIDER_SEND_SECONDS,
     )
     # A redirect could carry a key to another address, so we never follow one.
