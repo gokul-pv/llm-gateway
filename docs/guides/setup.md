@@ -23,6 +23,15 @@ REQUIRE_POSTGRES=1 uv run pytest experiments/cap
 They start their own empty Postgres in a temporary folder and remove it afterwards.
 They do not touch a Postgres that you already run.
 
+If a new Postgres cannot start, for example in a coding agent's sandbox, name a running server:
+
+```bash
+POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run pytest experiments/cap
+```
+
+Each test then makes a new database with a random name, `llm_gateway_test_...`, and
+removes only that one. Never name a production server: the tests put load on it.
+
 The compatibility test downloads OpenAI's API definition once (about 6 MB) and checks it against a fixed hash.
 
 ## Before your first commit

@@ -1,11 +1,14 @@
 """Start and stop the local processes the experiments need.
 
 Everything listens on 127.0.0.1 with a free port. The database is a new, empty
-Postgres in a temporary folder, so a Postgres you already run is never touched.
+Postgres in a temporary folder. If you name a running server instead, we make a new
+database there and never touch the existing ones.
 """
 
+import asyncio
 import contextlib
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -15,7 +18,11 @@ import tempfile
 import time
 import urllib.request
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import asyncpg
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -127,6 +134,34 @@ def throwaway_postgres() -> Iterator[str]:
             stop(process, signal.SIGINT)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def new_database(server: str) -> Iterator[str]:
+    """Make a new database on a running server, and remove only that one afterwards.
+
+    The random name cannot match an existing database, and CREATE DATABASE fails if it
+    ever did. Nothing else on the server is read or changed.
+    """
+    name = f"llm_gateway_test_{secrets.token_hex(6)}"
+
+    def run(command: str) -> None:
+        async def send() -> None:
+            connection = await asyncpg.connect(server)
+            try:
+                await connection.execute(command)
+            finally:
+                await connection.close()
+
+        # The tests already run an event loop, so this one gets its own thread.
+        with ThreadPoolExecutor(1) as thread:
+            thread.submit(asyncio.run, send()).result()
+
+    run(f"CREATE DATABASE {name}")
+    try:
+        yield urlsplit(server)._replace(path=f"/{name}").geturl()
+    finally:
+        run(f"DROP DATABASE {name} WITH (FORCE)")
 
 
 def get_json(url: str) -> dict:

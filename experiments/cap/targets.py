@@ -18,6 +18,7 @@ from experiments.common.processes import (
     ROOT,
     clean_env,
     free_port,
+    new_database,
     running_app,
     start,
     stop,
@@ -105,12 +106,17 @@ def glc(provider_url: str, cap_nanos: int) -> Iterator[Target]:
 
 @contextlib.contextmanager
 def database(kind: str) -> Iterator[str]:
-    """An empty SQLite file, or a new empty Postgres server."""
+    """An empty SQLite file, or an empty Postgres database.
+
+    With POSTGRES_SERVER we make a new database on that running server. Without it
+    we start a server of our own.
+    """
     if kind == "sqlite":
         with tempfile.TemporaryDirectory(prefix="ledger-") as folder:
             yield f"sqlite:{folder}/ledger.sqlite"
         return
-    with throwaway_postgres() as url:
+    server = os.environ.get("POSTGRES_SERVER")
+    with new_database(server) if server else throwaway_postgres() as url:
         yield url
 
 

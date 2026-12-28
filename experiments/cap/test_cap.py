@@ -45,8 +45,8 @@ def postgres_problem() -> str | None:
     sandbox, each failed start can leave a shared-memory slot behind, and macOS has
     only 32 by default.
     """
-    if os.environ.get("REQUIRE_POSTGRES") != "1":
-        return "set REQUIRE_POSTGRES=1 to run the Postgres tests"
+    if os.environ.get("REQUIRE_POSTGRES") != "1" and "POSTGRES_SERVER" not in os.environ:
+        return "set REQUIRE_POSTGRES=1 or POSTGRES_SERVER to run the Postgres tests"
     try:
         with database("postgres"):
             return None

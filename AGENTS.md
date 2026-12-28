@@ -18,6 +18,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy experiments
 uv run pytest
 uv run python -m experiments.delay.run   # about 2 minutes; run nothing else meanwhile
+uv run python -m experiments.cap.speed   # about 1 minute; run nothing else meanwhile
 ```
 
 ## Never
@@ -30,7 +31,8 @@ uv run python -m experiments.delay.run   # about 2 minutes; run nothing else mea
 - Make a cut-off stream look finished. No `[DONE]` after an error.
 - Weaken a test or a pinned version to make a check pass.
 - Create a cloud resource, use a real key, push or publish without the owner's approval.
-- Set `REQUIRE_POSTGRES=1` inside a sandbox. Each blocked start can leave a shared-memory slot behind, until no Postgres can start on the whole computer. Ask the owner to run those tests.
+- Set `REQUIRE_POSTGRES=1` inside a sandbox. Each blocked start can leave a shared-memory slot behind, until no Postgres can start on the whole computer. Set `POSTGRES_SERVER` instead (see `docs/guides/setup.md`), and never touch a database you did not create.
+- Install or run Docker or Kubernetes on the laptop; it has too little memory. That work runs on the owner's development server.
 
 ## Always
 

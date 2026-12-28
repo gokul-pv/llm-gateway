@@ -1,0 +1,110 @@
+{
+  "settings": {
+    "server_version": "18.7 (Homebrew)",
+    "fsync": "on",
+    "synchronous_commit": "on",
+    "wal_sync_method": "open_datasync"
+  },
+  "summary": {
+    "200 calls/s, one key": {
+      "reserve": {
+        "calls": 1800,
+        "p50_ms": 1.02,
+        "p99_ms": 3.06
+      },
+      "settle": {
+        "calls": 1800,
+        "p50_ms": 1.03,
+        "p99_ms": 7.38
+      }
+    },
+    "comparison: no wait for disk, 100 calls/s": {
+      "reserve": {
+        "calls": 900,
+        "p50_ms": 0.98,
+        "p99_ms": 3.59
+      },
+      "settle": {
+        "calls": 900,
+        "p50_ms": 0.96,
+        "p99_ms": 5.3
+      }
+    },
+    "100 calls/s, one key": {
+      "reserve": {
+        "calls": 900,
+        "p50_ms": 1.24,
+        "p99_ms": 5.25
+      },
+      "settle": {
+        "calls": 900,
+        "p50_ms": 1.18,
+        "p99_ms": 5.19
+      }
+    },
+    "100 calls/s, 100 keys": {
+      "reserve": {
+        "calls": 900,
+        "p50_ms": 1.23,
+        "p99_ms": 3.63
+      },
+      "settle": {
+        "calls": 900,
+        "p50_ms": 1.17,
+        "p99_ms": 4.74
+      }
+    },
+    "comparison: only read, 100 calls/s": {
+      "read": {
+        "calls": 900,
+        "p50_ms": 0.73,
+        "p99_ms": 1.41
+      }
+    },
+    "400 calls/s, one key": {
+      "reserve": {
+        "calls": 3600,
+        "p50_ms": 0.86,
+        "p99_ms": 10.82
+      },
+      "settle": {
+        "calls": 3600,
+        "p50_ms": 0.95,
+        "p99_ms": 12.02
+      }
+    }
+  },
+  "first_step_p99_ms_per_round": {
+    "200 calls/s, one key": [
+      3.05,
+      3.72,
+      3.06
+    ],
+    "comparison: no wait for disk, 100 calls/s": [
+      7.17,
+      3.59,
+      3.13
+    ],
+    "100 calls/s, one key": [
+      5.96,
+      5.17,
+      5.25
+    ],
+    "100 calls/s, 100 keys": [
+      2.58,
+      11.69,
+      3.63
+    ],
+    "comparison: only read, 100 calls/s": [
+      4.21,
+      1.23,
+      1.41
+    ],
+    "400 calls/s, one key": [
+      7.15,
+      5.92,
+      25.68
+    ]
+  },
+  "most_calls_per_second_on_one_key": 5212
+}
