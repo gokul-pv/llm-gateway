@@ -62,5 +62,7 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Two test files may have the same name in different folders.
+addopts = "--import-mode=importlib"
 testpaths = ["backend", "experiments"]
 pythonpath = ["."]
