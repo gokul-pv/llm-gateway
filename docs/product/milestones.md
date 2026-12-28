@@ -16,7 +16,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 0.3 | Run the cap tests on Postgres | Backend | S | Done 2026-12-28: `REQUIRE_POSTGRES=1 uv run pytest experiments/cap` passes |
 | 0.4 | Measure the delay of reserving in Postgres | Backend | S | Done on a laptop 2026-12-28: [raw results](../../experiments/cap/speed.json) saved, decision 4 updated |
 | 0.5 | GitHub repository with CI and branch protection | Platform | S | A pull request with a failing test cannot be merged, even by the owner |
-| 0.6 | Prove the secret scan | Security | S | A commit with a planted fake key is blocked on the laptop and in CI |
+| 0.6 | Prove the secret scan | Security | S | A commit with a planted fake key is blocked on the laptop (done 2026-12-28) and in CI |
 | 0.7 | Repeat 0.4 on the development server | Platform | S | Raw results saved; decision 4 says whether 5 ms at p99 holds |
 
 ## M1. Login and safe keys
