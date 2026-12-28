@@ -4,8 +4,8 @@ A provider key can spend its owner's money until someone cancels it. This page
 follows one key from the browser to the provider and asks at each step: who could
 steal it, and what stops them?
 
-**Status: design.** The "Built in" column names the milestone. Nothing here is in a
-product yet.
+**Status: partly built.** The "Built in" column names the milestone. In the product and tested:
+steps 5 and 7 without the network rule, and the encryption of step 4.
 
 ## Step by step
 
@@ -16,7 +16,7 @@ product yet.
 | 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
 | 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the master key is in the key service, not in the database | M1 |
 | 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
-| 6 | In the gateway's memory | Someone who breaks into the gateway | Kept 5 minutes at most; container without a shell, read-only and not root | M1, M6 |
+| 6 | In the gateway's memory | Someone who breaks into the gateway | Opened for each call and not kept; container without a shell, read-only and not root | M1, M6 |
 | 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
 | 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; planted-key search in CI | M1 |
 | 9 | After the user deletes it, or the whole account | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
@@ -46,13 +46,20 @@ A stolen GitHub token from us could not touch anyone's code.
 
 ## Encryption in simple words
 
+**Today** there is a key pair: one half only locks, the other half opens. The control API gets the
+half that locks, the gateway the half that opens. The owner's id is part of the lock
+([decision 12](../decisions/0012-key-pair.md)). Someone who steals the gateway's settings *and* the
+database can read every stored key. That is why the next step is needed before real use.
+
+**From M6**, with a cloud key service:
+
 Each provider key is locked with its own small key (a *data key*). That small key is
 locked by a master key that never leaves the cloud's key service. This is called
 *envelope encryption*. The owner's id is part of the lock
 ([encryption context](https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html)).
 
-On a developer's laptop, a local master key replaces the cloud service. The program
-refuses to start in production with it.
+On a developer's laptop the key pair stays. The program will refuse to start in production
+without the key service.
 
 ## Attacks through the build
 

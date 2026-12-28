@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, SecretStr, field_validator
 
+from backend.shared.keys import private_key_from_text
+
 PREFIX = "LLM_GATEWAY_"
 ADDRESS = (
     "must look like postgresql://user:password@host:port/database, "
@@ -38,10 +40,25 @@ class Settings(BaseModel):
         return value
 
 
-def load_settings(environment: Mapping[str, str]) -> Settings:
+class GatewaySettings(Settings):
+    """Only the gateway has this one. The control API refuses to start with it."""
+
+    decryption_key: SecretStr
+
+    @field_validator("decryption_key")
+    @classmethod
+    def is_private_key(cls, value: SecretStr) -> SecretStr:
+        try:
+            private_key_from_text(value.get_secret_value())
+        except ValueError:
+            raise ValueError("make one with: python -m backend.shared.keys") from None
+        return value
+
+
+def load_settings[S: Settings](environment: Mapping[str, str], kind: type[S]) -> S:
     ours = {
         name.removeprefix(PREFIX).lower(): value
         for name, value in environment.items()
         if name.startswith(PREFIX)
     }
-    return Settings.model_validate(ours)
+    return kind.model_validate(ours)

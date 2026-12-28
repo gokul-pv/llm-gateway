@@ -6,7 +6,9 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.4",
+    "httpx2>=2.18.1",
     "pydantic>=2.14.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "starlette>=1.11.2",
@@ -60,5 +62,7 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Two test files may have the same name in different folders.
+addopts = "--import-mode=importlib"
 testpaths = ["backend", "experiments"]
 pythonpath = ["."]

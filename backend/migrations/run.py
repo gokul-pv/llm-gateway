@@ -7,7 +7,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from backend.shared.settings import load_settings
+from backend.shared.settings import Settings, load_settings
 
 
 def config(database_url: str) -> Config:
@@ -22,5 +22,5 @@ if __name__ == "__main__":
     steps = {"upgrade": command.upgrade, "downgrade": command.downgrade}
     if len(sys.argv) != 3 or sys.argv[1] not in steps:
         sys.exit("usage: python -m backend.migrations.run upgrade|downgrade REVISION")
-    url = load_settings(os.environ).database_url.get_secret_value()
+    url = load_settings(os.environ, Settings).database_url.get_secret_value()
     steps[sys.argv[1]](config(url), sys.argv[2])

@@ -1,8 +1,42 @@
 """Gateway: used by apps. It forwards calls, so it stays on plain Starlette for speed."""
 
+import contextlib
+import os
+from collections.abc import AsyncIterator
+
+import httpx2
 from starlette.applications import Starlette
 from starlette.routing import Route
 
-from backend.shared.service import health, lifespan
+from backend.gateway.errors import Refusal, refusal_answer
+from backend.gateway.forward import completions
+from backend.gateway.ledger import Ledger
+from backend.shared.keys import private_key_from_text
+from backend.shared.service import health, open_pool
+from backend.shared.settings import GatewaySettings, load_settings
 
-app = Starlette(routes=[Route("/health", health)], lifespan=lifespan)
+
+@contextlib.asynccontextmanager
+async def lifespan(app: Starlette) -> AsyncIterator[None]:
+    settings = load_settings(os.environ, GatewaySettings)
+    app.state.private_key = private_key_from_text(settings.decryption_key.get_secret_value())
+    # A model can think for minutes before it answers. A redirect could carry a key to
+    # another address, so we never follow one.
+    client = httpx2.AsyncClient(
+        timeout=httpx2.Timeout(300, connect=10),
+        limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100),
+        follow_redirects=False,
+    )
+    async with open_pool(settings) as app.state.pool, client as app.state.client:
+        app.state.ledger = Ledger(app.state.pool)
+        yield
+
+
+app = Starlette(
+    routes=[
+        Route("/health", health),
+        Route("/v1/chat/completions", completions, methods=["POST"]),
+    ],
+    lifespan=lifespan,
+    exception_handlers={Refusal: refusal_answer},
+)

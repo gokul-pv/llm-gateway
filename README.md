@@ -3,8 +3,9 @@
 One OpenAI-compatible address in front of OpenAI-compatible, Anthropic and Gemini
 providers, with encrypted provider keys and **spending caps that hold**.
 
-> **Status: just started.** The backend starts and has its first tables, but it does not
-> forward calls yet. The plan and the experiments behind it are here too.
+> **Status: just started.** The gateway makes complete calls with OpenAI's own library and
+> keeps them under a spending cap, so far only against a pretend provider. There is no login
+> or web page yet, so it cannot be used for real.
 
 ## The problem
 

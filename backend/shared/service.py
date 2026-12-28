@@ -1,24 +1,16 @@
-"""What both programs share: starting up and saying whether they are healthy."""
+"""What both programs share: the database, and saying whether they are healthy."""
 
 import asyncio
-import contextlib
-import os
-from collections.abc import AsyncIterator
 
 import asyncpg
-from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from backend.shared.settings import load_settings
+from backend.shared.settings import Settings
 
 
-@contextlib.asynccontextmanager
-async def lifespan(app: Starlette) -> AsyncIterator[None]:
-    settings = load_settings(os.environ)
-    async with asyncpg.create_pool(settings.database_url.get_secret_value()) as pool:
-        app.state.pool = pool
-        yield
+def open_pool(settings: Settings) -> asyncpg.Pool:
+    return asyncpg.create_pool(settings.database_url.get_secret_value())
 
 
 async def health(request: Request) -> JSONResponse:

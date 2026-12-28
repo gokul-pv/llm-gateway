@@ -13,7 +13,8 @@ keys encrypted, and stops paid calls **before** they pass a spending cap.
 1. **Sign in** with GitHub. Anyone with a GitHub account can.
 2. **Add a provider key:** OpenAI-compatible, Anthropic or Gemini.
 3. **Mark it free or paid.** Free: the page shows its rate limits. Paid: the page
-   also asks for a spending cap.
+   also asks for a monthly spending cap. The owner chose a month because provider bills
+   are usually monthly. Until task 3.9 is built, a cap is a total that never starts again.
 4. **Create a gateway key** for an app.
 5. **Call** `POST /v1/chat/completions` and `GET /v1/models` with any OpenAI library, with or without streaming and tool calls.
 6. **See a dashboard:** spending against the cap, cost per app, calls, errors, delay and rate limits.
