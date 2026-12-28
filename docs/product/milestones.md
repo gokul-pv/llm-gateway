@@ -67,6 +67,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 3.6 | Compare with the real bill | QA | S | Our total and the provider's usage page differ by less than 1% for one day |
 | 3.7 | Failover to a backup provider, by the rules of [decision 11](../decisions/0011-failover.md) | Backend | L | Against pretend providers: one test for each rule. The bill of both providers together stays under their caps |
 | 3.8 | Save the app with every call | Backend | S | A deleted app keeps its name and its past costs |
+| 3.9 | Caps start again each calendar month (UTC) | Backend | S | With a clock set by the test: a full cap accepts calls again on the first of the month. A call that runs over midnight counts in the month in which it started. Calls at the same moment as the change cannot pass either cap |
 
 ## M4. Web page and dashboard
 
@@ -121,7 +122,7 @@ The [rules for parallel sessions](../../AGENTS.md#parallel-sessions) apply.
 | **0. Foundation**, one session alone | Backend base: 1.1, 1.2. Then one thin call through the whole system: 2.2, 3.1 | - |
 | **1** | *Keys and accounts:* 1.4; then 1.3 and 1.6; then 1.5, 1.8, 1.9, 1.12; then 1.11 | *Providers:* 2.1, 2.5; then 2.3; then 2.4; then 2.6, 2.8, 2.9, 2.10 |
 | **Checkpoint 1** | A user added through the control API calls each pretend provider through the gateway. The planted-key search (1.7) finds nothing | |
-| **2** | *Web page:* design direction; then 4.1, 4.2, 4.4; then 4.3, 4.7; then 4.8, 4.9 | *Money and failover:* 3.2, 3.8; then 3.3, 3.4, 3.5; then 3.7 |
+| **2** | *Web page:* design direction; then 4.1, 4.2, 4.4; then 4.3, 4.7; then 4.8, 4.9 | *Money and failover:* 3.2, 3.8, 3.9; then 3.3, 3.4, 3.5; then 3.7 |
 | **Checkpoint 2** | The whole path in a browser, 4.5 | |
 | **3. Outside proof** | 2.7, 3.6, 4.6. Needs the owner's provider keys and a person who has not seen the project | |
 
