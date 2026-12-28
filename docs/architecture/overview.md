@@ -69,7 +69,7 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | Table | Holds |
 |---|---|
 | `users`, `sessions` | GitHub user id; hash of the session token |
-| `workspaces`, `members` | Owner of everything below. One person at first, teams later |
+| `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
 | `provider_keys` | Encrypted key, last four characters, free or paid |
 | `gateway_keys` | One per app: its name and a hash. The key is shown once |
 | `fallbacks` | The backup a user chose for a model |

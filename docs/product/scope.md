@@ -10,7 +10,7 @@ keys encrypted, and stops paid calls **before** they pass a spending cap.
 
 ## What the first version (MVP) does
 
-1. **Sign in** with GitHub.
+1. **Sign in** with GitHub. Anyone with a GitHub account can.
 2. **Add a provider key:** OpenAI-compatible, Anthropic or Gemini.
 3. **Mark it free or paid.** Free: the page shows its rate limits. Paid: the page
    also asks for a spending cap.
@@ -20,6 +20,7 @@ keys encrypted, and stops paid calls **before** they pass a spending cap.
 7. **Choose a backup provider** for a model. If the first one fails before it answers, the
    gateway tries the backup ([rules](../decisions/0011-failover.md)).
 8. **See who changed what:** every change to a key, cap or backup is kept in an audit log.
+9. **Delete the account** and everything stored for it.
 
 ## Where rate limits come from
 
@@ -42,6 +43,7 @@ Before the first call there is nothing to show, so the page says "not known yet"
 - No Anthropic or Gemini format **for apps**. Providers may speak any of the three; apps always use OpenAI's.
 - No images or audio at first. We cannot yet calculate a safe upper limit for their cost.
 - No answer caching at first. It risks showing one user's answer to another.
+- No teams at first. Each user has their own workspace.
 - No billing. Users pay their providers directly.
 - No cap per app at first. Caps belong to provider keys; the cost of each app is only shown.
 
