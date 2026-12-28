@@ -1,0 +1,55 @@
+[project]
+name = "llm-gateway"
+version = "0.0.0"
+description = "One OpenAI-compatible endpoint in front of many model providers, with spending caps that hold."
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy", "pre-commit", "pytest", "pytest-asyncio", "ruff"]
+experiments = [
+  "aiohttp",
+  "anthropic",
+  "asyncpg",
+  "google-genai",
+  "httpx2",
+  "jsonschema",
+  "openai",
+  "pydantic",
+  "pyyaml",
+  "starlette",
+  "uvicorn[standard]",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev", "experiments"]
+# Ignore packages published in the last 7 days. Poisoned releases are usually
+# caught within hours. See docs/security/lessons-from-incidents.md, cases 6 and 7.
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+# S = security rules. S608 is the one that catches SQL built from text.
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use assert; experiments start local processes and use fake keys.
+"experiments/**" = ["S101", "S104", "S105", "S106", "S311", "S603", "S607"]
+# This folder holds deliberately unsafe code, so the rules must not hide it.
+"experiments/security/**/vulnerable.py" = ["S608"]
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+check_untyped_defs = true
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["experiments"]
+pythonpath = ["."]
