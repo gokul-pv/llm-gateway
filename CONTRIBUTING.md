@@ -17,7 +17,7 @@ uv run pre-commit install
 3. Run the checks:
 
    ```bash
-   uv run ruff check . && uv run ruff format --check . && uv run mypy experiments && uv run pytest
+   uv run ruff check . && uv run ruff format --check . && uv run mypy backend experiments && uv run pytest
    ```
 
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org):

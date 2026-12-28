@@ -1,6 +1,6 @@
 # Set up the project
 
-There is no product to run yet. This gets the experiments running.
+The product does not forward calls yet. This gets the tests and the two programs running.
 
 ## You need
 
@@ -17,7 +17,7 @@ uv run pytest
 The Postgres tests run only when you ask for them:
 
 ```bash
-REQUIRE_POSTGRES=1 uv run pytest experiments/cap
+REQUIRE_POSTGRES=1 uv run pytest
 ```
 
 They start their own empty Postgres in a temporary folder and remove it afterwards.
@@ -26,13 +26,29 @@ They do not touch a Postgres that you already run.
 If a new Postgres cannot start, for example in a coding agent's sandbox, name a running server:
 
 ```bash
-POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run pytest experiments/cap
+POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run pytest
 ```
 
 Each test then makes a new database with a random name, `llm_gateway_test_...`, and
 removes only that one. Never name a production server: the tests put load on it.
 
 The compatibility test downloads OpenAI's API definition once (about 6 MB) and checks it against a fixed hash.
+
+## Run the backend
+
+Make a new, empty database, and name it in a setting. Every setting starts with
+`LLM_GATEWAY_`. A missing, wrong or misspelled one stops the program at once.
+
+```bash
+createdb llm_gateway_dev
+export LLM_GATEWAY_DATABASE_URL="postgresql:///llm_gateway_dev?host=/tmp"
+uv run python -m backend.migrations.run upgrade head
+uv run uvicorn backend.control.app:app --port 8001
+```
+
+The gateway is `backend.gateway.app:app`. Both answer `GET /health`: 200 when they reach
+the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
+deletes the data in the tables it removes.
 
 ## Before your first commit
 

@@ -1,7 +1,8 @@
 # Rules for coding agents
 
 An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spending caps
-that hold. **There is no product code yet**, only a plan and experiments.
+that hold. The product is in `backend/`, and it is only a base so far: two programs that start,
+and the first tables. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first
 
@@ -15,7 +16,7 @@ that hold. **There is no product code yet**, only a plan and experiments.
 ```bash
 uv sync
 uv run ruff check . && uv run ruff format --check .
-uv run mypy experiments
+uv run mypy backend experiments
 uv run pytest
 uv run python -m experiments.delay.run   # about 2 minutes; run nothing else meanwhile
 uv run python -m experiments.cap.speed   # about 1 minute; run nothing else meanwhile
@@ -23,6 +24,7 @@ uv run python -m experiments.cap.speed   # about 1 minute; run nothing else mean
 
 ## Never
 
+- Read an environment variable anywhere except through `backend/shared/settings.py`.
 - Put a real key in code, tests, logs, errors, a URL or a commit. Use `fake-key`.
 - Build SQL from text. Pass values separately.
 - Take a cost, an identity or a provider address from the caller.

@@ -27,8 +27,8 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
-| 1.1 | Control API with settings that stop startup when wrong | Backend | S | Test: a wrong setting ends the program |
-| 1.2 | Tables and migrations | Backend | M | Up, down and up again works on an empty and on a filled database |
+| 1.1 | Control API with settings that stop startup when wrong | Backend | S | **Built and tested:** a wrong, missing or misspelled setting ends the program |
+| 1.2 | Tables and migrations | Backend | M | **Built and tested** for the first tables: up, down and up again works on an empty and on a filled database. Each later change must pass the same test |
 | 1.3 | GitHub login and sessions, open to anyone with a GitHub account | Backend | M | Tests: a wrong `state`, a reused code and a change sent from another website are refused; an ended session stops working at once |
 | 1.4 | Encrypt provider keys with a key pair: the control API has only the half that encrypts | Security | L | The standard's own test values pass. A key moved to another owner does not decrypt. The control API does not start if it is given the half that decrypts |
 | 1.5 | Gateway keys: one per app, with a name; shown once and stored as a hash | Backend | S | Test: the key is not in a database dump |

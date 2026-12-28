@@ -3,8 +3,8 @@
 One OpenAI-compatible address in front of OpenAI-compatible, Anthropic and Gemini
 providers, with encrypted provider keys and **spending caps that hold**.
 
-> **Status: planned and tested in parts. There is no product to run yet.** This
-> repository holds the plan and the experiments behind it.
+> **Status: just started.** The backend starts and has its first tables, but it does not
+> forward calls yet. The plan and the experiments behind it are here too.
 
 ## The problem
 
