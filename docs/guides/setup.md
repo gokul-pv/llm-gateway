@@ -52,6 +52,12 @@ the form of its message.
 | `set GLC_PATH to a glc checkout` | Nothing. These tests compare with another project and are optional |
 | `invalid peer certificate` during `uv sync` | Your network may replace certificates. Point `SSL_CERT_FILE` to your certificate file. Do not switch checking off |
 
+### A copy on GitHub
+
+Create the GitHub repository with the **SHA-1** object format. This repository uses SHA-1,
+and with SHA-256 the first push fails: `the receiving end does not support this
+repository's hash algorithm`.
+
 ### No free shared-memory slot
 
 Every Postgres server needs one small piece of shared memory, and macOS allows only a

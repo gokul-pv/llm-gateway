@@ -101,6 +101,32 @@ def explain(output: str) -> str:
     return next((line for line in lines if "FATAL" in line or "error" in line), output.strip())
 
 
+def on_postgres(url: str, command: str) -> None:
+    """Run one command. The tests already run an event loop, so this one gets a thread."""
+
+    async def send() -> None:
+        connection = await asyncpg.connect(url)
+        try:
+            await connection.execute(command)
+        finally:
+            await connection.close()
+
+    with ThreadPoolExecutor(1) as thread:
+        thread.submit(asyncio.run, send()).result()
+
+
+def wait_for_postgres(url: str, seconds: float = 60) -> None:
+    """An open port is not enough: Postgres refuses work while it is still starting."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return on_postgres(url, "SELECT 1")
+        except asyncpg.CannotConnectNowError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.05)
+
+
 @contextlib.contextmanager
 def throwaway_postgres() -> Iterator[str]:
     initdb, server = shutil.which("initdb"), shutil.which("postgres")
@@ -128,8 +154,10 @@ def throwaway_postgres() -> Iterator[str]:
         for name, value in options.items():
             command += ["-c", f"{name}={value}"]
         process = start(command, port, env)
+        url = f"postgresql://test@127.0.0.1:{port}/postgres"
         try:
-            yield f"postgresql://test@127.0.0.1:{port}/postgres"
+            wait_for_postgres(url)
+            yield url
         finally:
             stop(process, signal.SIGINT)
     finally:
@@ -144,24 +172,11 @@ def new_database(server: str) -> Iterator[str]:
     ever did. Nothing else on the server is read or changed.
     """
     name = f"llm_gateway_test_{secrets.token_hex(6)}"
-
-    def run(command: str) -> None:
-        async def send() -> None:
-            connection = await asyncpg.connect(server)
-            try:
-                await connection.execute(command)
-            finally:
-                await connection.close()
-
-        # The tests already run an event loop, so this one gets its own thread.
-        with ThreadPoolExecutor(1) as thread:
-            thread.submit(asyncio.run, send()).result()
-
-    run(f"CREATE DATABASE {name}")
+    on_postgres(server, f"CREATE DATABASE {name}")
     try:
         yield urlsplit(server)._replace(path=f"/{name}").geturl()
     finally:
-        run(f"DROP DATABASE {name} WITH (FORCE)")
+        on_postgres(server, f"DROP DATABASE {name} WITH (FORCE)")
 
 
 def get_json(url: str) -> dict:
