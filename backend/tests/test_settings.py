@@ -4,7 +4,12 @@ import traceback
 import pytest
 from pydantic import ValidationError
 
-from backend.shared.settings import GatewaySettings, Settings, load_settings
+from backend.shared.settings import (
+    ControlSettings,
+    GatewaySettings,
+    Settings,
+    load_settings,
+)
 
 GOOD = {"LLM_GATEWAY_DATABASE_URL": "postgresql://user:planted-password@localhost/db"}
 
@@ -43,6 +48,46 @@ def test_printing_settings_hides_the_password():
     assert "planted-password" not in repr(load_settings(GOOD, Settings))
 
 
+GITHUB = {
+    "LLM_GATEWAY_PUBLIC_URL": "https://gateway.example.com",
+    "LLM_GATEWAY_GITHUB_CLIENT_ID": "fake-id",
+    "LLM_GATEWAY_GITHUB_CLIENT_SECRET": "planted-secret",
+}
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["https://gateway.example.com", "https://a.example:8443", "http://127.0.0.1:8001"],
+)
+def test_the_control_api_accepts_its_public_address(address):
+    settings = load_settings(GOOD | GITHUB | {"LLM_GATEWAY_PUBLIC_URL": address}, ControlSettings)
+    assert settings.public_url == address
+    assert "planted-secret" not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"LLM_GATEWAY_PUBLIC_URL": address}
+        for address in [
+            "",
+            "http://gateway.example.com",
+            "https://gateway.example.com/",
+            "https://gateway.example.com\n",
+            "https://Gateway.example.com",
+            "https://gateway.example.com:443",
+            "https://user@gateway.example.com",
+            "http://localhost.example.com",
+        ]
+    ]
+    + [{"LLM_GATEWAY_GITHUB_CLIENT_ID": ""}, {"LLM_GATEWAY_GITHUB_CLIENT_SECRET": ""}],
+)
+def test_a_wrong_login_setting_is_refused(wrong):
+    with pytest.raises(ValidationError) as problem:
+        load_settings(GOOD | GITHUB | wrong, ControlSettings)
+    assert "planted" not in "".join(traceback.format_exception(problem.value))
+
+
 DECRYPT = {"LLM_GATEWAY_DECRYPTION_KEY": base64.b64encode(bytes(range(32))).decode()}
 
 
@@ -50,6 +95,8 @@ def test_only_the_gateway_accepts_the_half_that_decrypts():
     assert load_settings(GOOD | DECRYPT, GatewaySettings).decryption_key
     with pytest.raises(ValidationError):
         load_settings(GOOD | DECRYPT, Settings)
+    with pytest.raises(ValidationError):
+        load_settings(GOOD | GITHUB | DECRYPT, ControlSettings)
     with pytest.raises(ValidationError):
         load_settings(GOOD, GatewaySettings)
 
