@@ -1,0 +1,124 @@
+# Experiments
+
+Small tests of the riskiest ideas, done before building the product. **None of this
+is product code.** Everything runs on one computer with a pretend provider, needs no
+real key and costs nothing.
+
+Run all tests from the project folder (about a minute):
+
+```bash
+uv run pytest
+```
+
+Results are from 2026-12-28 on an Apple M2 with 8 GB of memory, Python 3.13.
+
+## 1. Delay
+
+**Question.** How much time does a Python gateway add, and is a provider's library
+slower than direct calls?
+
+```bash
+uv run python -m experiments.delay.run
+```
+
+This takes about two minutes. Leave the computer alone while it runs.
+
+**Method.** 100 calls per second are sent on a fixed schedule, directly and through each
+version of the gateway. The provider reports how long it took for each call, and we
+subtract that. The order is mixed, and everything runs three times.
+
+**Result, streaming, in milliseconds added.** p50 is the middle value. 99 of 100 calls
+are faster than p99.
+
+| Version | p50 | p99 | p99 in single runs | CPU per call |
+|---|---|---|---|---|
+| **One shared `httpx2` client** (chosen) | 0.9 | 1.3 | 0.9 to 2.8 | 3.5 |
+| Same, but decoding every event | 1.0 | 1.0 | 0.6 to 1.1 | 3.8 |
+| `aiohttp` | 0.9 | 3.7 | 2.7 to 5.4 | 2.4 |
+| OpenAI's library | 1.3 | 1.1 | 0.9 to 1.6 | 4.1 |
+| New client for each call | 1.9 | 2.1 | 2.1 to 2.4 | 3.5 |
+
+The time to the first piece looks alike: 0.4 to 3.6 ms added at p99. The full table is in
+[`results.md`](delay/results.md), and every single timing is in `results.json`.
+
+**What it means.** Python is fast enough at this load. A library costs a little CPU but
+hardly any time, so speed is not a reason to avoid one.
+
+**What it does not prove:**
+
+- There is no database, encryption or real network here. Each adds time.
+- A new connection to a real provider also needs an encrypted handshake, so "new client
+  for each call" would look much worse in real life.
+- Differences in p99 under about 2 ms are noise. For calls without streaming, some even
+  come out negative. Each p99 rests on about 9 slow calls out of 900.
+- Load generator, gateway and provider shared one computer.
+
+*A mistake worth knowing:* our first version compared total times and showed that the
+gateway made calls 25 ms *faster*, which is impossible. The pretend provider's own timing
+varied more than the thing we measured. That is why it now reports its own time.
+
+## 2. Spending cap
+
+**Question.** Can calls push the provider's bill past the cap?
+
+```bash
+uv run pytest experiments/cap
+```
+
+To include glc, add the path to your copy: `GLC_PATH=/path/to/glc_v5`. The test works on
+a temporary copy and gives it a temporary home folder.
+
+**Method.** The same calls go to glc and to our design. The cap is worth ten calls. We
+compare it with the *provider's* bill, not with what the gateway believes. The pretend
+provider bills the whole answer even if the caller leaves, which is the worst case.
+
+| Scenario | glc: bill compared with cap | Ours |
+|---|---|---|
+| 30 calls, one at a time | 100%, correct | 90% |
+| 50 calls at once | **500%** | 90% |
+| 30 streamed calls, one at a time | **300%** | 90% |
+| 30 streamed calls, caller leaves early | **300%** | 80% |
+| 120 mixed calls, 3 random orders | not run | 80% |
+| Gateway killed in the middle | not run | 90% |
+
+In the three bold rows glc refused nothing, so the percentage only depends on how many
+calls we sent. Raw data: [`results.jsonl`](cap/results.jsonl).
+
+**What it does not prove:**
+
+- **Our design ran on SQLite, not yet on Postgres.** Postgres could not start in the
+  restricted environment used here. The same tests are ready for it and are skipped,
+  with a message, where it cannot start.
+- glc's own limits on calls per minute were raised for this test. See
+  [what we learned from glc](../docs/architecture/lessons-from-glc.md).
+- The upper limit for input tokens is an assumption until task M3.5 tests it.
+
+## 3. Compatibility
+
+**Question.** Can OpenAI's own library read Anthropic and Gemini streams after we translate them?
+
+```bash
+uv run pytest experiments/compatibility
+```
+
+**Result: yes, for these examples.** The unmodified `openai` library (3.74.1) read text,
+two tool calls and token counts from both. Private reasoning did not leak. A stream that
+is cut off raises an error instead of looking finished. Every piece also matches
+[OpenAI's published definition](https://github.com/openai/openai-openapi) at a fixed version.
+
+**What it does not prove.** We wrote [the example streams](compatibility/fixtures/README.md)
+by hand from the documentation. **No real provider was called.** Requests in the other
+direction, images and errors before the stream starts are not covered.
+
+## 4. Security demos
+
+**Question.** Do our fixes stop attacks that hit a real gateway?
+
+```bash
+uv run pytest experiments/security
+```
+
+**Result.** Five incidents, each with a vulnerable version, a fixed version and one
+shared check. The check fails on all five vulnerable versions and passes on all five
+fixed ones. These are small models of each problem, not LiteLLM's code. The explanation is in
+[lessons from incidents](../docs/security/lessons-from-incidents.md).
