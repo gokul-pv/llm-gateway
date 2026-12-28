@@ -1,21 +1,36 @@
 """Control API: used by people, through the web page. It can never decrypt provider keys."""
 
 import contextlib
+import logging
 import os
 from collections.abc import AsyncIterator
 
+import httpx2
 from fastapi import FastAPI
 
+from backend.control.login import router
+from backend.control.sessions import LoginNeeded
 from backend.shared.service import health, open_pool
-from backend.shared.settings import Settings, load_settings
+from backend.shared.settings import ControlSettings, load_settings
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    async with open_pool(load_settings(os.environ, Settings)) as app.state.pool:
+    app.state.settings = load_settings(os.environ, ControlSettings)
+    # The server's own access log writes full addresses, and GitHub sends its code in one.
+    logging.getLogger("uvicorn.access").disabled = True
+    # A redirect could carry our secret or GitHub's token elsewhere, so we never follow one.
+    github = httpx2.AsyncClient(timeout=10, follow_redirects=False)
+    async with open_pool(app.state.settings) as app.state.pool, github as app.state.github:
         yield
 
 
-# The built-in documentation pages are off: they would be public routes.
-app = FastAPI(title="LLM gateway control API", lifespan=lifespan, openapi_url=None)
+app = FastAPI(
+    title="LLM gateway control API",
+    lifespan=lifespan,
+    openapi_url=None,  # the built-in documentation pages would be public routes
+    redirect_slashes=False,  # such a redirect uses the host name that the caller sent
+)
+app.add_middleware(LoginNeeded)
+app.include_router(router)
 app.add_route("/health", health)

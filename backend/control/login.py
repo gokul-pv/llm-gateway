@@ -1,0 +1,73 @@
+"""Sign in with GitHub, see who is signed in, and sign out."""
+
+import hmac
+import secrets
+from datetime import timedelta
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import RedirectResponse, Response
+
+from backend.control.github import CALLBACK, find_github_id, sign_in_address
+from backend.control.sessions import (
+    SESSION,
+    SESSION_TIME,
+    database,
+    hash_token,
+    read_cookie,
+    remove_cookie,
+    set_cookie,
+    start_session,
+)
+
+router = APIRouter()
+ATTEMPT = "login"
+ATTEMPT_TIME = timedelta(minutes=10)  # GitHub's code is valid for as long
+# Where people land. Always the same, so a link cannot send them to another website.
+AFTER_LOGIN = "/me"
+
+
+@router.get("/login/github")
+async def login(request: Request) -> Response:
+    settings = request.app.state.settings
+    # Both stay in this browser's cookie, so an answer for another browser is refused.
+    state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    response = RedirectResponse(sign_in_address(settings, state, verifier), 303)
+    set_cookie(response, settings, ATTEMPT, f"{state}.{verifier}", ATTEMPT_TIME)
+    return response
+
+
+@router.get(CALLBACK)
+async def callback(request: Request) -> Response:
+    settings = request.app.state.settings
+    asked = request.query_params
+    state, _, verifier = read_cookie(request, ATTEMPT).partition(".")
+    if not state or not hmac.compare_digest(state.encode(), asked.get("state", "").encode()):
+        raise HTTPException(400, "This sign-in did not start in this browser. Please start again.")
+    if asked.get("error") == "access_denied":
+        raise HTTPException(400, "You did not allow the sign-in at GitHub.")
+    if not asked.get("code"):
+        raise HTTPException(400, "GitHub did not complete the sign-in. Please start again.")
+
+    github_id = await find_github_id(request.app.state.github, settings, asked["code"], verifier)
+    async with database(request) as connection:
+        token = await start_session(connection, github_id, read_cookie(request, SESSION))
+    response = RedirectResponse(settings.public_url + AFTER_LOGIN, 303)
+    set_cookie(response, settings, SESSION, token, SESSION_TIME)
+    remove_cookie(response, settings, ATTEMPT)
+    return response
+
+
+@router.get("/me")
+async def me(request: Request) -> dict[str, str]:
+    return {"workspace": str(request.state.login.workspace)}
+
+
+@router.post("/logout", status_code=204)
+async def logout(request: Request) -> Response:
+    async with database(request) as connection:
+        await connection.execute(
+            "DELETE FROM sessions WHERE token_hash = $1", hash_token(read_cookie(request, SESSION))
+        )
+    response = Response(status_code=204)
+    remove_cookie(response, request.app.state.settings, SESSION)
+    return response
