@@ -1,0 +1,24 @@
+# Decisions
+
+One short record for each big decision: the question, the options, the evidence and
+the cost. Each says who decided, a person or an agent. This kind of record is often
+called an ADR (architecture decision record).
+
+| # | Decision | Decided by | Status |
+|---|---|---|---|
+| [1](0001-two-services.md) | Split login and forwarding into two services | Agent (Claude) | Accepted |
+| [2](0002-python-backend.md) | Python with FastAPI and Starlette | Human (project owner) chose Python; the agent chose the libraries | Accepted |
+| [3](0003-direct-http-calls.md) | Call providers directly over HTTP | Agent (Claude) | Accepted |
+| [4](0004-postgres-before-redis.md) | Keep budgets in Postgres and leave Redis out at first | Agent (Claude) | Accepted, **but not yet proven on Postgres** |
+| [5](0005-openai-format-only.md) | Apps always use OpenAI's format | Human (project owner); the agent interpreted the details | Accepted |
+| [6](0006-refuse-when-unsure.md) | Refuse a call when the cap cannot be checked | Agent (Claude) | Accepted |
+| [7](0007-envelope-encryption.md) | Encrypt each provider key with its own data key | Agent (Claude) | Accepted, not built |
+| [8](0008-github-login.md) | Sign in with GitHub, without access to code | Human (project owner) chose GitHub; the agent chose the details | Accepted, not built |
+| [9](0009-react-frontend.md) | React, TypeScript and Vite for the web page | Agent (Claude) | Accepted, not built |
+| [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted, not built |
+
+## Add one
+
+Copy the headings of an existing record and use the next number. Do not rewrite an old
+decision. Write a new one, and mark the old one "Replaced by ...". Say plainly when a
+decision rests on reasoning and not on a test.
