@@ -53,6 +53,21 @@ jobs:
         with:
           fetch-depth: 0 # a deleted secret is still in the history
           persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+      # We run the tool itself and not its action. The action scans only the new commits,
+      # and could not scan the very first push.
+      - name: Download gitleaks and check its hash
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: 8.30.1 # the same as in .pre-commit-config.yaml
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          file="gitleaks_${VERSION}_linux_x64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/${file}"
+          echo "${SHA256}  ${file}" | sha256sum --check
+          tar -xzf "$file" gitleaks
+      - name: Scan the whole history
+        shell: bash # stops when any part of a pipe fails
+        run: |
+          "$RUNNER_TEMP/gitleaks" git . --no-banner --no-color --redact 2>&1 | tee "$RUNNER_TEMP/scan.txt"
+          # After an internal error gitleaks can still say "no leaks found" and succeed.
+          if grep -qE " ERR |partial scan| 0 commits scanned" "$RUNNER_TEMP/scan.txt"; then exit 1; fi
