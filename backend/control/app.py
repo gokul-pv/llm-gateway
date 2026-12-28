@@ -28,7 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="LLM gateway control API",
     lifespan=lifespan,
-    openapi_url=None,  # the built-in documentation pages would be public routes
+    openapi_url=None,  # nobody needs the built-in documentation pages
     redirect_slashes=False,  # such a redirect uses the host name that the caller sent
 )
 app.add_middleware(LoginNeeded)

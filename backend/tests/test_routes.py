@@ -6,8 +6,9 @@ from pydantic import SecretStr
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
-from starlette.routing import Route
+from starlette.routing import Route, WebSocketRoute
 from starlette.testclient import TestClient, WebSocketDisconnect
+from starlette.websockets import WebSocket
 
 from backend.control.app import app
 from backend.control.sessions import LoginNeeded
@@ -80,5 +81,10 @@ def test_an_unknown_or_similar_address_needs_a_login_too(path):
 
 
 def test_websockets_are_refused():
-    with pytest.raises(WebSocketDisconnect), client(app).websocket_connect("/health"):
+    async def talk(socket: WebSocket) -> None:
+        await socket.accept()
+
+    new = Starlette(routes=[WebSocketRoute("/health", talk)])
+    new.add_middleware(LoginNeeded)
+    with pytest.raises(WebSocketDisconnect), client(new).websocket_connect("/health"):
         pass
