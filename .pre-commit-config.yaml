@@ -1,0 +1,37 @@
+# Set up once with: uv run pre-commit install
+# Each tool is pinned to an exact commit. A tag can be moved to other code.
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=600]
+      - id: check-merge-conflict
+      - id: check-toml
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run mypy experiments
+        language: system
+        types: [python]
+        pass_filenames: false
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: 81d3af62ea96a1f69f0cfa8745f253d3c4740896 # v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
