@@ -30,6 +30,7 @@ uv run python -m experiments.delay.run   # about 2 minutes; run nothing else mea
 - Make a cut-off stream look finished. No `[DONE]` after an error.
 - Weaken a test or a pinned version to make a check pass.
 - Create a cloud resource, use a real key, push or publish without the owner's approval.
+- Set `REQUIRE_POSTGRES=1` inside a sandbox. Each blocked start can leave a shared-memory slot behind, until no Postgres can start on the whole computer. Ask the owner to run those tests.
 
 ## Always
 

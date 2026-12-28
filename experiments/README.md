@@ -87,8 +87,8 @@ calls we sent. Raw data: [`results.jsonl`](cap/results.jsonl).
 **What it does not prove:**
 
 - **Our design ran on SQLite, not yet on Postgres.** Postgres could not start in the
-  restricted environment used here. The same tests are ready for it and are skipped,
-  with a message, where it cannot start.
+  restricted environment used here. The same tests are ready for it and run with
+  `REQUIRE_POSTGRES=1`.
 - glc's own limits on calls per minute were raised for this test. See
   [what we learned from glc](../docs/architecture/lessons-from-glc.md).
 - The upper limit for input tokens is an assumption until task M3.5 tests it.

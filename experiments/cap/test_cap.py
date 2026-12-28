@@ -39,20 +39,25 @@ DATABASES = ["sqlite", "postgres"]
 
 @pytest.fixture(scope="session", autouse=True)
 def postgres_problem() -> str | None:
-    """Why Postgres cannot start here, or None. CI sets REQUIRE_POSTGRES=1."""
+    """Why the Postgres tests do not run, or None. CI sets REQUIRE_POSTGRES=1.
+
+    We only try when asked. In a restricted environment, such as a coding agent's
+    sandbox, each failed start can leave a shared-memory slot behind, and macOS has
+    only 32 by default.
+    """
+    if os.environ.get("REQUIRE_POSTGRES") != "1":
+        return "set REQUIRE_POSTGRES=1 to run the Postgres tests"
     try:
         with database("postgres"):
             return None
     except PostgresUnavailable as problem:
-        if os.environ.get("REQUIRE_POSTGRES") == "1":
-            pytest.exit(f"Postgres cannot start here: {problem}", returncode=1)
-        return str(problem)
+        pytest.exit(f"Postgres cannot start here: {problem}", returncode=1)
 
 
 @pytest.fixture(autouse=True)
 def skip_without_postgres(request, postgres_problem):
     if postgres_problem and "postgres" in request.node.name:
-        pytest.skip(f"Postgres cannot start here: {postgres_problem}")
+        pytest.skip(postgres_problem)
 
 
 def results(target: Target, statuses: list[int]) -> dict:

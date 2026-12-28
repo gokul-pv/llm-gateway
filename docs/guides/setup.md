@@ -5,7 +5,7 @@ There is no product to run yet. This gets the experiments running.
 ## You need
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which also installs the right Python.
-- PostgreSQL, for the complete spending-cap tests. We expect any supported version to work, but have not tested this yet. `initdb` and `postgres` must be on your `PATH`. Without them, those tests are skipped.
+- PostgreSQL, for the complete spending-cap tests. We expect any supported version to work, but have not tested this yet. `initdb` and `postgres` must be on your `PATH`.
 
 ## Steps
 
@@ -14,7 +14,13 @@ uv sync
 uv run pytest
 ```
 
-The tests start their own empty Postgres in a temporary folder and remove it afterwards.
+The Postgres tests run only when you ask for them:
+
+```bash
+REQUIRE_POSTGRES=1 uv run pytest experiments/cap
+```
+
+They start their own empty Postgres in a temporary folder and remove it afterwards.
 They do not touch a Postgres that you already run.
 
 The compatibility test downloads OpenAI's API definition once (about 6 MB) and checks it against a fixed hash.

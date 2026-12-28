@@ -76,7 +76,7 @@ def main() -> None:
                 )
 
     report = {"settings": vars(args), "machine": platform.platform(), "runs": runs}
-    (HERE / "results.json").write_text(json.dumps(report))
+    (HERE / "results.json").write_text(json.dumps(report) + "\n")
     table = make_table(runs, args)
     (HERE / "results.md").write_text(table)
     print(table)

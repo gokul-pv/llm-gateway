@@ -5,4 +5,3 @@ data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Checking "}]},
 data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Köln ☔"},{"functionCall":{"name":"get_weather","args":{"city":"Köln"}}}]},"index":0}],"modelVersion":"example-model"}
 
 data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"get_weather","args":{"city":"Bonn"}}}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":100,"cachedContentTokenCount":60,"candidatesTokenCount":35,"thoughtsTokenCount":20,"totalTokenCount":155},"modelVersion":"example-model"}
-
