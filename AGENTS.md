@@ -52,7 +52,9 @@ test, security control, clear error or audit entry.
 4. No load or speed test while another session is working.
 5. Start no new task while two branches wait for the owner's review.
 6. One pull request is enough whenever one can do the job. Small fixes, documents and test evidence go into the branch of the task. Split only when sessions work at the same time or one part must be merged first.
-7. End with a commit, the text for the pull request and a list of what you did **not** check. The owner pushes and merges.
+7. Inside that pull request, make small commits. Each holds one logical step with its tests, and the checks pass after each one.
+8. Before you report, run what CI runs. Tests may run in groups, but `uv run pytest --collect-only` must pass for all of them together.
+9. End with the text for the pull request and a list of what you did **not** check. The owner pushes and merges.
 
 ## Always
 
