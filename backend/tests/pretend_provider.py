@@ -4,7 +4,9 @@ The model's name picks the behaviour. "/seen" shows what arrived, so a test can 
 the gateway really sent.
 """
 
+import asyncio
 import json
+from collections.abc import AsyncIterator
 
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -38,6 +40,21 @@ async def completions(request: Request) -> Response:
             text = wanted.get("body", json.dumps({"error": error}))
             headers = {"Location": "/elsewhere", "X-Secret": secret, **wanted.get("headers", {})}
             return Response(text, wanted["status"], headers)
+        case "silent":
+            # Longer than the limit in test_limits.py.
+            if not body.get("stream"):
+                await asyncio.sleep(3)
+                return JSONResponse({})
+
+            async def half() -> AsyncIterator[str]:
+                yield event({"content": "half"})
+                await asyncio.sleep(3)
+
+            return StreamingResponse(half())
+        case "flood":
+            # Far more than the buffers between here and the app can hold.
+            many = [event({"content": "x" * 60_000})] * 500
+            return StreamingResponse(iter([*many, "data: [DONE]\n\n"]))
         case "error-in-200":
             error = {"error": {"message": f"Bad key: {request.headers['authorization']}"}}
             if body.get("stream"):

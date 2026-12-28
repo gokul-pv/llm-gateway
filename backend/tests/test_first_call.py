@@ -1,6 +1,7 @@
 """One call through everything: OpenAI's own library, our gateway and a pretend provider."""
 
 import contextlib
+import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -38,6 +39,8 @@ MODELS = (
     "error-in-200",
     "full-message",
     "says",
+    "silent",
+    "flood",
 )
 
 
@@ -66,10 +69,11 @@ class World:
 
 
 @contextlib.contextmanager
-def running(database: str) -> Iterator[World]:
+def running(database: str, limits: dict | None = None) -> Iterator[World]:
     command.upgrade(config(database), "head")
     with running_app("backend.tests.pretend_provider:app") as provider:
         settings = gateway_settings(database, provider)
+        settings["PRETEND_LIMITS"] = json.dumps(limits or {})
         with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
             yield World(database, provider, url)
 

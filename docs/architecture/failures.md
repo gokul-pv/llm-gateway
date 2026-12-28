@@ -17,7 +17,10 @@ A refused call is annoying. An uncapped one can cost real money.
 | Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested, except the charge after 15 minutes (experiment) |
 | Postgres is down | Refuses all calls. The cap cannot be checked | 503 with "try again" | Tested |
 | Key service is down | Uses keys already in memory for up to 5 minutes, then refuses | Nothing, then 503 | Planned, M6. There is no key service before that |
-| Provider is slow | Gives up after a time limit for each phase | 504 | Built, not tested |
+| Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
+| A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
+| A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
+| Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | A cut connection | Tested |
 | A model has no known price | Refuses it on a paid key | An error naming the model | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 
@@ -34,6 +37,11 @@ cannot know whether the provider billed it, so we charge it. If the connection w
 never opened, nothing was sent and the reservation is released. The gateway does
 not make this distinction yet and charges both. That is task M3.4.
 
+**The gateway cannot limit everything itself.** Its limits begin when the first lines of a
+request, the headers, have arrived. The web server in front of it, Uvicorn, sets no time limit for a caller who sends
+those lines slowly, and it reads and throws away the rest of a request that was already
+refused. The load balancer has to limit both (planned, M6).
+
 ## Which status an app sees
 
 OpenAI's library tries again by itself after 408, 409, 429 and every status from 500
@@ -42,11 +50,12 @@ can never succeed gets a status that is not tried again:
 
 | Status | Meaning | Tried again by the library |
 |---|---|---|
-| 400, 404, 405, 415 | The request is wrong. The message names the field or the reason | No |
+| 400, 404, 405, 413, 415 | The request is wrong. The message names the field or the reason | No |
 | 401 | The **gateway** key is wrong. Never used for a provider key | No |
 | 402 | The spending cap is reached (`spending_cap_reached`), or the account at the provider has no credit left (`provider_credit_used_up`). OpenAI reports the second one as 429, but [says that trying again does not help](https://developers.openai.com/api/docs/guides/error-codes) (checked 2026-12-28) | No |
 | 424 | Somebody has to repair something first: the stored provider key is rejected or cannot be read, or the provider gave an answer we do not understand, such as a redirect | No |
 | Other 4xx and 5xx from the provider | Passed on as they are, with `Retry-After` if it is a plain number of seconds | Depends on the status |
+| 408 | The request arrived too slowly. Nothing was sent to a provider | Yes |
 | 500, 502, 503, 504 | A mistake in the gateway; no connection to the provider; no database; too slow | Yes |
 
 ## Redis

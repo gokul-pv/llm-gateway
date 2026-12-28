@@ -9,6 +9,7 @@ from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
 from starlette.routing import Route
 
+from backend.gateway import limits
 from backend.gateway.errors import Refusal, mistake_answer, refusal_answer, routing_answer
 from backend.gateway.forward import completions
 from backend.gateway.ledger import Ledger
@@ -21,10 +22,15 @@ from backend.shared.settings import GatewaySettings, load_settings
 async def lifespan(app: Starlette) -> AsyncIterator[None]:
     settings = load_settings(os.environ, GatewaySettings)
     app.state.private_key = private_key_from_text(settings.decryption_key.get_secret_value())
-    # A model can think for minutes before it answers. A redirect could carry a key to
-    # another address, so we never follow one.
+    timeout = httpx2.Timeout(
+        limits.PROVIDER_SILENCE_SECONDS,
+        connect=limits.CONNECT_SECONDS,
+        pool=limits.CONNECT_SECONDS,  # to wait until one of our connections is free
+        write=limits.PROVIDER_SEND_SECONDS,
+    )
+    # A redirect could carry a key to another address, so we never follow one.
     client = httpx2.AsyncClient(
-        timeout=httpx2.Timeout(300, connect=10),
+        timeout=timeout,
         limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100),
         follow_redirects=False,
     )

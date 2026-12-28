@@ -20,13 +20,14 @@ from cryptography.exceptions import InvalidTag
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
+from backend.gateway import limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, Ledger, Price
 from backend.gateway.provider_errors import provider_refusal
 from backend.gateway.providers import ADDRESSES
-from backend.gateway.request import read_request
+from backend.gateway.request import read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
 log = logging.getLogger(__name__)
@@ -125,7 +126,7 @@ async def completions(request: Request) -> Response:
     kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if kind != "application/json":
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
-    asked = read_request(await request.body())
+    asked = read_request(await read_body(request))
     key_id, key, price = await find_route(request, workspace, asked.model)
     provider, _, model = asked.model.partition("/")
     body = asked.for_provider(model)
@@ -205,8 +206,15 @@ class Relay(StreamingResponse):
         self.finished = False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_in_time(message: Message) -> None:
+            async with asyncio.timeout(limits.CALLER_SECONDS):
+                await send(message)
+
         try:
-            await super().__call__(scope, receive, send)
+            await super().__call__(scope, receive, send_in_time)
+        except TimeoutError:
+            # The server closes the connection, because the answer has no proper end.
+            log.warning("a caller stopped reading its stream")
         finally:
             # A count from an unfinished stream can be too low, so we do not trust it.
             try:

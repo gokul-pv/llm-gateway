@@ -10,6 +10,7 @@ Wrong values are refused here as well, because a call that the provider refuses 
 charged.
 """
 
+import asyncio
 import json
 from typing import Annotated, Literal
 
@@ -24,7 +25,9 @@ from pydantic import (
     ValidationError,
     model_validator,
 )
+from starlette.requests import ClientDisconnect, Request
 
+from backend.gateway import limits
 from backend.gateway.errors import Refusal
 
 DEFAULT_MAX_OUTPUT = 4096
@@ -252,6 +255,26 @@ class ChatRequest(Strict):
         except ValueError:  # Python reads 1e999 and NaN, but JSON has no such numbers
             message = "A number in the request is not a proper JSON number."
             raise Refusal(400, "invalid_request", message) from None
+
+
+async def read_body(request: Request) -> bytes:
+    """Counts while reading, because a caller can leave the size out or lie about it."""
+    body = bytearray()
+    try:
+        async with asyncio.timeout(limits.BODY_SECONDS):
+            async for part in request.stream():
+                body += part
+                if len(body) > limits.MAX_BODY_BYTES:
+                    message = f"The request is larger than {limits.MAX_BODY_BYTES} bytes."
+                    raise Refusal(413, "request_too_large", message)
+    except TimeoutError:
+        message = f"The request did not arrive within {limits.BODY_SECONDS:g} seconds."
+        # Without "close", the slow caller would keep the connection.
+        close = {"Connection": "close"}
+        raise Refusal(408, "request_too_slow", message, headers=close) from None
+    except ClientDisconnect:
+        raise Refusal(400, "request_incomplete", "The request ended too early.") from None
+    return bytes(body)
 
 
 def read_request(body: bytes) -> ChatRequest:

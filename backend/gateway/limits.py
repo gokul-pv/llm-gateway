@@ -1,0 +1,15 @@
+"""How large a request may be and how long each phase of a call may take.
+
+Without them, a few callers could use up the gateway's memory or connections. The limit for
+the database is in ledger.py.
+"""
+
+# About half a million tokens of English. Reading the worst request of this size kept the
+# gateway busy for about a quarter of a second in our measurement.
+MAX_BODY_BYTES = 2 * 1024 * 1024
+
+BODY_SECONDS = 30.0  # to receive the whole request
+CONNECT_SECONDS = 10.0  # to get a connection to the provider
+PROVIDER_SEND_SECONDS = 30.0  # for the provider to take the next part of the request
+PROVIDER_SILENCE_SECONDS = 300.0  # a model can think for minutes before it answers
+CALLER_SECONDS = 60.0  # for the app to take the next part of a streamed answer
