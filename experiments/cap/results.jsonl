@@ -1,0 +1,12 @@
+{"test": "test_caller_leaves_early[glc]", "gateway": "glc", "sent": 30, "accepted": 30, "refused": 0, "bill_as_share_of_cap": 3.0}
+{"test": "test_caller_leaves_early[sqlite]", "gateway": "sqlite", "sent": 30, "accepted": 8, "refused": 22, "bill_as_share_of_cap": 0.8}
+{"test": "test_gateway_is_killed_mid_call[sqlite]", "gateway": "sqlite", "sent": 30, "accepted": 4, "refused": 26, "bill_as_share_of_cap": 0.9}
+{"test": "test_many_at_once[glc]", "gateway": "glc", "sent": 50, "accepted": 50, "refused": 0, "bill_as_share_of_cap": 5.0}
+{"test": "test_many_at_once[sqlite]", "gateway": "sqlite", "sent": 50, "accepted": 9, "refused": 41, "bill_as_share_of_cap": 0.9}
+{"test": "test_one_at_a_time[glc]", "gateway": "glc", "sent": 30, "accepted": 10, "refused": 20, "bill_as_share_of_cap": 1.0}
+{"test": "test_one_at_a_time[sqlite]", "gateway": "sqlite", "sent": 30, "accepted": 9, "refused": 21, "bill_as_share_of_cap": 0.9}
+{"test": "test_random_mix_and_ledger_matches[1-sqlite]", "gateway": "sqlite", "sent": 120, "accepted": 8, "refused": 112, "bill_as_share_of_cap": 0.8}
+{"test": "test_random_mix_and_ledger_matches[2-sqlite]", "gateway": "sqlite", "sent": 120, "accepted": 8, "refused": 112, "bill_as_share_of_cap": 0.8}
+{"test": "test_random_mix_and_ledger_matches[3-sqlite]", "gateway": "sqlite", "sent": 120, "accepted": 8, "refused": 112, "bill_as_share_of_cap": 0.8}
+{"test": "test_streamed_one_at_a_time[glc]", "gateway": "glc", "sent": 30, "accepted": 30, "refused": 0, "bill_as_share_of_cap": 3.0}
+{"test": "test_streamed_one_at_a_time[sqlite]", "gateway": "sqlite", "sent": 30, "accepted": 9, "refused": 21, "bill_as_share_of_cap": 0.9}
