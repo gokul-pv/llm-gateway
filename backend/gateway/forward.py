@@ -121,6 +121,9 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
 async def completions(request: Request) -> Response:
     state = request.app.state
     workspace = await find_workspace(state.pool, request)
+    kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if kind != "application/json":
+        raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
     asked = read_request(await request.body())
     key_id, key, price = await find_route(request, workspace, asked.model)
     provider, _, model = asked.model.partition("/")
@@ -145,7 +148,7 @@ async def completions(request: Request) -> Response:
             state.client.build_request("POST", url, content=body, headers=headers), stream=True
         )
         if answer.status_code == 200 and asked.stream:
-            return Relay(answer, reserved, show_usage=asked.stream_options.include_usage)
+            return Relay(answer, reserved, show_usage=asked.show_usage)
         try:
             content = await answer.aread()
         finally:

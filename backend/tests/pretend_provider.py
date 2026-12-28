@@ -43,6 +43,17 @@ async def completions(request: Request) -> Response:
             return StreamingResponse(iter([event({"content": "half"}), f"data: {low}\n\n"]))
         case "rare-text":
             return StreamingResponse(iter([event({"content": TEXT}), "data: [DONE]\n\n"]))
+        case "full-message":
+            # The real API also sends these empty fields.
+            message: dict = {
+                "role": "assistant",
+                "content": "hi",
+                "refusal": None,
+                "annotations": [],
+            }
+            message |= {"audio": None, "function_call": None, "tool_calls": None}
+            choice = {"index": 0, "message": message, "finish_reason": "stop"}
+            return JSONResponse(fake_provider.chunk({}) | {"choices": [choice]})
         case "false-count":
             usage = {"prompt_tokens": -5, "completion_tokens": -5}
             return JSONResponse({"choices": [], "usage": usage})

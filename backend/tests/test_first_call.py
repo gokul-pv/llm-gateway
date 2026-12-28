@@ -28,7 +28,16 @@ DOLLAR = 1_000_000_000
 HELLO: list = [{"role": "user", "content": "hello"}]
 # 5 bytes of text are 1 token for the pretend provider, which answers with 1000 tokens.
 REAL_COST = 1 * 150 + 1000 * 750
-MODELS = ("m", "redirect", "bad-key", "stops-early", "rare-text", "false-count", "error-in-200")
+MODELS = (
+    "m",
+    "redirect",
+    "bad-key",
+    "stops-early",
+    "rare-text",
+    "false-count",
+    "error-in-200",
+    "full-message",
+)
 
 
 @dataclass
@@ -101,7 +110,13 @@ def test_the_provider_gets_its_own_key_and_an_output_limit(world):
     world.client(customer.gateway_key).chat.completions.create(model="openai/m", messages=HELLO)
     sent = world.seen()[-1]
     assert sent["authorization"] == f"Bearer {PROVIDER_KEY}"
-    assert sent["body"] == {"model": "m", "messages": HELLO, "max_completion_tokens": 4096}
+    assert sent["body"] == {
+        "model": "m",
+        "messages": HELLO,
+        "max_completion_tokens": 4096,
+        # Without it, OpenAI uses the project's own setting, which can cost more.
+        "service_tier": "default",
+    }
 
 
 def test_a_rare_line_separator_does_not_split_an_event(world):
