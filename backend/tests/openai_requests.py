@@ -110,6 +110,24 @@ WEATHER_CALL = {
     "type": "function",
     "function": {"name": "get_weather", "arguments": '{"city": "Köln"}'},
 }
+# One part, defined once and used 25 times. Does Google count it once, or each time?
+STATION = {
+    "type": "object",
+    "description": "One station of a journey by train, as printed on the ticket",
+    "properties": {
+        "city": {"type": "string", "description": "Name of the city, for example Köln"},
+        "arrival": {"type": "string", "description": "Time of the arrival, as HH:MM"},
+        "departure": {"type": "string", "description": "Time of the departure, as HH:MM"},
+        "platform": {"type": "integer", "description": "Number of the platform"},
+    },
+    "required": ["city"],
+}
+JOURNEY = {
+    "type": "object",
+    "properties": {f"s{number}": {"$ref": "#/$defs/station"} for number in range(1, 26)},
+    "required": ["s1"],
+    "$defs": {"station": STATION},
+}
 REQUESTS = {
     "sent_plain": asked(user("What colour is a ripe banana? Answer in one sentence.")),
     # As from an app that lost the signature, or began with another provider.
@@ -118,6 +136,13 @@ REQUESTS = {
         {"role": "assistant", "content": None, "tool_calls": [WEATHER_CALL]},
         {"role": "tool", "tool_call_id": "call_1", "content": "18 degrees, light rain ☔"},
         tools=[tool("get_weather")],
+    ),
+    "sent_repeated_schema": asked(
+        user("Invent a journey by train that starts in Köln. Fill in only s1 and s2."),
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "journey", "schema": JOURNEY},
+        },
     ),
     "sent_large_schema": asked(
         user("Invent one short order for a lamp and two chairs, sent to Köln."),

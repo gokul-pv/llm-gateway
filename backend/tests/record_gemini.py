@@ -182,6 +182,7 @@ CALLS = [
     Call("unknown_model", ask("Hello"), status=404, shows='"error"'),
     translated("sent_plain"),
     translated("sent_tool_without_signature"),
+    translated("sent_repeated_schema"),
     translated("sent_large_schema"),
     translated("sent_many_tools", shows='"functionCall"'),
     translated("sent_json_object"),

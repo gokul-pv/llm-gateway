@@ -100,10 +100,11 @@ def test_the_gateways_own_requests_are_sent_byte_for_byte(run):
         expected = to_gemini(read_request(json.dumps(asked).encode()), record_gemini.MODEL)
         assert json.dumps(body, ensure_ascii=False).encode() == expected
         assert body["cacheControl"] == {"mode": "OFF"}
-    _, conversation, schema, tools, json_object = ours
+    _, conversation, repeated, schema, tools, json_object = ours
     call, result = (content["parts"][0] for content in conversation["contents"][1:])
     assert call["thoughtSignature"] == NO_SIGNATURE
     assert result["functionResponse"]["response"] == {"result": "18 degrees, light rain ☔"}
+    assert json.dumps(repeated).count("#/$defs/station") == 25
     assert 3000 < len(json.dumps(schema["generationConfig"]["responseJsonSchema"])) < 5000
     assert len(tools["tools"][0]["functionDeclarations"]) == 20
     assert json_object["generationConfig"]["responseMimeType"] == "application/json"
