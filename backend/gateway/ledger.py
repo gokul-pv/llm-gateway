@@ -27,7 +27,7 @@ WITH allowed AS (
     WHERE provider_key_id = $1 AND spent_nanos + reserved_nanos + $2 <= cap_nanos
     RETURNING provider_key_id, workspace_id
 )
-INSERT INTO reservations (provider_key_id, workspace_id, amount_nanos)
+INSERT INTO calls (provider_key_id, workspace_id, amount_nanos)
 SELECT provider_key_id, workspace_id, $2 FROM allowed
 RETURNING id
 """
@@ -35,7 +35,7 @@ RETURNING id
 # Only an open reservation can be settled, so settling twice changes nothing.
 SETTLE = """
 WITH done AS (
-    UPDATE reservations SET charged_nanos = coalesce($2::bigint, amount_nanos)
+    UPDATE calls SET charged_nanos = coalesce($2::bigint, amount_nanos)
     WHERE id = $1 AND charged_nanos IS NULL
     RETURNING provider_key_id, amount_nanos, charged_nanos
 )

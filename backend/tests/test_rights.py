@@ -45,7 +45,9 @@ SELECT workspace_id, id, 'gateway_key_created', gen_random_uuid() FROM u
         # A new cap from zero, or a key and its costs moved to somebody else.
         "DELETE FROM provider_keys",
         "DELETE FROM budgets",
-        "DELETE FROM reservations",
+        "DELETE FROM calls",
+        "UPDATE calls SET amount_nanos = 0",
+        "UPDATE calls SET gateway_key_id = NULL",
         "UPDATE provider_keys SET workspace_id = gen_random_uuid()",
         "UPDATE provider_keys SET provider = 'other'",
         "UPDATE budgets SET provider_key_id = gen_random_uuid()",

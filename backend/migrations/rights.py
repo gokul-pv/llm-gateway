@@ -12,8 +12,8 @@ from backend.shared.service import CAN_CHANGE_LOG
 # Only what the programs do today. A new table, or a new kind of access, needs a line here.
 # Nobody gets DELETE on workspaces or users: Postgres deletes what belongs to them with the
 # rights of the owner, so that would be a way to empty the audit log. Postgres itself sets the
-# time of an entry. Nobody gets DELETE on provider_keys or budgets either: a new cap could then
-# start from zero.
+# time of an entry. Nobody gets DELETE on provider_keys, budgets or calls either: a new cap
+# could then start from zero, and past costs would disappear.
 RIGHTS = """
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;
 GRANT SELECT, INSERT ON workspaces, users TO %1$I;
@@ -23,7 +23,8 @@ GRANT INSERT (workspace_id, user_id, action, subject_id) ON audit_log TO %1$I;
 GRANT SELECT, INSERT, UPDATE (encrypted_key, last_four, free) ON provider_keys TO %1$I;
 GRANT SELECT ON prices TO %1$I;
 GRANT SELECT, INSERT, UPDATE (cap_nanos, spent_nanos, reserved_nanos) ON budgets TO %1$I;
-GRANT SELECT, INSERT, UPDATE (charged_nanos) ON reservations TO %1$I;
+GRANT SELECT, INSERT, UPDATE (charged_nanos, model, status, delay_ms, input_tokens, output_tokens,
+    cached_tokens, thinking_tokens) ON calls TO %1$I;
 """
 
 
