@@ -52,7 +52,8 @@ without both "free" and the cap. The product refused it, but no test said so. No
 - Postgres can keep the old, encrypted value in its files until it cleans up, and backups keep it longer.
   Whoever removes a key because it leaked must cancel it at the provider.
 - The control API loads the gateway's file with the provider list, and whatever that file loads. It holds no secret.
-- Both programs share one database user, so the gateway could also change keys and caps.
+- Both programs share one database user, and the ledger must be able to write down spending. So someone who
+  controls either program could change keys and caps, and also set the spending back to zero.
 - The control API cannot check that its half fits the gateway's. If it does not, each call gets 424 and
   "please add it again".
 - Undoing database change 0005 keeps the costs. A removed key then looks like one that cannot be read, and
