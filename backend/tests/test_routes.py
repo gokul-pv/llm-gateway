@@ -29,6 +29,7 @@ def client(guarded: Starlette) -> TestClient:
     guarded.state.settings = ControlSettings(
         database_url=SecretStr("postgresql:///unused"),
         public_url=OURS,
+        gateway_url=OURS,
         encryption_key=GITHUB["LLM_GATEWAY_ENCRYPTION_KEY"],
         github_client_id="fake-id",
         github_client_secret=SecretStr("fake-secret"),

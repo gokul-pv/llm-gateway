@@ -56,6 +56,7 @@ HALF = base64.b64encode(bytes(range(32))).decode()
 GITHUB = {
     "LLM_GATEWAY_ENCRYPTION_KEY": f"public-{HALF}",
     "LLM_GATEWAY_PUBLIC_URL": "https://gateway.example.com",
+    "LLM_GATEWAY_GATEWAY_URL": "https://api.example.com",
     "LLM_GATEWAY_GITHUB_CLIENT_ID": "fake-id",
     "LLM_GATEWAY_GITHUB_CLIENT_SECRET": "planted-secret",
 }

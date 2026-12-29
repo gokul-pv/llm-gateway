@@ -54,10 +54,11 @@ class ControlSettings(Settings):
 
     encryption_key: str  # the half that only locks, so it is no secret
     public_url: str
+    gateway_url: str  # where apps send their calls. The page only shows it
     github_client_id: Annotated[str, Field(min_length=1)]
     github_client_secret: Annotated[SecretStr, Field(min_length=1)]
 
-    @field_validator("public_url")
+    @field_validator("public_url", "gateway_url")
     @classmethod
     def is_our_address(cls, value: str) -> str:
         if not PUBLIC_URL.fullmatch(value):

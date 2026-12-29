@@ -6,9 +6,11 @@ import time
 from collections import Counter
 from datetime import timedelta
 from ipaddress import IPv4Address, ip_address, ip_network
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
+from pydantic import BaseModel
 
 from backend.control.github import CALLBACK, find_github_id, sign_in_address
 from backend.control.sessions import (
@@ -21,12 +23,13 @@ from backend.control.sessions import (
     set_cookie,
     start_session,
 )
+from backend.gateway.providers import PROVIDERS
 
 router = APIRouter()
 ATTEMPT = "login"
 ATTEMPT_TIME = timedelta(minutes=10)  # GitHub's code is valid for as long
 # Where people land. Always the same, so a link cannot send them to another website.
-AFTER_LOGIN = "/me"
+AFTER_LOGIN = "/"
 
 
 class Attempts:
@@ -94,9 +97,29 @@ async def callback(request: Request) -> Response:
     return response
 
 
+class ProviderName(BaseModel):
+    id: str
+    name: str
+    company: str  # who gets the text of a call
+
+
+class Me(BaseModel):
+    workspace: UUID
+    gateway_url: str
+    providers: list[ProviderName]
+
+
 @router.get("/me")
-async def me(request: Request) -> dict[str, str]:
-    return {"workspace": str(request.state.login.workspace)}
+async def me(request: Request) -> Me:
+    """What the web page needs before it can show anything."""
+    return Me(
+        workspace=request.state.login.workspace,
+        gateway_url=request.app.state.settings.gateway_url,
+        providers=[
+            ProviderName(id=id, name=each.name, company=each.company)
+            for id, each in PROVIDERS.items()
+        ],
+    )
 
 
 @router.post("/logout", status_code=204)

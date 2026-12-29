@@ -80,6 +80,8 @@ def in_dollars(nanos: int) -> str:
 @dataclass(frozen=True)
 class OpenAICompatible:
     address: str
+    name: str
+    company: str  # who gets the text of a call
     limit: str = "max_completion_tokens"  # the name of the field for the most output
     always: Mapping = field(default_factory=dict)  # sent with every call
     refused: frozenset[str] = frozenset()

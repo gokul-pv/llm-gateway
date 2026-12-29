@@ -19,6 +19,13 @@ from backend.gateway.request import ChatRequest
 
 class Provider(Protocol):
     @property
+    def name(self) -> str: ...
+
+    @property
+    def company(self) -> str:
+        """Who gets the text of a call. The page says it before somebody chooses a backup."""
+
+    @property
     def address(self) -> str: ...
 
     @property
@@ -49,6 +56,8 @@ class Provider(Protocol):
 @dataclass(frozen=True)
 class Gemini:
     address: str
+    name: str = "Gemini"
+    company: str = "Google"
     # https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests (checked 2026-12-29)
     refusals_are_free: bool = True
 
@@ -83,6 +92,8 @@ LABELS = frozenset({"metadata", "safety_identifier", "store"})
 PROVIDERS: dict[str, Provider] = {
     "openai": OpenAICompatible(
         "https://api.openai.com/v1",
+        "OpenAI",
+        "OpenAI",
         # When it is missing, OpenAI uses the setting of the project, which can be a more
         # expensive one than we reserve for.
         always={"service_tier": "default"},
@@ -91,6 +102,8 @@ PROVIDERS: dict[str, Provider] = {
     "gemini": Gemini("https://generativelanguage.googleapis.com/v1"),
     "nvidia": OpenAICompatible(
         "https://integrate.api.nvidia.com/v1",
+        "NVIDIA",
+        "NVIDIA",
         limit="max_tokens",
         refused=frozenset(
             {"logit_bias", "logprobs", "parallel_tool_calls", "response_format"}
@@ -102,6 +115,8 @@ PROVIDERS: dict[str, Provider] = {
     ),
     "groq": OpenAICompatible(
         "https://api.groq.com/openai/v1",
+        "Groq",
+        "Groq",
         always={"service_tier": "on_demand"},
         refused=frozenset(
             {"frequency_penalty", "logit_bias", "logprobs", "presence_penalty"}
@@ -113,6 +128,8 @@ PROVIDERS: dict[str, Provider] = {
     ),
     "openrouter": OpenAICompatible(
         "https://openrouter.ai/api/v1",
+        "OpenRouter",
+        "OpenRouter and a seller that it picks",
         # More sellers list this older name, and only those that list it are used.
         limit="max_tokens",
         # A user can switch web search on for the whole account. It is billed on top.
@@ -132,6 +149,8 @@ PROVIDERS: dict[str, Provider] = {
     ),
     "wandb": OpenAICompatible(
         "https://api.inference.wandb.ai/v1",
+        "W&B Inference",
+        "CoreWeave (Weights & Biases)",
         # It ignores what it does not know, without an error.
         refused=frozenset({"verbosity"}),
         dropped=LABELS | {"prompt_cache_key", "user"},
