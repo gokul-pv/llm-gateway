@@ -31,7 +31,7 @@ POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run pytest
 ```
 
 Each test then makes a new database with a random name, `llm_gateway_test_...`, and
-removes only that one. Never name a production server: the tests put load on it.
+removes only that one. A test run also makes a few database users with such names, and removes them too. Never name a production server: the tests put load on it.
 
 The compatibility test downloads OpenAI's API definition once (about 6 MB) and checks it against a fixed hash.
 
@@ -45,6 +45,21 @@ createdb llm_gateway_dev
 export LLM_GATEWAY_DATABASE_URL="postgresql:///llm_gateway_dev?host=/tmp"
 uv run python -m backend.migrations.run upgrade head
 ```
+
+You now own the tables, so you could also change the audit log. The programs must not be able to.
+Make a separate database user for them. It belongs to your whole Postgres server, so use a new name
+and give it nothing else to do:
+
+```bash
+createuser llm_gateway_app
+uv run python -m backend.migrations.run rights llm_gateway_app
+export LLM_GATEWAY_DATABASE_URL="postgresql://llm_gateway_app@/llm_gateway_dev?host=/tmp"
+```
+
+For database changes, use your own address again. **Repeat the `rights` step after every change:**
+a new table is closed to the programs until then. On a real server, give the user a password
+(`createuser --pwprompt`). The control API does not start with a user who can change the audit log.
+**The gateway does not check this yet**, so give it the same address.
 
 The control API also needs to know its own address, and our app's registration at GitHub
 ([see below](#sign-in-with-github)). To see it start, any text will do for the last two:
@@ -105,6 +120,8 @@ the form of its message.
 |---|---|
 | `Postgres cannot start here` | Read the reason after it. Often `initdb` is not on the `PATH` |
 | `no free shared-memory slot` | See [below](#no-free-shared-memory-slot) |
+| `this database user can change the audit log` | You started the control API as the owner of the tables. Use the [separate user](#run-the-backend) |
+| `permission denied for table` or `InsufficientPrivilegeError` | The programs' user has no right to a table. Repeat the `rights` step |
 | `TooManyConnectionsError` in a cap test | The cap did not break. These tests start four gateways, and each keeps 10 connections open. A Postgres allows 100 by default, so do not run them twice at the same time on one server |
 | `set GLC_PATH to a glc checkout` | Nothing. These tests compare with another project and are optional |
 | `invalid peer certificate` during `uv sync` | Your network may replace certificates. Point `SSL_CERT_FILE` to your certificate file. Do not switch checking off |

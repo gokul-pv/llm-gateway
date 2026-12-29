@@ -8,9 +8,26 @@ from starlette.responses import JSONResponse
 
 from backend.shared.settings import Settings
 
+# True for the owner of the table, a superuser, and anyone who can act as one of them.
+CAN_CHANGE_LOG = """
+SELECT pg_has_role($1::text, relowner, 'MEMBER')
+    OR has_table_privilege($1::text, oid, 'UPDATE, DELETE, TRUNCATE')
+    OR has_any_column_privilege($1::text, oid, 'UPDATE')
+FROM pg_class WHERE oid = 'public.audit_log'::regclass
+"""
+
 
 def open_pool(settings: Settings) -> asyncpg.Pool:
     return asyncpg.create_pool(settings.database_url.get_secret_value())
+
+
+async def refuse_powerful_user(pool: asyncpg.Pool) -> None:
+    """The audit log is worth nothing if the program that writes it can also change it."""
+    if await pool.fetchval(CAN_CHANGE_LOG, await pool.fetchval("SELECT current_user")):
+        raise RuntimeError(
+            "this database user can change the audit log. Use a separate one, see "
+            "docs/guides/setup.md"
+        )
 
 
 async def health(request: Request) -> JSONResponse:

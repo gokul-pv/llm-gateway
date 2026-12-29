@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from backend.control.login import router
 from backend.control.sessions import LoginNeeded
-from backend.shared.service import health, open_pool
+from backend.shared.service import health, open_pool, refuse_powerful_user
 from backend.shared.settings import ControlSettings, load_settings
 
 
@@ -22,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # A redirect could carry our secret or GitHub's token elsewhere, so we never follow one.
     github = httpx2.AsyncClient(timeout=10, follow_redirects=False)
     async with open_pool(app.state.settings) as app.state.pool, github as app.state.github:
+        await refuse_powerful_user(app.state.pool)
         yield
 
 

@@ -1,0 +1,38 @@
+"""What the running programs may do in the database.
+
+They use a database user of their own, which does not own the tables. A person makes that user,
+because users belong to the whole server and a database change must not touch those. See
+docs/decisions/0014-gateway-keys-and-audit-log.md.
+"""
+
+import asyncpg
+
+from backend.shared.service import CAN_CHANGE_LOG
+
+# Only what the programs do today. A new table, or a new kind of access, needs a line here.
+# Nobody gets DELETE on workspaces or users: Postgres deletes what belongs to them with the
+# rights of the owner, so that would be a way to empty the audit log.
+RIGHTS = """
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;
+GRANT SELECT, INSERT ON workspaces, users TO %1$I;
+GRANT SELECT, INSERT, DELETE ON sessions TO %1$I;
+GRANT SELECT, INSERT, UPDATE (cancelled_at) ON gateway_keys TO %1$I;
+GRANT INSERT ON audit_log TO %1$I;
+GRANT SELECT ON provider_keys, prices TO %1$I;
+GRANT SELECT, UPDATE ON budgets TO %1$I;
+GRANT SELECT, INSERT, UPDATE ON reservations TO %1$I;
+"""
+
+
+async def give_rights(url: str, user: str) -> None:
+    """Take away what the user had on our tables, and give exactly the rights above."""
+    connection = await asyncpg.connect(url)
+    try:
+        async with connection.transaction():
+            # GRANT takes no separate values, so Postgres itself puts the name in safely.
+            grants = await connection.fetchval("SELECT format($1, $2::text)", RIGHTS, user)
+            await connection.execute(grants)
+            if await connection.fetchval(CAN_CHANGE_LOG, user):
+                raise ValueError("this user can change the audit log anyway; make a separate one")
+    finally:
+        await connection.close()

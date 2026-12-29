@@ -6,6 +6,7 @@ from alembic import command
 from alembic.script import ScriptDirectory
 
 from backend.migrations.run import config
+from backend.tests.customer import query
 
 FILL = """
 WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
@@ -18,9 +19,13 @@ WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
      u AS (INSERT INTO users (workspace_id, github_id) SELECT id, 1 FROM w
            RETURNING id, workspace_id),
      s AS (INSERT INTO sessions (token_hash, user_id, workspace_id, expires_at)
-           SELECT sha256('fake-token'), id, workspace_id, now() FROM u)
-INSERT INTO gateway_keys (workspace_id, name, key_hash)
-SELECT id, 'my app', sha256('fake-key') FROM w
+           SELECT sha256('fake-token'), id, workspace_id, now() FROM u),
+     g AS (INSERT INTO gateway_keys (workspace_id, name, key_hash, cancelled_at)
+           SELECT id, name, sha256(name::bytea), cancelled_at
+           FROM w, (VALUES ('in use', NULL), ('cancelled', now())) v (name, cancelled_at)
+           RETURNING id)
+INSERT INTO audit_log (workspace_id, user_id, action, subject_id)
+SELECT u.workspace_id, u.id, 'gateway_key_created', g.id FROM u, g
 """
 
 
@@ -79,8 +84,17 @@ def test_deleting_a_workspace_deletes_everything_in_it(database_url):
                 "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
                 " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM reservations)"
                 " + (SELECT count(*) FROM users) + (SELECT count(*) FROM sessions)"
+                " + (SELECT count(*) FROM audit_log)"
             )
         finally:
             await connection.close()
 
     assert asyncio.run(left()) == 0
+
+
+def test_a_cancelled_key_does_not_come_back_when_a_change_is_undone(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    asyncio.run(run(database_url, FILL))
+    command.downgrade(settings, "0003")
+    assert query(database_url, "SELECT array_agg(name) AS n FROM gateway_keys") == {"n": ["in use"]}
