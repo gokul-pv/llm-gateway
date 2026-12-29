@@ -64,14 +64,20 @@ class Call:
         self.id = await self.ledger.reserve(self.app, provider_key, self.provider, self.model, most)
         return self.id is not None
 
+    async def start_free(self, provider_key: UUID) -> bool:
+        """False if the key is no longer marked free. Without this, nothing may be sent."""
+        assert self.model  # noqa: S101  for the type checker
+        self.id = await self.ledger.start_free(self.app, provider_key, self.model)
+        return self.id is not None
+
     async def settle(self, status: int, usage: Usage | None) -> None:
-        """Without a count of tokens, the whole reservation is charged."""
+        """Without a count of tokens, the whole reservation is charged. A free call reserved 0."""
         assert self.id  # noqa: S101  for the type checker
         cost = None
         if usage and self.price:
             cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens)
         result = Result(status, self.delay_ms(), cost)
-        if status in (200, CALLER_LEFT):
+        if status == 200 or self.answered:  # so the provider knows this model
             result.model = self.model
         if usage:
             result.input_tokens = usage.prompt_tokens

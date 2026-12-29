@@ -209,6 +209,35 @@ def test_a_cancelled_app_keeps_its_name_and_its_costs(world):
     assert found == {"name": "my app", "nanos": 2 * REAL_COST}
 
 
+def free_customer(world: World) -> Customer:
+    customer = world.customer()
+    sql = "UPDATE provider_keys SET free = true WHERE id = $1"
+    query(world.database, sql, customer.provider_key)
+    return customer
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_free_call_costs_nothing_and_is_recorded(world, stream):
+    customer = free_customer(world)
+    body = {"model": "openai/no-price", "messages": HELLO, "stream": stream}
+    assert post(world, customer.gateway_key, body).status_code == 200
+    found = record(world, customer)
+    assert (found["status"], found["model"], found["charged_nanos"]) == (200, "no-price", 0)
+    assert tokens(found)[:2] == (1, 1000)
+
+
+@pytest.mark.parametrize("price", [True, False])
+def test_a_free_call_that_fails(world, price):
+    """Without a price and without an answer, the model's name could be any text."""
+    customer = free_customer(world)  # this also adds the prices again
+    if not price:
+        query(world.database, "DELETE FROM prices WHERE model = 'bad-key'")
+    body = {"model": "openai/bad-key", "messages": HELLO}
+    assert post(world, customer.gateway_key, body).status_code == 424
+    found = record(world, customer)
+    assert (found["model"], found["charged_nanos"]) == ("bad-key" if price else None, 0)
+
+
 def test_no_text_and_no_key_is_in_the_database(world):
     """After all the calls above, and with every place that could hold a text."""
     customer = world.customer()
@@ -225,10 +254,12 @@ def test_no_text_and_no_key_is_in_the_database(world):
         assert text.encode().hex() not in stored
 
 
-def test_the_database_stops_in_the_middle_of_a_call(postgres_server):
+@pytest.mark.parametrize("free", [False, True])
+def test_the_database_stops_in_the_middle_of_a_call(postgres_server, free):
     """The app gets its answer, because the call is already counted: at its highest cost."""
     with new_database(postgres_server) as database, running(database) as world:
-        customer, answers = world.customer(), []
+        customer = free_customer(world) if free else world.customer()
+        answers: list[httpx2.Response] = []
         body = {"model": "openai/silent", "messages": HELLO}  # the answer takes 3 seconds
         caller = threading.Thread(
             target=lambda: answers.append(post(world, customer.gateway_key, body))
@@ -250,6 +281,7 @@ def test_the_database_stops_in_the_middle_of_a_call(postgres_server):
         found = query(database, LAST, customer.workspace)
         assert (found["status"], found["charged_nanos"]) == (None, None)  # still open
         after = budget(database, customer)
-        assert after["reserved_nanos"] == found["amount_nanos"] > 0
+        assert after["reserved_nanos"] == found["amount_nanos"]
+        assert (found["amount_nanos"] == 0) == free
         assert after["spent_nanos"] == 0
         check_books(database)

@@ -18,7 +18,7 @@ from backend.control.provider_keys import MOST
 from backend.control.sessions import hash_token
 from backend.gateway.providers import ADDRESSES
 from backend.tests.customer import add_customer, gateway_settings, query
-from backend.tests.database import dump
+from backend.tests.database import check_books, dump
 from backend.tests.test_first_call import HELLO, REAL_COST
 from backend.tests.test_gateway_keys import create
 from backend.tests.test_login import SAME, Browser, World, running_control
@@ -58,6 +58,7 @@ def world(postgres_server, app_user, github) -> Iterator[Both]:
     ):
         add_customer(database, 1)  # only for the prices
         yield Both(database, control.ours, github, control.url, gateway, provider)
+        check_books(database)
 
 
 @pytest.fixture
@@ -112,11 +113,11 @@ def entries(world: World, made: dict) -> list[str]:
     return [row[0].removeprefix("provider_key_") for row in rows]
 
 
-def call(world: Both, app: str) -> httpx2.Response:
+def call(world: Both, app: str, model: str = "m") -> httpx2.Response:
     return httpx2.post(
         f"{world.gateway}/v1/chat/completions",
         headers={"Authorization": f"Bearer {app}"},
-        json={"model": "openai/m", "messages": HELLO, "max_tokens": 1000},
+        json={"model": f"openai/{model}", "messages": HELLO, "max_tokens": 1000},
     )
 
 
@@ -235,20 +236,74 @@ def test_a_running_call_is_finished_and_charged(world, user, what):
     assert listed(user)["spent_nanos"] == REAL_COST
 
 
-def test_a_free_key_says_that_it_does_not_work_yet(world, user):
+def test_a_free_key_works_and_says_that_nothing_protects_it(world, user):
     app, made = create(user)["key"], add(user, FREE)
     assert made["free"] and made["cap_nanos"] is None
-    assert "cannot make calls" in made["notice"]
-    before = len(world.seen())
-    answer = call(world, app)
-    assert outcome(answer) == (400, "free_key_not_supported")
-    assert "marked free" in answer.json()["error"]["message"]
-    # Also with a budget that is left from its paid time.
+    assert "no spending cap" in made["notice"] and "cannot notice or stop" in made["notice"]
+    assert outcome(call(world, app)) == OK
+    assert outcome(call(world, app, "no-price")) == OK
+    sql = "SELECT count(*) AS n, sum(charged_nanos) AS nanos, sum(output_tokens) AS tokens "
+    sql += "FROM calls WHERE provider_key_id = $1 AND status = 200"
+    assert query(world.database, sql, made["id"]) == {"n": 2, "nanos": 0, "tokens": 2000}
+    assert listed(user) == made
+
+
+def test_a_paid_key_that_was_free_needs_a_price_and_a_cap(world, user):
+    app, made = create(user)["key"], add(user, FREE)
+    assert outcome(call(world, app, "no-price")) == OK
     change(user, made, "cap", {"free": False, "cap_nanos": CAP})
+    assert outcome(call(world, app, "no-price")) == (400, "model_without_price")
+    assert outcome(call(world, app)) == OK
+    assert outcome(call(world, app)) == FULL
+    # Marking it free again opens it, because the owner says so, but the spending stays.
     change(user, made, "cap", {"free": True})
-    assert outcome(call(world, app)) == (400, "free_key_not_supported")
-    assert listed(user)["cap_nanos"] is None
+    assert outcome(call(world, app)) == OK
+    assert listed(user)["spent_nanos"] == REAL_COST
+
+
+def test_a_paid_key_without_a_budget_is_refused(world, user):
+    """The control API never makes one, but the gateway does not rely on that."""
+    app, made = create(user)["key"], add(user, FREE)
+    query(world.database, "UPDATE provider_keys SET free = false WHERE id = $1", made["id"])
+    before = len(world.seen())
+    assert outcome(call(world, app)) == FULL
     assert len(world.seen()) == before
+
+
+def test_a_key_that_becomes_paid_while_a_call_starts(world, user):
+    """The call has read "free", but the change comes first. So nothing may be sent."""
+    app, made = create(user)["key"], add(user, FREE)
+    before = len(world.seen())
+
+    async def change_in_between() -> httpx2.Response:
+        connection = await asyncpg.connect(world.database)
+        try:
+            async with asyncio.timeout(4), connection.transaction():
+                me = await connection.fetchval("SELECT pg_backend_pid()")
+                sql = "UPDATE provider_keys SET free = false WHERE id = $1"
+                await connection.execute(sql, made["id"])
+                answer = asyncio.create_task(asyncio.to_thread(call, world, app))
+                waits = (
+                    "SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))"
+                )
+                while not await connection.fetchval(waits, me):
+                    await connection.execute("SELECT pg_sleep(0.02)")
+        finally:
+            await connection.close()
+        return await answer
+
+    assert outcome(asyncio.run(change_in_between())) == (409, "provider_key_changed")
+    assert len(world.seen()) == before
+
+
+def test_a_running_free_call_stays_free_and_the_next_one_is_paid(world, user):
+    app, made = create(user)["key"], add(user, FREE)
+    with running_call(world, app) as pieces:
+        change(user, made, "cap", {"free": False, "cap_nanos": 1})
+        assert outcome(call(world, app)) == FULL
+        assert "data: [DONE]" in list(pieces)
+    found = listed(user)
+    assert (found["spent_nanos"], found["reserved_nanos"]) == (0, 0)
 
 
 def test_a_second_key_for_a_provider_is_refused(world, user):

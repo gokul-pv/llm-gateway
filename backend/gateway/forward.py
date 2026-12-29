@@ -1,6 +1,6 @@
 """One call from start to end. Everything up to the reservation is free of charge.
 
-1. Check the gateway key.      4. Reserve the most the call can cost.
+1. Check the gateway key.      4. Reserve the most it can cost, if the key is paid.
 2. Read the request once.      5. Send it, and pass the answer back.
 3. Find the key and price.     6. Settle with the real cost.
 """
@@ -81,8 +81,10 @@ async def find_app(pool: asyncpg.Pool, request: Request) -> App:
     return App(found["id"], found["workspace_id"])
 
 
-async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID, SecretStr, Price]:
-    """The stored key that pays for this model, and the model's price."""
+async def find_route(
+    request: Request, workspace: UUID, name: str
+) -> tuple[UUID, SecretStr, Price | None]:
+    """The stored key for this model, and the model's price. None: the key is marked free."""
     provider, _, model = name.partition("/")
     if provider not in ADDRESSES or not model:
         message = "Write the model as provider/model. Known providers: " + ", ".join(ADDRESSES)
@@ -91,10 +93,7 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
         row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
     if not row:
         raise Refusal(404, "provider_key_missing", f"There is no stored key for {provider}.")
-    if row["free"]:  # until task 2.11: without a cap or a price we cannot limit anything
-        message = f"The key for {provider} is marked free. The gateway cannot use such keys yet."
-        raise Refusal(400, "free_key_not_supported", message)
-    if row["input_nanos_per_million"] is None:
+    if not row["free"] and row["input_nanos_per_million"] is None:
         message = f"We have no price for {name}, so its cost cannot be limited."
         raise Refusal(400, "model_without_price", message)
     try:
@@ -105,8 +104,9 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
         log.error("provider key %s does not open", row["id"])
         message = "The stored provider key cannot be read. Please add it again."
         raise Refusal(424, "provider_key_unreadable", message) from None
-    price = Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
-    return row["id"], key, price
+    if row["free"]:
+        return row["id"], key, None
+    return row["id"], key, Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
 
 
 async def completions(request: Request) -> Response:
@@ -138,10 +138,18 @@ async def forward(request: Request, call: Call) -> Response:
     speaks = PROVIDERS[provider]
     body = speaks.request(asked, model)
 
+    # Outside needs_database: this can refuse the request itself.
     most_input = speaks.most_input(asked, body)
     async with needs_database():
-        found = await call.reserve(key_id, price, price.cost(most_input, asked.max_output))
-    if not found:
+        if price:
+            most_cost = price.cost(most_input, asked.max_output)
+            started = await call.reserve(key_id, price, most_cost)
+        else:
+            started = await call.start_free(key_id)
+    if not started and not price:
+        message = "The provider key was changed at this moment. Please try again."
+        raise Refusal(409, "provider_key_changed", message)
+    if not started:
         message = "This call could go over the spending cap, so it was not sent."
         raise Refusal(402, "spending_cap_reached", message)
 

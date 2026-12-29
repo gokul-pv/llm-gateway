@@ -91,7 +91,10 @@ class ProviderKey(BaseModel):
     @computed_field
     def notice(self) -> str | None:
         if self.free and not self.removed:
-            return "This key is marked free. The gateway cannot make calls with such keys yet."
+            return (
+                "This key is marked free, so its calls have no spending cap. If the provider does "
+                "charge for them, the gateway cannot notice or stop it."
+            )
         return None
 
 

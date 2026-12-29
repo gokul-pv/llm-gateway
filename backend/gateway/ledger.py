@@ -34,6 +34,20 @@ SELECT provider_key_id, workspace_id, $2, $3, $4, $5 FROM allowed
 RETURNING id
 """
 
+# Only while the key is still marked free. The lock waits for somebody who is changing that, so a
+# key that is already paid cannot start a call without a reservation. The name of the model is
+# the caller's text, so it is stored only if we have a price for it.
+START_FREE = """
+INSERT INTO calls (
+    provider_key_id, workspace_id, amount_nanos, gateway_key_id, provider, model
+)
+SELECT k.id, k.workspace_id, 0, $2, k.provider, p.model
+FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
+WHERE k.id = $1 AND k.free AND k.encrypted_key IS NOT NULL
+FOR SHARE OF k
+RETURNING id
+"""
+
 # Nothing was sent, so there is nothing to settle.
 REFUSED = """
 INSERT INTO calls (
@@ -102,6 +116,9 @@ class Ledger:
         self, app: App, provider_key: UUID, provider: str, model: str, amount: int
     ) -> UUID | None:
         return await self.pool.fetchval(RESERVE, provider_key, amount, app.id, provider, model)
+
+    async def start_free(self, app: App, provider_key: UUID, model: str) -> UUID | None:
+        return await self.pool.fetchval(START_FREE, provider_key, app.id, model)
 
     async def refused(self, app: App, provider: str | None, status: int, delay_ms: int) -> None:
         try:
