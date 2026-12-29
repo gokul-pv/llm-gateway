@@ -36,8 +36,9 @@ network that replaces certificates it fails; use another network.
 
 The calls that begin with `sent_` are translated by the gateway itself, from the requests in
 [openai_requests.py](../openai_requests.py). For each, the command prints how many input tokens Google
-counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.** These
-five are **not recorded yet**.
+counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.** Four
+are **not recorded yet**: `sent_repeated_schema`, `sent_large_schema`, `sent_many_tools` and
+`sent_json_object`.
 
 ## The files
 
@@ -72,6 +73,10 @@ Two values are encrypted by Google, so **we cannot read what is in them**:
 - The counts in a stream are running totals. The last ones are the right ones.
 - Text can have a signature too, often in a last event with an empty text.
 - An error of a streaming call says `text/event-stream`, but its body is plain JSON.
+- The level `minimal` does not switch thinking off: `sent_plain` used 75 tokens for it, and 16 for its
+  one sentence. So a small output limit can end an answer before its first word.
+- The switch for cache writes, Google's word for a lost signature, and a tool result as plain text were
+  each accepted.
 - With a JSON schema, Google adds hidden text: 212 input tokens, where similar questions had about 50.
   That is about 1.4 tokens for each byte of the schema, so the gateway reserves three for each.
 - There were no headers about rate limits, and the 503 did not say when to try again.

@@ -34,8 +34,8 @@ the result with the request that the real Gemini accepted. OpenAI itself never r
 **A lost one is replaced** by `skip_thought_signature_validator`, which
 [Google documents](https://aistudio.google.com/docs/thought-signatures?generate-content=true#faqs) for
 conversations from another model, but advises against in general. Only the first call of a step gets it.
-Models with a name that starts with `gemini-2` do not need one and do not get one. **Not tried with the
-real Gemini.**
+Models with a name that starts with `gemini-2` do not need one and do not get one. The real Gemini
+[accepted it](../../backend/tests/recordings/gemini/sent_tool_without_signature.body) once.
 
 **Signatures on normal text are dropped.** Google recommends returning them, but does not require it.
 
@@ -60,6 +60,7 @@ we do not know is treated the same way, and never as a complete answer.
 - We switch off *cache writes*, copies that Google keeps of the beginning of a request. From
   [12 January 2027](https://aistudio.google.com/docs/caching?generate-content=true) they cost 1.25 times
   the input price, and we reserve only the simple price. Reading from the cache stays possible.
+  The real Gemini [accepted the switch](../../backend/tests/recordings/gemini/sent_plain.body).
 - For input we reserve one token for each byte we send. All nine recorded answers stay far below that.
   But Google adds hidden text for a JSON schema: about 1.4 tokens for each byte of the recorded one. So
   the bytes of a schema count three times. **Large schemas, `json_object` and many tools are not
@@ -67,6 +68,24 @@ we do not know is treated the same way, and never as a complete answer.
 - A kind of token that we do not know counts as output, the more expensive kind.
 
 *Outside facts checked on 2026-12-29.*
+
+## Open: a schema that uses one part many times
+
+A JSON schema can define a part once (`$defs`) and refer to it many times (`$ref`). We do not know if
+Google counts such a part once or each time. The recording command measures it with
+`sent_repeated_schema`: 1,425 bytes, but about 12,000 with each reference written out.
+
+| Google counted | Meaning | Then |
+|---|---|---|
+| Up to about 2,000 tokens | The part counts once | Three for each byte stays |
+| More than about 3,000 tokens | The part probably counts each time, **even if the command prints `OK`** | We reserve for the size with each reference written out, also in tools |
+
+We would not refuse large schemas instead: the cap already refuses what is too expensive. The size can be
+added up for each part, without writing the schema out, because a few parts that use each other twice
+could fill the memory.
+
+**A schema that refers to itself** has no such size. Then we would refuse it with 400. Today the gateway
+passes it on, reserves three for each byte, and Google decides. Nothing of this is built.
 
 ## What it costs us
 
