@@ -62,14 +62,14 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
 | 3.1 | Move the ledger into the product | Backend | M | **Built and tested:** all cap tests run against the product, on Postgres. With the database stopped, a call gets 503 and nothing is sent |
-| 3.2 | Prices with start dates | Backend | S | A model without a price is refused on a paid key |
-| 3.3 | Charge abandoned calls after 15 minutes | Backend | S | The killed-gateway test passes |
-| 3.4 | Release the reservation when nothing was sent, or when the provider rejected the call without billing it | Backend | S | Test: provider unreachable, then cap unchanged. The same for each status that the provider's documents say is not billed. Until then both are charged in full |
-| 3.5 | Safe input limit for each provider | Backend | M | 1,000 varied texts: the real token count is never above our limit. The texts include tools and output schemas, because a provider can add hidden text for them |
+| 3.2 | Prices with start dates | Backend | S | **Built and tested** ([decision 19](../decisions/0019-prices-months-and-refusals.md)): a model without a price is refused on a paid key. A price counts from its date. Input from a cache and long requests have their own price. A user can enter a price for a model that we do not know |
+| 3.3 | Charge abandoned calls after 15 minutes | Backend | S | **Built and tested:** the killed-gateway test passes. A call that was only slow still gets its real cost |
+| 3.4 | Release the reservation when nothing was sent, or when the provider rejected the call without billing it | Backend | S | **Built and tested:** provider unreachable, then cap unchanged. The same for each status that the provider's documents say is not billed: Gemini and OpenRouter say so, the others do not, so their refusals are still charged in full |
+| 3.5 | Safe input limit for each provider | Backend | M | 1,000 varied texts: the real token count is never above our limit. **Passed** for [three open model families](../../experiments/README.md#5-input-tokens), with tools. **Open:** OpenAI, whose tokens only recorded answers can show, and hidden text for output schemas |
 | 3.6 | Compare with the real bill | QA | S | Our total and the provider's usage page differ by less than 1% for one day |
 | 3.7 | Failover to a backup provider, by the rules of [decision 11](../decisions/0011-failover.md) | Backend | L | Against pretend providers: one test for each rule. The bill of both providers together stays under their caps |
 | 3.8 | One record for every call: app, provider, model, status, delay, tokens and cost. Never the text | Backend | M | **Built and tested** with a pretend provider ([decision 17](../decisions/0017-one-row-per-call.md)): a cancelled app keeps its name and its past costs. Refused and failed calls are recorded too. A planted text is not in a database dump. For every key, the costs in the records equal the spending in its budget |
-| 3.9 | Caps start again each calendar month (UTC) | Backend | S | With a clock set by the test: a full cap accepts calls again on the first of the month. A call that runs over midnight counts in the month in which it started. Calls at the same moment as the change cannot pass either cap |
+| 3.9 | Caps start again each calendar month (UTC) | Backend | S | **Built and tested** with a clock set by the test: a full cap accepts calls again on the first of the month. A call that runs over midnight counts in the month in which it started. Calls at the same moment as the change cannot pass either cap |
 
 ## M4. Web page and dashboard
 

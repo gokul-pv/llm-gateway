@@ -45,7 +45,7 @@ without both "free" and the cap. The product refused it, but no test said so. No
 ## What it costs us
 
 - **Free keys cannot make calls yet** (task 2.11). The answer to adding one says so, and so does the gateway.
-- A cap is a total until task 3.9. It never starts again by itself.
+- A cap was a total when this was written. Since task 3.9 it starts again each month ([decision 19](0019-prices-months-and-refusals.md)).
 - **The owner of an account can always raise the cap.** It protects against mistakes and stolen gateway
   keys, not against the owner. Entries have no amounts, so the log says that a cap changed, but not to what.
 - A call that looked up the key just before the removal can still be sent just after it.

@@ -52,16 +52,19 @@ Steps 1 to 4 happen before anything costs money.
 One database statement does both the check and the reservation, so two calls cannot
 both take the last of the money. See [`ledger.py`](../../backend/gateway/ledger.py).
 
-- **Most it can cost** = bytes of input × input price + output limit × output price.
-  We assume a token covers at least one byte, so bytes are a safe upper limit for text.
+- **Most it can cost** = bytes of input × highest input price + output limit × output price.
+  We assume a token covers at least one byte, so bytes are a safe upper limit for text
+  ([measured](../../experiments/README.md#5-input-tokens) for three open model families).
 - **No output limit in the request?** The gateway sets one. Without it there is no worst case.
 - **Real cost unknown** (caller left, gateway crashed)? The full reservation is charged.
+- **A new month** empties the budget with its first call. A call belongs to the month in which it started.
+  [Decision 19](../decisions/0019-prices-months-and-refusals.md) has all the rules.
 
 **The price of safety:** the last part of a cap may stay unused, because a call is
 refused when its *worst case* does not fit. In our tests, 80 to 90% of a cap worth
 ten calls was used. With a larger cap the unused share is smaller.
 
-**When it does not hold:** wrong prices in our list, charges we do not model (such as
+**When it does not hold:** wrong prices in our list or entered by the user, charges we do not model (such as
 paid provider tools), or the same provider key being used outside the gateway. The
 page must say this. A cap set at the provider as well is a good second barrier.
 
@@ -74,9 +77,10 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `provider_keys` | One per provider: encrypted key, last four characters, free or paid. A removed key keeps its row without the key, so its budget stays ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)) |
 | `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |
 | `fallbacks` | The backup a user chose for a model |
-| `budgets` | Cap, spent and reserved, for each paid key |
+| `budgets` | Cap, spent and reserved in one month, for each paid key |
 | `calls` | One row per call: app, provider, model, status, delay, tokens, reservation and cost ([decision 17](../decisions/0017-one-row-per-call.md)). **Never the prompt or the answer** |
-| `prices` | Price for a million tokens; later also the date from which it applies |
+| `prices` | Prices for a million tokens, with the date from which they apply and the source. From [`prices.csv`](../../backend/migrations/prices.csv) |
+| `own_prices` | Prices that users entered for models that we do not know. Never changed, only added |
 | `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for gateway keys, provider keys and caps |
 
 Every table except `prices` has a `workspace_id` from the first day. Adding it later would mean
