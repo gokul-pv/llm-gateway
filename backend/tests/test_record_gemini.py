@@ -1,0 +1,165 @@
+"""The command that records Gemini: what happens to the key, and to files that exist."""
+
+import json
+import subprocess
+import sys
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import httpx2
+import pytest
+
+from backend.tests import record_gemini
+from backend.tests.pretend_gemini import PROJECT, SIGNATURE
+from experiments.common.processes import ROOT, clean_env, running_app
+
+KEY = "fake-key-that-must-never-show-up"
+Run = Callable[..., tuple[int, str, list[dict]]]
+
+
+@pytest.fixture
+def run(monkeypatch, tmp_path, capsys) -> Iterator[Run]:
+    """Runs the command against the pretend Gemini. Gives its code, its output and what arrived."""
+    with running_app("backend.tests.pretend_gemini:app") as url:
+
+        def go(way: str = "good", says: str = "yes") -> tuple[int, str, list[dict]]:
+            monkeypatch.setattr(record_gemini, "ADDRESS", f"{url}/{way}")
+            monkeypatch.setattr(record_gemini, "FOLDER", tmp_path / "gemini")
+            monkeypatch.setattr(record_gemini, "PAUSE_SECONDS", 0)
+            monkeypatch.setattr("builtins.input", lambda _: says)
+            monkeypatch.setattr("getpass.getpass", lambda _: KEY)
+            code = record_gemini.main()
+            printed = capsys.readouterr()
+            seen = httpx2.get(f"{url}/seen", trust_env=False).json()
+            return code, printed.out + printed.err, seen
+
+        yield go
+
+
+def files(folder: Path) -> dict[str, bytes]:
+    return {file.name: file.read_bytes() for file in folder.rglob("*") if file.is_file()}
+
+
+def test_the_address_is_googles():
+    assert record_gemini.ADDRESS == "https://generativelanguage.googleapis.com"
+
+
+def test_records_everything_and_the_key_only_in_a_header(run, tmp_path):
+    code, printed, seen = run()
+
+    assert code == 0, printed
+    assert "<- expected" not in printed
+    assert len(seen) == len(record_gemini.CALLS)
+    assert all(call["key"] == KEY and KEY not in call["address"] for call in seen)
+    saved = files(tmp_path)
+    assert set(saved) == {
+        f"{c.name}.{end}" for c in record_gemini.CALLS for end in ("json", "body")
+    }
+    assert KEY not in printed
+    assert not any(KEY.encode() in data for data in saved.values())
+
+
+def test_keeps_the_bytes_and_only_harmless_headers(run, tmp_path):
+    run()
+    saved = files(tmp_path)
+
+    # Exactly as it was sent, with its line ends, except for the answer id.
+    body = saved["cut_off_stream.body"]
+    assert body.startswith(b'data: {"candidates"') and body.endswith(b'"removed"}\r\n\r\n')
+    assert "Köln ☔".encode() in body
+    about = json.loads(saved["cut_off_stream.json"])
+    assert about["removed"] == {"answer id": 1}
+    assert about["headers"].keys() == {"content-type", "x-ratelimit-remaining"}
+    assert "x-private" in about["headers_left_out"]
+    assert not any(b"private-value" in data for data in saved.values())
+    assert not any(PROJECT.encode() in data for data in saved.values())
+    assert json.loads(saved["unknown_model.json"])["removed"] == {"project": 1}
+
+
+def test_the_tool_conversation_continues_the_real_answer(run):
+    _, _, seen = run()
+    with_it, without = [c["body"]["contents"] for c in seen if len(c["body"]["contents"]) == 3]
+
+    assert with_it[1]["parts"][0]["thoughtSignature"] == SIGNATURE
+    assert "thoughtSignature" not in without[1]["parts"][0]
+    for contents in (with_it, without):
+        result = contents[2]["parts"][0]["functionResponse"]
+        assert (result["id"], result["name"]) == ("id-Köln", "get_weather")
+
+
+@pytest.mark.parametrize("way", ["leak-in-body", "leak-of-a-part", "leak-in-header"])
+def test_a_leak_stops_the_writing_of_the_whole_run(run, tmp_path, way):
+    code, printed, seen = run(way)
+
+    assert code == 1
+    assert len(seen) == 3  # the two answers before it were good
+    assert "contained the key" in printed
+    assert KEY[:12] not in printed
+    assert files(tmp_path) == {}
+
+
+def test_a_redirect_is_not_followed(run, tmp_path):
+    code, printed, seen = run("redirect")
+
+    assert code == 1
+    assert "redirect" in printed
+    assert len(seen) == 1 and "elsewhere" not in seen[0]["address"]
+    assert files(tmp_path) == {}
+
+
+def test_a_limit_ends_the_run_and_the_next_one_replaces_nothing(run, tmp_path):
+    code, printed, _ = run("limit")
+
+    assert code == 1
+    assert "limit of the free tier" in printed
+    assert PROJECT not in printed
+    first = files(tmp_path)
+    assert len(first) == 6  # two good answers and the refusal
+    assert json.loads(first["error_429.json"])["headers"]["retry-after"] == "30"
+    assert not any(PROJECT.encode() in data for data in first.values())
+
+    # The limit still holds, and its answer differs only in the date it was recorded.
+    (tmp_path / "gemini" / "error_429.body").write_bytes(b"older")
+    first["error_429.body"] = b"older"
+    code, printed, _ = run("limit")
+    assert code == 1
+    assert "was not replaced" in printed
+    assert files(tmp_path) == first
+
+    code, _, seen = run()
+    assert code == 0
+    assert len(seen) == 4 + len(record_gemini.CALLS) - 2
+    assert first.items() <= files(tmp_path).items()
+
+
+def test_nothing_is_sent_without_a_yes(run, tmp_path):
+    code, printed, seen = run(says="")
+
+    assert code == 1
+    assert "Nothing was sent" in printed
+    assert seen == []
+    assert files(tmp_path) == {}
+
+
+def test_a_proxy_from_the_environment_is_not_used(run, monkeypatch):
+    for name in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")  # nobody listens there
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    code, printed, _ = run()
+    assert code == 0, printed
+
+
+def test_stops_when_the_key_cannot_be_hidden():
+    """Without a terminal, getpass would show what is typed."""
+    done = subprocess.run(
+        [sys.executable, "-c", "from backend.tests import record_gemini as r; r.ask_for_key()"],
+        input=KEY,
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        env=clean_env(),
+        start_new_session=True,  # no terminal at all
+    )
+    assert "cannot be hidden here" in done.stderr
+    assert KEY not in done.stdout + done.stderr
