@@ -21,6 +21,7 @@ from backend.tests.test_first_call import DOLLAR, HELLO, MODELS
 from experiments.common.processes import clean_env, free_port, running_app, start, stop
 
 SENT = "sk-planted-secret-part-of-a-key"
+LIKE_GEMINI = "AIza" + "planted" * 5  # 39 letters, so it could also be the name of a field
 
 
 def odd_bodies() -> Iterator[object]:
@@ -29,6 +30,8 @@ def odd_bodies() -> Iterator[object]:
     yield SENT
     yield [SENT]
     yield good | {SENT: 1}
+    yield good | {LIKE_GEMINI: 1}
+    yield good | {"logit_bias": {LIKE_GEMINI: "x"}}
     yield good | {"extra": SENT}
     yield good | {"messages": [{"role": "user", "content": SENT}]}
     yield good | {"messages": [{"role": SENT, "content": "x"}]}
@@ -111,6 +114,6 @@ def test_a_planted_key_never_comes_back(database_url, app_user, capfd):
     assert "Application startup complete" in logged  # we really see the server's log
     assert {answer.status_code for answer in answers} >= {200, 400, 401, 404, 424, 502}
     shown = logged + stored + "".join(a.text + str(a.headers) for a in answers)
-    for key in (SENT, PROVIDER_KEY):
+    for key in (SENT, LIKE_GEMINI, PROVIDER_KEY):
         for shape in (key, key.encode().hex(), base64.b64encode(key.encode()).decode()):
             assert not (at := shown.find(shape) + 1), shown[max(0, at - 300) : at + 100]

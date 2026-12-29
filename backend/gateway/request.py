@@ -269,7 +269,8 @@ def as_json(body: dict) -> bytes:
         raise Refusal(400, "invalid_request", message) from None
 
 
-FIELD = re.compile(r"\w{1,40}", re.ASCII)
+# Longer than each field we know, and shorter than a key of any provider.
+FIELD = re.compile(r"\w{1,30}", re.ASCII)
 
 
 async def read_body(request: Request) -> bytes:
