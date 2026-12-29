@@ -159,7 +159,7 @@ def test_the_owner_sees_what_the_provider_said_about_its_limits(world, user):
     assert listed(user)["provider_limits"] is None  # not known before the first call
     for left in ("7", "6", None):  # the last answer says nothing about it
         headers = {"x-ratelimit-remaining-requests": left, "x-ratelimit-limit-requests": "10"}
-        wanted = {"status": 200, "body": "{}", "headers": headers if left else {}}
+        wanted = {"status": 200, "body": '{"choices": []}', "headers": headers if left else {}}
         question = {"role": "user", "content": json.dumps(wanted)}
         answer = httpx2.post(
             f"{world.gateway}/v1/chat/completions",

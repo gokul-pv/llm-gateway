@@ -272,7 +272,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
             if answer.status_code == 200:
                 content = speaks.answer(content, model)
                 read = read_answer(content)
-                failed = read.failed
+                failed = read.failed or read.choices is None
     except httpx2.TimeoutException as problem:
         await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
@@ -423,6 +423,8 @@ class Relay(StreamingResponse):
                     if piece.failed:
                         break  # our own error follows
                     self.usage = piece.usage or self.usage
+                    if piece.choices is None:
+                        continue  # not a piece of an answer, and its text can contain the key
                     if piece.usage and not piece.choices and not self.show_usage:
                         continue  # the app did not ask for it and may not expect it
                 self.call.answered = self.call.answered or time.monotonic()

@@ -50,7 +50,7 @@ def test_reading_the_limits(headers, expected):
 @pytest.mark.parametrize("status", [200, 429])
 def test_the_limits_are_kept_with_the_call(world, status):
     customer = world.customer(provider="groq")
-    text = json.dumps({"status": status, "body": "{}", "headers": GROQ})
+    text = json.dumps({"status": status, "body": '{"choices": []}', "headers": GROQ})
     body = {"model": "groq/says", "messages": [{"role": "user", "content": text}]}
     assert post(world, customer.gateway_key, body).status_code == status
     world.settled(customer)

@@ -53,7 +53,7 @@ async def completions(request: Request) -> Response:
             # Longer than the limit in test_limits.py.
             if not body.get("stream"):
                 await asyncio.sleep(3)
-                return JSONResponse({})
+                return JSONResponse({"choices": []})
 
             async def half() -> AsyncIterator[str]:
                 yield event({"content": "half"})
@@ -73,11 +73,13 @@ async def completions(request: Request) -> Response:
             # Far more than the buffers between here and the app can hold.
             many = [event({"content": "x" * 60_000})] * 500
             return StreamingResponse(iter([*many, "data: [DONE]\n\n"]))
-        case "not-json" | "odd-error":
+        case "not-json" | "odd-error" | "other-shape":
             key = request.headers["authorization"]
             text = f"Bad key: {key}"
             if body["model"] == "odd-error":  # with numbers that we cannot read either
                 text = json.dumps({"error": {"message": text}, "usage": {"prompt_tokens": "?"}})
+            if body["model"] == "other-shape":
+                text = json.dumps({"message": text})
             if body.get("stream"):
                 return StreamingResponse(iter([event({"content": "x"}), f"data: {text}\n\n"]))
             return Response(text)
