@@ -12,9 +12,10 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
-from backend.shared.keys import private_key_from_text
+from backend.shared.keys import private_key_from_text, public_key_from_text
 
 PREFIX = "LLM_GATEWAY_"
+MAKE_KEYS = "make both halves with: python -m backend.shared.keys"
 ADDRESS = (
     "must look like postgresql://user:password@host:port/database, "
     "with special characters in the password escaped (for example %2F for /)"
@@ -49,8 +50,9 @@ class Settings(BaseModel):
 
 
 class ControlSettings(Settings):
-    """Only the control API has these. They belong to our app's registration at GitHub."""
+    """Only the control API has these. The last two belong to our app's registration at GitHub."""
 
+    encryption_key: str  # the half that only locks, so it is no secret
     public_url: str
     github_client_id: Annotated[str, Field(min_length=1)]
     github_client_secret: Annotated[SecretStr, Field(min_length=1)]
@@ -65,6 +67,15 @@ class ControlSettings(Settings):
             )
         return value
 
+    @field_validator("encryption_key")
+    @classmethod
+    def is_public_key(cls, value: str) -> str:
+        try:
+            public_key_from_text(value)
+        except ValueError:
+            raise ValueError(MAKE_KEYS) from None
+        return value
+
 
 class GatewaySettings(Settings):
     """Only the gateway has this one. The control API refuses to start with it."""
@@ -77,7 +88,7 @@ class GatewaySettings(Settings):
         try:
             private_key_from_text(value.get_secret_value())
         except ValueError:
-            raise ValueError("make one with: python -m backend.shared.keys") from None
+            raise ValueError(MAKE_KEYS) from None
         return value
 
 

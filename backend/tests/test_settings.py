@@ -1,15 +1,19 @@
 import base64
+import subprocess
+import sys
 import traceback
 
 import pytest
 from pydantic import ValidationError
 
+from backend.shared.keys import private_key_from_text, public_key_from_text
 from backend.shared.settings import (
     ControlSettings,
     GatewaySettings,
     Settings,
     load_settings,
 )
+from experiments.common.processes import ROOT
 
 GOOD = {"LLM_GATEWAY_DATABASE_URL": "postgresql://user:planted-password@localhost/db"}
 
@@ -48,7 +52,9 @@ def test_printing_settings_hides_the_password():
     assert "planted-password" not in repr(load_settings(GOOD, Settings))
 
 
+HALF = base64.b64encode(bytes(range(32))).decode()
 GITHUB = {
+    "LLM_GATEWAY_ENCRYPTION_KEY": f"public-{HALF}",
     "LLM_GATEWAY_PUBLIC_URL": "https://gateway.example.com",
     "LLM_GATEWAY_GITHUB_CLIENT_ID": "fake-id",
     "LLM_GATEWAY_GITHUB_CLIENT_SECRET": "planted-secret",
@@ -88,7 +94,7 @@ def test_a_wrong_login_setting_is_refused(wrong):
     assert "planted" not in "".join(traceback.format_exception(problem.value))
 
 
-DECRYPT = {"LLM_GATEWAY_DECRYPTION_KEY": base64.b64encode(bytes(range(32))).decode()}
+DECRYPT = {"LLM_GATEWAY_DECRYPTION_KEY": HALF}
 
 
 def test_only_the_gateway_accepts_the_half_that_decrypts():
@@ -107,3 +113,26 @@ def test_a_wrong_decryption_key_is_refused_without_showing_it(value):
         load_settings(GOOD | {"LLM_GATEWAY_DECRYPTION_KEY": value}, GatewaySettings)
     shown = "".join(traceback.format_exception(problem.value))
     assert not value or value not in shown
+
+
+@pytest.mark.parametrize("value", ["", HALF, "public-", "public-cGxhbnRlZA==", f"public-{HALF}é"])
+def test_only_the_half_that_locks_is_accepted_for_locking(value):
+    """The two halves have the same length. Swapped, the control API could open every key."""
+    with pytest.raises(ValidationError) as problem:
+        load_settings(GOOD | GITHUB | {"LLM_GATEWAY_ENCRYPTION_KEY": value}, ControlSettings)
+    shown = "".join(traceback.format_exception(problem.value))
+    assert HALF not in shown and "backend.shared.keys" in shown
+
+
+def test_the_half_that_locks_does_not_open():
+    with pytest.raises(ValidationError):
+        load_settings(GOOD | {"LLM_GATEWAY_DECRYPTION_KEY": f"public-{HALF}"}, GatewaySettings)
+
+
+def test_the_command_makes_two_halves_that_fit():
+    program = [sys.executable, "-m", "backend.shared.keys"]
+    made = subprocess.run(program, cwd=ROOT, capture_output=True, text=True, check=True)  # noqa: S603
+    lines = dict(line.split("=", 1) for line in made.stdout.splitlines())
+    private = private_key_from_text(lines["LLM_GATEWAY_DECRYPTION_KEY"])
+    public = public_key_from_text(lines["LLM_GATEWAY_ENCRYPTION_KEY"])
+    assert private.public_key() == public

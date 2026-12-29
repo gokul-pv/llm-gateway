@@ -19,6 +19,7 @@ from pydantic import SecretStr
 SUITE = Suite(KEM.X25519, KDF.HKDF_SHA256, AEAD.AES_256_GCM)
 # Nothing that could change an address or a header.
 KEY_SHAPE = re.compile(r"[A-Za-z0-9._-]{8,512}")
+PUBLIC_PREFIX = "public-"
 
 
 # Secret scanners can search for llmgw_[0-9a-f]{64}. Never change it: old keys keep this shape.
@@ -58,5 +59,19 @@ def private_key_from_text(text: str) -> X25519PrivateKey:
     return X25519PrivateKey.from_private_bytes(base64.b64decode(text, validate=True))
 
 
+def public_key_text(public: X25519PublicKey) -> str:
+    """With a prefix, because the two halves look the same otherwise and must not be swapped."""
+    return PUBLIC_PREFIX + base64.b64encode(public.public_bytes_raw()).decode()
+
+
+def public_key_from_text(text: str) -> X25519PublicKey:
+    if not text.startswith(PUBLIC_PREFIX):
+        raise ValueError("this is not the public half")
+    raw = base64.b64decode(text.removeprefix(PUBLIC_PREFIX), validate=True)
+    return X25519PublicKey.from_public_bytes(raw)
+
+
 if __name__ == "__main__":  # python -m backend.shared.keys
-    print(private_key_text(X25519PrivateKey.generate()))
+    new = X25519PrivateKey.generate()
+    print("LLM_GATEWAY_DECRYPTION_KEY=" + private_key_text(new))
+    print("LLM_GATEWAY_ENCRYPTION_KEY=" + public_key_text(new.public_key()))

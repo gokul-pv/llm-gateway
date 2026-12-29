@@ -13,6 +13,7 @@ from starlette.websockets import WebSocket
 from backend.control.app import app
 from backend.control.sessions import LoginNeeded
 from backend.shared.settings import ControlSettings
+from backend.tests.test_apps import GITHUB
 
 # Written here a second time on purpose: making a route public must change this test too.
 PUBLIC = {("GET", "/health"), ("GET", "/login/github"), ("GET", "/login/github/callback")}
@@ -28,6 +29,7 @@ def client(guarded: Starlette) -> TestClient:
     guarded.state.settings = ControlSettings(
         database_url=SecretStr("postgresql:///unused"),
         public_url=OURS,
+        encryption_key=GITHUB["LLM_GATEWAY_ENCRYPTION_KEY"],
         github_client_id="fake-id",
         github_client_secret=SecretStr("fake-secret"),
     )

@@ -13,6 +13,8 @@ import asyncpg
 import httpx2
 import pytest
 
+from backend.shared.keys import public_key_text
+from backend.tests.customer import PRIVATE_KEY
 from backend.tests.database import dump, prepare
 from backend.tests.pretend_github import CLIENT_ID, IDS, SECRET
 from backend.tests.test_apps import DISCONNECT
@@ -35,6 +37,7 @@ def settings(database: str, github: str, public: str = PUBLIC) -> dict[str, str]
     return {
         "LLM_GATEWAY_DATABASE_URL": database,
         "LLM_GATEWAY_PUBLIC_URL": public,
+        "LLM_GATEWAY_ENCRYPTION_KEY": public_key_text(PRIVATE_KEY.public_key()),
         "LLM_GATEWAY_GITHUB_CLIENT_ID": CLIENT_ID,
         "LLM_GATEWAY_GITHUB_CLIENT_SECRET": SECRET,
         "PRETEND_GITHUB": github,
