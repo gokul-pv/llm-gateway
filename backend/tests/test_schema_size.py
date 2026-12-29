@@ -9,6 +9,7 @@ import pytest
 from backend.gateway import schema_size
 from backend.gateway.errors import Refusal
 from backend.gateway.gemini import most_input, to_gemini
+from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import as_json, read_request
 from backend.gateway.schema_size import MOST_BYTES, added_by_references
 from backend.tests.openai_requests import JOURNEY, STATION
@@ -155,3 +156,35 @@ def test_json_without_a_schema_has_hidden_text_too():
 
 def test_the_largest_size_is_more_than_any_model_reads():
     assert MOST_BYTES >= 5 * 1024 * 1024
+
+
+COMPATIBLE = [name for name, speaks in PROVIDERS.items() if name != "gemini"]
+
+
+@pytest.mark.parametrize("provider", COMPATIBLE)
+def test_references_count_for_every_provider(provider):
+    def most(body: dict) -> int:
+        asked = read_request(json.dumps(body).encode())
+        speaks = PROVIDERS[provider]
+        return speaks.most_input(asked, sent := speaks.request(asked, "m", None)) - len(sent)
+
+    assert most(request()) == 0
+    assert most(with_tool(JOURNEY)) == 25 * len(as_json(STATION))
+    with pytest.raises(Refusal, match="too large"):
+        most(with_tool(doubling(60)))
+    if provider != "nvidia":  # it has no such field
+        schema = {"type": "json_schema", "json_schema": {"name": "s", "schema": JOURNEY}}
+        assert most(request(response_format=schema)) == 25 * len(as_json(STATION))
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {"properties": {"next": {"$ref": "#"}}},  # OpenAI's documents show such a schema
+        {"$defs": {"a": {"items": ref("a")}}, "items": ref("a")},
+        {"properties": {"a": {}, "b": {"$ref": "#/properties/a"}}},  # some libraries write this
+        {"$id": "https://example.com/s.json"},
+    ],
+)
+def test_a_reference_that_we_cannot_follow_is_no_reason_to_refuse(schema):
+    assert 0 <= added_by_references(schema, "tools", strict=False) < 100

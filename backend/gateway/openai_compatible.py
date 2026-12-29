@@ -18,9 +18,11 @@ from backend.gateway.request import (
     ChatRequest,
     Message,
     RefusalPart,
+    SchemaFormat,
     ToolMessage,
     as_json,
 )
+from backend.gateway.schema_size import added_by_references
 
 # The gateway reads these itself and decides what it sends instead.
 OURS = {"model", "messages", "max_completion_tokens", "max_tokens", "n", "service_tier"} | {
@@ -145,8 +147,14 @@ class OpenAICompatible:
 
     def most_input(self, asked: ChatRequest, body: bytes) -> int:
         # We assume that a token covers at least one byte. This holds for text only; request.py
-        # allows nothing else.
-        return len(body)
+        # allows nothing else. What a model reads besides our text is shorter than the JSON around
+        # it: measured in experiments/tokens.
+        schemas = [(tool.function.parameters, "tools") for tool in asked.tools or []]
+        if isinstance(asked.response_format, SchemaFormat):
+            schemas.append((asked.response_format.json_schema.schema_, "response_format"))
+        return len(body) + sum(
+            added_by_references(schema or {}, field, strict=False) for schema, field in schemas
+        )
 
     def answer(self, content: bytes, model: str) -> bytes:
         return content

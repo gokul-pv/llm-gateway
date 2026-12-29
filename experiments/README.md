@@ -93,7 +93,7 @@ calls we sent. Raw data: [`results.jsonl`](cap/results.jsonl).
 
 - glc's own limits on calls per minute were raised for this test. See
   [what we learned from glc](../docs/architecture/lessons-from-glc.md).
-- The upper limit for input tokens is an assumption until task M3.5 tests it.
+- The upper limit for input tokens was an assumption here. [Section 5](#5-input-tokens) tests it.
 
 ### How long does a reservation take?
 
@@ -154,3 +154,33 @@ uv run pytest experiments/security
 shared check. The check fails on all five vulnerable versions and passes on all five
 fixed ones. These are small models of each problem, not LiteLLM's code. The explanation is in
 [lessons from incidents](../docs/security/lessons-from-incidents.md).
+
+## 5. Input tokens
+
+**Question.** We reserve for one token for each byte that we send. Is that ever too low?
+
+```bash
+uv run --with tokenizers --with jinja2 python -m experiments.tokens.measure FOLDER
+```
+
+**Method.** A model does not read our JSON. Its server turns messages and tools into one text, with
+a program that is called a chat template, and that adds words of its own. We took the templates and
+tokenizers of three open model families that our providers offer, and sent 1,000 random requests for
+each through the gateway's own code. The texts include rare scripts, emoji, control characters, empty
+messages, tools, calls of tools and schemas with references.
+
+**Result, on 2026-12-29.** The limit was never too low.
+
+| Model | Too low | Smallest distance | In that request: real tokens, our limit |
+|---|---|---|---|
+| Qwen3-32B | 0 of 1,000 | 89 tokens | 117, 206 |
+| gpt-oss-20b | 0 of 1,000 | 54 tokens | 71, 125 |
+| GLM-4.6 | 0 of 1,000 | 77 tokens | 129, 206 |
+
+**What it means.** The JSON around each message is longer than what a template adds. The closest cases
+are the shortest requests. None of the three writes references in a schema out.
+
+**What it does not prove.** OpenAI and Google do not publish their templates, so for them only recorded
+answers can show it. Hidden text for JSON schemas in answers is not in the test, because servers add it
+outside the template. If a real count is higher than our limit, the call still costs its real price;
+only the reservation was too small.
