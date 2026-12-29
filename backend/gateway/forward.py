@@ -25,7 +25,7 @@ from backend.gateway import limits
 from backend.gateway.calls import CALLER_LEFT, Call, Usage, read_limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, App, Price, Rates
-from backend.gateway.provider_errors import provider_refusal
+from backend.gateway.provider_errors import is_the_providers_problem, provider_refusal
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
@@ -52,6 +52,9 @@ FROM provider_keys k LEFT JOIN current_prices p ON p.provider = k.provider AND p
 WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
 ORDER BY p.above_tokens
 """
+
+
+FIND_BACKUP = "SELECT backup FROM current_fallbacks WHERE workspace_id = $1 AND model = $2"
 
 
 class Answer(BaseModel):
@@ -152,7 +155,34 @@ async def forward(request: Request, call: Call) -> Response:
     if kind != "application/json":
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
     asked = read_request(await read_body(request))
-    return await attempt(request, call, asked, asked.model)
+    try:
+        return await attempt(request, call, asked, asked.model)
+    except Refusal as refusal:
+        # If the app has left, nobody waits for a second answer, and it could cost money.
+        if is_the_providers_problem(refusal) and not await request.is_disconnected():
+            if answer := await use_backup(request, call, asked, refusal):
+                return answer
+        raise
+
+
+async def use_backup(
+    request: Request, first: Call, asked: ChatRequest, refusal: Refusal
+) -> Response | None:
+    """The one other provider that the user chose for this model. None: there is none, or it did not
+    help. Then the app gets the first error, because the first model is the one it asked for."""
+    backup = None
+    try:
+        async with needs_database():
+            backup = await request.app.state.pool.fetchval(
+                FIND_BACKUP, first.app.workspace, asked.model
+            )
+        if backup:
+            second = Call(first.ledger, first.app, first.began, backup_of=first.id)
+            return await attempt(request, second, asked, backup)
+    except Refusal as problem:
+        if backup:
+            refusal.add(f"The backup {backup} did not help: {problem}")
+    return None
 
 
 async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -> Response:
@@ -182,6 +212,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
 
     headers = speaks.login(key.get_secret_value()) | {"Content-Type": "application/json"}
     url = speaks.address + speaks.path(model, bool(asked.stream))
+    who = {"X-Gateway-Model": name}  # after a switch it is not the model that the app asked for
     read = None
     failed = False
     try:
@@ -192,7 +223,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
         if answer.status_code == 200 and asked.stream:
             events = await begin(answer, speaks.events(event_data(answer), model))
             if events:
-                return Relay(answer, call, events, show_usage=asked.show_usage)
+                return Relay(answer, call, events, asked.show_usage, who)
             content, failed = b"", True
         else:
             try:
@@ -231,7 +262,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
     await call.settle(status, read.usage if read else None, not_billed)
     if refusal:
         raise refusal
-    return Response(content, media_type="application/json")
+    return Response(content, media_type="application/json", headers=who)
 
 
 async def begin(
@@ -294,8 +325,9 @@ class Relay(StreamingResponse):
         call: Call,
         events: AsyncIterator[bytes],  # already in OpenAI's format
         show_usage: bool,
+        headers: dict[str, str],
     ):
-        super().__init__(self.passed_on(events), media_type="text/event-stream")
+        super().__init__(self.passed_on(events), media_type="text/event-stream", headers=headers)
         self.answer = answer
         self.call = call
         self.show_usage = show_usage

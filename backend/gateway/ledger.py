@@ -37,9 +37,9 @@ WITH allowed AS (
     RETURNING provider_key_id, workspace_id, month
 )
 INSERT INTO calls (
-    provider_key_id, workspace_id, amount_nanos, month, gateway_key_id, provider, model
+    provider_key_id, workspace_id, amount_nanos, month, gateway_key_id, provider, model, backup_of
 )
-SELECT provider_key_id, workspace_id, $2, month, $3, $4, $5 FROM allowed
+SELECT provider_key_id, workspace_id, $2, month, $3, $4, $5, $6 FROM allowed
 RETURNING id
 """
 
@@ -48,11 +48,11 @@ RETURNING id
 # the caller's text, so it is stored only if we have a price for it.
 START_FREE = """
 INSERT INTO calls (
-    provider_key_id, workspace_id, amount_nanos, gateway_key_id, provider, model
+    provider_key_id, workspace_id, amount_nanos, gateway_key_id, provider, model, backup_of
 )
 SELECT k.id, k.workspace_id, 0, $2, k.provider, (
     SELECT model FROM current_prices p WHERE p.provider = k.provider AND model = $3 LIMIT 1
-)
+), $4
 FROM provider_keys k
 WHERE k.id = $1 AND k.free AND k.encrypted_key IS NOT NULL
 FOR SHARE OF k
@@ -199,12 +199,22 @@ class Ledger:
         self.settling: set[asyncio.Task] = set()
 
     async def reserve(
-        self, app: App, provider_key: UUID, provider: str, model: str, amount: int
+        self,
+        app: App,
+        provider_key: UUID,
+        provider: str,
+        model: str,
+        amount: int,
+        backup_of: UUID | None = None,
     ) -> UUID | None:
-        return await self.pool.fetchval(RESERVE, provider_key, amount, app.id, provider, model)
+        return await self.pool.fetchval(
+            RESERVE, provider_key, amount, app.id, provider, model, backup_of
+        )
 
-    async def start_free(self, app: App, provider_key: UUID, model: str) -> UUID | None:
-        return await self.pool.fetchval(START_FREE, provider_key, app.id, model)
+    async def start_free(
+        self, app: App, provider_key: UUID, model: str, backup_of: UUID | None = None
+    ) -> UUID | None:
+        return await self.pool.fetchval(START_FREE, provider_key, app.id, model, backup_of)
 
     async def refused(
         self, app: App, provider: str | None, model: str | None, status: int, delay_ms: int

@@ -40,6 +40,9 @@ class Refusal(Exception):
             kind = "api_error"
         self.body = error_body(kind, code, message, param)
 
+    def add(self, message: str) -> None:
+        self.body["error"]["message"] += f" {message}"
+
     def answer(self) -> JSONResponse:
         return JSONResponse(self.body, self.status, self.headers)
 
