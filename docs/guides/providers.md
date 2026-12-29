@@ -71,6 +71,25 @@ the tokens we can count. `n` can only be 1, and `service_tier` only `default`.
 may send them back. Only OpenRouter gets `reasoning_details` again, because some of its models need it to
 go on after a tool.
 
+## Which models can my app use?
+
+`GET /v1/models` answers in OpenAI's format, so a menu of models in your app works. It lists the models
+that we know, for the providers you have a key for. With a free key you can also use models that are not
+on the list.
+
+## Rate limits
+
+With each call we keep what the provider says about its own limits. Your key's entry shows the last numbers,
+or nothing if the provider said nothing within a day. OpenAI and Groq send them. Gemini did not in our recordings.
+At Groq, requests are counted for a day and tokens for a minute
+([source](https://console.groq.com/docs/rate-limits), checked 2026-12-29).
+
+## Silent streams
+
+If a provider is silent in the middle of a stream for 15 seconds, your app gets a line that begins with a
+colon. OpenAI's library ignores it. It keeps proxies from closing the connection. **Before the provider's
+first answer we cannot send it,** because we don't know yet whether the call succeeds.
+
 ## OpenRouter
 
 OpenRouter passes a call on to one of many sellers with different prices. For a paid key we send the

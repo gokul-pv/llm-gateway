@@ -41,6 +41,7 @@ MODELS = (
     "full-message",
     "says",
     "silent",
+    "pause",
     "flood",
 )
 

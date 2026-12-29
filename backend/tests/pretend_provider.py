@@ -58,6 +58,15 @@ async def completions(request: Request) -> Response:
                 await asyncio.sleep(3)
 
             return StreamingResponse(half())
+        case "pause":
+
+            async def two() -> AsyncIterator[str]:
+                yield event({"content": "one"})
+                await asyncio.sleep(0.7)
+                yield event({"content": "two"})
+                yield "data: [DONE]\n\n"
+
+            return StreamingResponse(two())
         case "flood":
             # Far more than the buffers between here and the app can hold.
             many = [event({"content": "x" * 60_000})] * 500

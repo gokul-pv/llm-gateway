@@ -17,7 +17,9 @@ from backend.tests.test_first_call import HELLO, World, post, running
 from experiments.common.processes import new_database
 
 # The real limits take minutes, so the gateway of these tests has shorter ones.
-SHORT = {"BODY_SECONDS": 1.5, "PROVIDER_SILENCE_SECONDS": 1, "CALLER_SECONDS": 1}
+SHORT = {"BODY_SECONDS": 1.5, "PROVIDER_SILENCE_SECONDS": 1, "CALLER_SECONDS": 1} | {
+    "KEEP_ALIVE_SECONDS": 0.2
+}
 
 
 @pytest.fixture(scope="module")
@@ -143,6 +145,23 @@ def test_a_provider_that_falls_silent_in_a_stream(world):
     assert "provider_failed" in answer.text
     assert "[DONE]" not in answer.text
     assert world.settled(customer) >= 4096 * OUTPUT_PRICE // 1_000_000
+
+
+def test_a_silent_stream_is_kept_alive(world):
+    """The pretend provider pauses once, for three times as long as we stay silent."""
+    customer = world.customer()
+    body = {"model": "openai/pause", "messages": HELLO, "stream": True}
+    raw = post(world, customer.gateway_key, body).text
+    before, after = raw.split('"one"')[1].split('"two"')
+    assert 1 <= before.count("\n\n: waiting\n\n") <= 3
+    assert ": waiting" not in after  # no silence there, and nothing may follow the end
+    assert raw.endswith("data: [DONE]\n\n")
+
+    # OpenAI's library ignores the lines.
+    pieces = world.client(customer.gateway_key).chat.completions.create(
+        model="openai/pause", messages=HELLO, stream=True
+    )
+    assert [piece.choices[0].delta.content for piece in pieces] == ["one", "two"]
 
 
 def test_a_caller_who_stops_reading_does_not_hold_the_call_open(world):

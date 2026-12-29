@@ -13,3 +13,6 @@ CONNECT_SECONDS = 10.0  # to get a connection to the provider
 PROVIDER_SEND_SECONDS = 30.0  # for the provider to take the next part of the request
 PROVIDER_SILENCE_SECONDS = 300.0  # a model can think for minutes before it answers
 CALLER_SECONDS = 60.0  # for the app to take the next part of a streamed answer
+# In a silent stream, a line without meaning after this time. Many proxies close a connection
+# that is silent for 30 or 60 seconds.
+KEEP_ALIVE_SECONDS = 15.0

@@ -32,6 +32,8 @@ from backend.shared.keys import hash_gateway_key, open_provider_key
 
 log = logging.getLogger(__name__)
 
+KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body": True}
+
 FIND_ROUTE = """
 SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million
 FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
@@ -235,16 +237,36 @@ class Relay(StreamingResponse):
         self.status = CALLER_LEFT  # unless the stream comes to an end
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        async def send_in_time(message: Message) -> None:
-            async with asyncio.timeout(limits.CALLER_SECONDS):
-                await send(message)
+        sending = asyncio.Lock()  # an event and the line of keep_alive take turns
+        last_sent = time.monotonic()
 
+        async def send_in_time(message: Message) -> None:
+            nonlocal last_sent
+            if not message.get("more_body", True):
+                quiet.cancel()  # nothing may follow the end
+            async with sending, asyncio.timeout(limits.CALLER_SECONDS):
+                await send(message)
+            last_sent = time.monotonic()
+
+        async def keep_alive() -> None:
+            """A line that every reader of such a stream ignores, so that no proxy between the
+            app and us takes a thinking model for a dead connection."""
+            with contextlib.suppress(OSError, TimeoutError):  # the caller has left or is stuck
+                while True:
+                    silent = time.monotonic() - last_sent
+                    if silent < limits.KEEP_ALIVE_SECONDS:
+                        await asyncio.sleep(limits.KEEP_ALIVE_SECONDS - silent)
+                    else:
+                        await send_in_time(KEEP_ALIVE)
+
+        quiet = asyncio.create_task(keep_alive())
         try:
             await super().__call__(scope, receive, send_in_time)
         except TimeoutError:
             # The server closes the connection, because the answer has no proper end.
             log.warning("a caller stopped reading its stream")
         finally:
+            quiet.cancel()
             # A count from an unfinished stream can be too low, so we do not trust it.
             try:
                 await self.call.settle(self.status, self.usage if self.finished else None)
