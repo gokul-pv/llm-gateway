@@ -22,7 +22,7 @@ from starlette.responses import Response, StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from backend.gateway import limits
-from backend.gateway.calls import CALLER_LEFT, Call, Usage
+from backend.gateway.calls import CALLER_LEFT, Call, Usage, read_limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, App, Price
 from backend.gateway.provider_errors import provider_refusal
@@ -161,6 +161,7 @@ async def forward(request: Request, call: Call) -> Response:
         answer = await state.client.send(
             state.client.build_request("POST", url, content=body, headers=headers), stream=True
         )
+        call.limits = read_limits(answer.headers)
         if answer.status_code == 200 and asked.stream:
             events = speaks.events(event_data(answer), model)
             return Relay(answer, call, events, show_usage=asked.show_usage)

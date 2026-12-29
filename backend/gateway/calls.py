@@ -4,7 +4,9 @@ Never the text of a question or an answer. A model's name comes from the caller,
 when we have a price for it or when the provider answered it. Anything else could be such a text.
 """
 
+import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import ROUND_UP, Decimal
 from typing import Annotated, Any
@@ -12,12 +14,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ValidationError, WrapValidator
 
-from backend.gateway.ledger import App, Ledger, Price, Result
+from backend.gateway.ledger import NOT_SAID, App, Ledger, Limits, Price, Result
 
 NANOS = 10**9  # in one dollar
 CALLER_LEFT = 499  # not an official status, but nginx also uses it for this
 
 # A larger number is a mistake, and the database could not store it.
+WHOLE_NUMBER = re.compile(r"[0-9]{1,15}")
 Count = Annotated[int, Field(ge=0, le=10**9)]
 
 
@@ -48,6 +51,16 @@ class Usage(BaseModel):
     completion_tokens_details: Annotated[OutputDetails | None, WrapValidator(or_nothing)] = None
 
 
+def read_limits(headers: Mapping[str, str]) -> Limits:
+    """OpenAI, Groq and sometimes OpenRouter send these names. What a number counts for differs:
+    see docs/guides/providers.md."""
+    found = []
+    for name in ("remaining-requests", "limit-requests", "remaining-tokens", "limit-tokens"):
+        value = headers.get(f"x-ratelimit-{name}", "")
+        found.append(int(value) if WHOLE_NUMBER.fullmatch(value) else None)
+    return Limits(*found)
+
+
 @dataclass
 class Call:
     ledger: Ledger
@@ -57,6 +70,7 @@ class Call:
     model: str | None = None
     price: Price | None = None
     id: UUID | None = None
+    limits: Limits = NOT_SAID
     answered: float | None = None  # when the first piece of a stream was ready
 
     def delay_ms(self) -> int:
@@ -85,7 +99,7 @@ class Call:
             if usage.cost:  # the bill can hold something that is not a token
                 billed = (usage.cost * NANOS).to_integral_value(ROUND_UP)
                 cost = max(cost, int(billed))
-        result = Result(status, self.delay_ms(), cost)
+        result = Result(status, self.delay_ms(), cost, limits=self.limits)
         if status == 200 or self.answered:  # so the provider knows this model
             result.model = self.model
         if usage:

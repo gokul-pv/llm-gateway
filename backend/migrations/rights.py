@@ -24,7 +24,8 @@ GRANT SELECT, INSERT, UPDATE (encrypted_key, last_four, free) ON provider_keys T
 GRANT SELECT ON prices TO %1$I;
 GRANT SELECT, INSERT, UPDATE (cap_nanos, spent_nanos, reserved_nanos) ON budgets TO %1$I;
 GRANT SELECT, INSERT, UPDATE (charged_nanos, model, status, delay_ms, input_tokens, output_tokens,
-    cached_tokens, thinking_tokens) ON calls TO %1$I;
+    cached_tokens, thinking_tokens, requests_left, requests_limit, tokens_left,
+    tokens_limit) ON calls TO %1$I;
 """
 
 
