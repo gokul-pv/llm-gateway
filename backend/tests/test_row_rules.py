@@ -12,8 +12,9 @@ from backend.tests.customer import Customer, add_customer, query
 from backend.tests.database import naming, new_user, prepare
 from experiments.common.processes import on_postgres
 
-# These say who the customer is, so they are read before anybody can name one.
-WITHOUT_RULE = {"sessions", "users"}
+# The first two say who the customer is, so they are read before anybody can name one. The programs
+# have no right to read the third.
+WITHOUT_RULE = {"sessions", "users", "deleted_accounts"}
 FILL = """
 WITH u AS (INSERT INTO users (workspace_id, github_id) VALUES ($1, $2) RETURNING *),
      p AS (INSERT INTO own_prices (workspace_id, provider, model) VALUES ($1, 'openai', 'x')),

@@ -79,7 +79,9 @@ def hash_token(token: str) -> bytes:
 
 
 @contextlib.asynccontextmanager
-async def database(request: HTTPConnection) -> AsyncIterator[asyncpg.Connection]:
+async def database(
+    request: HTTPConnection, seconds: float = 5
+) -> AsyncIterator[asyncpg.Connection]:
     """One transaction, in which Postgres shows only the rows of whoever is signed in.
 
     Without the database nobody can be signed in, so we refuse.
@@ -87,13 +89,15 @@ async def database(request: HTTPConnection) -> AsyncIterator[asyncpg.Connection]
     login = getattr(request.state, "login", None)
     try:
         async with (
-            asyncio.timeout(5),
+            asyncio.timeout(seconds),
             request.app.state.pool.acquire() as connection,
             connection.transaction(),
         ):
             if login:
                 await connection.execute(ONLY_FOR, WORKSPACE, str(login.workspace))
             yield connection
+    except HTTPException:  # our own refusal in the middle, which also undoes the change
+        raise
     except Exception as problem:
         log.error("database unavailable: %s", type(problem).__name__)
         raise HTTPException(503, "The database does not answer. Please try again.") from None

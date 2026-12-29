@@ -18,7 +18,7 @@ from backend.tests.database import dump
 from backend.tests.test_gateway_keys import create
 from backend.tests.test_login import SAME, Browser, World, running_control
 from backend.tests.test_own_prices import PRICE, set_price
-from backend.tests.test_provider_keys import PAID, fresh_key
+from backend.tests.test_provider_keys import PAID, fresh_key, somebody_new
 from backend.tests.test_routes import all_paths
 from experiments.common.processes import new_database, running_app
 
@@ -42,6 +42,8 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("GET", "/fallbacks"): None,
     ("POST", "/fallbacks"): FALLBACK,
     ("POST", "/fallbacks/{fallback_id}/remove"): None,
+    ("GET", "/audit-log"): None,
+    ("POST", "/account/delete"): None,
 }
 
 
@@ -72,9 +74,8 @@ def world(postgres_server, app_user, request) -> Iterator[World]:
 
 @pytest.fixture
 def ann(world) -> Browser:
-    browser = world.browser()
-    browser.sign_in("ann")
-    return browser
+    """New each time, so nothing here is from an earlier test."""
+    return somebody_new(world)
 
 
 @pytest.fixture
