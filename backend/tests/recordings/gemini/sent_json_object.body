@@ -1,0 +1,37 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"name\": \"Elara the Whisperer\",\n  \"age\": 124\n}",
+            "thoughtSignature": "EsgBCsUBAVjVB3uWykeSmBngs2XS33u1rH81BQl9NJdzfy47ECAeYsTpce0e7cSqWPMXUrvyMQFZnrTFNY5YHzi491aWfuVdEjtX+gofwpDIXkvVTfW58ciGEwWIqQeBXvUYv2FkMBtHxqMYnZr0ggFFAkAjU9Vgd/+YyordL3dTR6vqTTS1OYMRg91l1l+JiGcOmnqOFyhLaHPfx5bz8PdNuYsjiq+JpIcOkf1AdTW6nlAtFY04uNcP9/mTeMkplx07YuD9wOUb93E="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 119,
+    "candidatesTokenCount": 25,
+    "totalTokenCount": 144,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 119
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 25
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

@@ -1,0 +1,159 @@
+{
+  "recorded": "2026-12-29",
+  "request": {
+    "method": "POST",
+    "path": "/v1/models/gemini-helium:generateContent",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Invent a journey by train that starts in Köln. Fill in only s1 and s2."
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 3000,
+        "thinkingConfig": {
+          "thinkingLevel": "minimal"
+        },
+        "responseMimeType": "application/json",
+        "responseJsonSchema": {
+          "type": "object",
+          "properties": {
+            "s1": {
+              "$ref": "#/$defs/station"
+            },
+            "s2": {
+              "$ref": "#/$defs/station"
+            },
+            "s3": {
+              "$ref": "#/$defs/station"
+            },
+            "s4": {
+              "$ref": "#/$defs/station"
+            },
+            "s5": {
+              "$ref": "#/$defs/station"
+            },
+            "s6": {
+              "$ref": "#/$defs/station"
+            },
+            "s7": {
+              "$ref": "#/$defs/station"
+            },
+            "s8": {
+              "$ref": "#/$defs/station"
+            },
+            "s9": {
+              "$ref": "#/$defs/station"
+            },
+            "s10": {
+              "$ref": "#/$defs/station"
+            },
+            "s11": {
+              "$ref": "#/$defs/station"
+            },
+            "s12": {
+              "$ref": "#/$defs/station"
+            },
+            "s13": {
+              "$ref": "#/$defs/station"
+            },
+            "s14": {
+              "$ref": "#/$defs/station"
+            },
+            "s15": {
+              "$ref": "#/$defs/station"
+            },
+            "s16": {
+              "$ref": "#/$defs/station"
+            },
+            "s17": {
+              "$ref": "#/$defs/station"
+            },
+            "s18": {
+              "$ref": "#/$defs/station"
+            },
+            "s19": {
+              "$ref": "#/$defs/station"
+            },
+            "s20": {
+              "$ref": "#/$defs/station"
+            },
+            "s21": {
+              "$ref": "#/$defs/station"
+            },
+            "s22": {
+              "$ref": "#/$defs/station"
+            },
+            "s23": {
+              "$ref": "#/$defs/station"
+            },
+            "s24": {
+              "$ref": "#/$defs/station"
+            },
+            "s25": {
+              "$ref": "#/$defs/station"
+            }
+          },
+          "required": [
+            "s1"
+          ],
+          "$defs": {
+            "station": {
+              "type": "object",
+              "description": "One station of a journey by train, as printed on the ticket",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                },
+                "arrival": {
+                  "type": "string",
+                  "description": "Time of the arrival, as HH:MM"
+                },
+                "departure": {
+                  "type": "string",
+                  "description": "Time of the departure, as HH:MM"
+                },
+                "platform": {
+                  "type": "integer",
+                  "description": "Number of the platform"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        }
+      },
+      "cacheControl": {
+        "mode": "OFF"
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "headers_left_out": [
+    "accept-ranges",
+    "alt-svc",
+    "date",
+    "server",
+    "server-timing",
+    "transfer-encoding",
+    "vary",
+    "x-content-type-options",
+    "x-frame-options",
+    "x-gemini-service-tier",
+    "x-xss-protection"
+  ],
+  "removed": {
+    "answer id": 1
+  }
+}

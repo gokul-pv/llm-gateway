@@ -1,0 +1,454 @@
+{
+  "recorded": "2026-12-29",
+  "request": {
+    "method": "POST",
+    "path": "/v1/models/gemini-helium:generateContent",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Use one tool: how is the weather in Köln?"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 3000,
+        "thinkingConfig": {
+          "thinkingLevel": "minimal"
+        }
+      },
+      "cacheControl": {
+        "mode": "OFF"
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "name": "get_weather",
+              "description": "Current weather in one city",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name of the city, for example Köln"
+                  }
+                },
+                "required": [
+                  "city"
+                ]
+              }
+            },
+            {
+              "name": "get_forecast",
+              "description": "Weather forecast for one city and one day",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name of the city, for example Köln"
+                  },
+                  "day": {
+                    "type": "string",
+                    "description": "The day, as YYYY-MM-DD"
+                  }
+                },
+                "required": [
+                  "city",
+                  "day"
+                ]
+              }
+            },
+            {
+              "name": "find_trains",
+              "description": "Find trains between two cities",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "description": "Name of the city, for example Köln"
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "Name of the city, for example Köln"
+                  },
+                  "day": {
+                    "type": "string",
+                    "description": "The day, as YYYY-MM-DD"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end",
+                  "day"
+                ]
+              }
+            },
+            {
+              "name": "book_train",
+              "description": "Book seats on a train",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "train": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  },
+                  "day": {
+                    "type": "string",
+                    "description": "The day, as YYYY-MM-DD"
+                  },
+                  "seats": {
+                    "type": "integer",
+                    "description": "How many, at least 1"
+                  }
+                },
+                "required": [
+                  "train",
+                  "day",
+                  "seats"
+                ]
+              }
+            },
+            {
+              "name": "find_hotels",
+              "description": "Find hotels with free rooms",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name of the city, for example Köln"
+                  },
+                  "day": {
+                    "type": "string",
+                    "description": "The day, as YYYY-MM-DD"
+                  },
+                  "guests": {
+                    "type": "integer",
+                    "description": "How many, at least 1"
+                  }
+                },
+                "required": [
+                  "city",
+                  "day",
+                  "guests"
+                ]
+              }
+            },
+            {
+              "name": "book_hotel",
+              "description": "Book a room in a hotel",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "hotel": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  },
+                  "day": {
+                    "type": "string",
+                    "description": "The day, as YYYY-MM-DD"
+                  },
+                  "nights": {
+                    "type": "integer",
+                    "description": "How many, at least 1"
+                  }
+                },
+                "required": [
+                  "hotel",
+                  "day",
+                  "nights"
+                ]
+              }
+            },
+            {
+              "name": "get_order",
+              "description": "Look up an order and its articles",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  }
+                },
+                "required": [
+                  "order"
+                ]
+              }
+            },
+            {
+              "name": "list_orders",
+              "description": "List all orders of one customer",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "Email address of the customer"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            },
+            {
+              "name": "cancel_order",
+              "description": "Cancel an order that was not sent yet",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "order",
+                  "reason"
+                ]
+              }
+            },
+            {
+              "name": "track_parcel",
+              "description": "Show where the parcel of an order is",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  }
+                },
+                "required": [
+                  "order"
+                ]
+              }
+            },
+            {
+              "name": "change_delivery_day",
+              "description": "Move a delivery to another day",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  },
+                  "day": {
+                    "type": "string",
+                    "description": "The day, as YYYY-MM-DD"
+                  }
+                },
+                "required": [
+                  "order",
+                  "day"
+                ]
+              }
+            },
+            {
+              "name": "start_return",
+              "description": "Start the return of an order",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "order",
+                  "reason"
+                ]
+              }
+            },
+            {
+              "name": "get_refund",
+              "description": "Show whether the money was paid back",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  }
+                },
+                "required": [
+                  "order"
+                ]
+              }
+            },
+            {
+              "name": "find_customer",
+              "description": "Find a customer by email address",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "Email address of the customer"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            },
+            {
+              "name": "send_email",
+              "description": "Send an email to a customer",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "Email address of the customer"
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "email",
+                  "text"
+                ]
+              }
+            },
+            {
+              "name": "write_note",
+              "description": "Add an internal note to an order",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "string",
+                    "description": "Number of the order, for example A-1001"
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "order",
+                  "text"
+                ]
+              }
+            },
+            {
+              "name": "search_articles",
+              "description": "Search the shop for articles",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "description": "How many, at least 1"
+                  }
+                },
+                "required": [
+                  "words",
+                  "limit"
+                ]
+              }
+            },
+            {
+              "name": "check_stock",
+              "description": "Show how many pieces of an article are left",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "article": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "article"
+                ]
+              }
+            },
+            {
+              "name": "translate",
+              "description": "Translate a text into another language",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "text",
+                  "language"
+                ]
+              }
+            },
+            {
+              "name": "ask_a_person",
+              "description": "Hand the conversation to a person of the support team",
+              "parametersJsonSchema": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "description": "The text, in the language of the customer"
+                  }
+                },
+                "required": [
+                  "summary"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "headers_left_out": [
+    "accept-ranges",
+    "alt-svc",
+    "date",
+    "server",
+    "server-timing",
+    "transfer-encoding",
+    "vary",
+    "x-content-type-options",
+    "x-frame-options",
+    "x-gemini-service-tier",
+    "x-xss-protection"
+  ],
+  "removed": {
+    "answer id": 1
+  }
+}
