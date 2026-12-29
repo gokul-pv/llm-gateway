@@ -287,7 +287,8 @@ async def begin(
         raise
 
     async def all_events() -> AsyncIterator[bytes]:
-        if data := await first:
+        data = await first
+        if data is not None:  # an empty line is not the end
             yield data
             async for data in events:
                 yield data

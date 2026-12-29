@@ -89,6 +89,9 @@ async def completions(request: Request) -> Response:
             bad = json.dumps({"error": {"message": request.headers["authorization"]}})
             parts = [f"data: {bad}\n\n"] if body["model"] == "fails-at-once" else [": hi\n\n"]
             return StreamingResponse(iter(parts))
+        case "empty-start":
+            parts = ["data:\n\n", event({"content": "one"}), "data: [DONE]\n\n"]
+            return StreamingResponse(iter(parts))
         case "slow-start":
 
             async def late() -> AsyncIterator[str]:
