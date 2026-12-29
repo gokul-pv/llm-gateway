@@ -16,13 +16,14 @@ from backend.gateway.forward import Completions
 from backend.gateway.ledger import Ledger
 from backend.gateway.models import models
 from backend.shared.keys import private_key_from_text
-from backend.shared.service import health, open_pool
+from backend.shared.service import health, log_no_addresses, open_pool
 from backend.shared.settings import GatewaySettings, load_settings
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: Starlette) -> AsyncIterator[None]:
     settings = load_settings(os.environ, GatewaySettings)
+    log_no_addresses()
     app.state.private_key = private_key_from_text(settings.decryption_key.get_secret_value())
     timeout = httpx2.Timeout(
         limits.PROVIDER_SILENCE_SECONDS,

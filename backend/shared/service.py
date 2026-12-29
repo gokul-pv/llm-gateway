@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import AsyncIterator
 
 import asyncpg
@@ -28,6 +29,12 @@ WHERE c.oid = 'public.audit_log'::regclass
 # Postgres shows a program only the rows of the customer that this setting names. "*" means all of
 # them, and only the gateway uses it. See docs/decisions/0021-accounts.md.
 WORKSPACE = "llm_gateway.workspace"
+
+
+def log_no_addresses() -> None:
+    """The server's own access log writes full addresses. GitHub sends its code in one, and an app
+    may put its key there by mistake."""
+    logging.getLogger("uvicorn.access").disabled = True
 
 
 @contextlib.asynccontextmanager
