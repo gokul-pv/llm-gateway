@@ -35,11 +35,12 @@ def test_settling_twice_charges_once(database_url):
             assert first
             assert await ledger.reserve(*call) is None
             await ledger.settle(first, Result(200, 1, 10))
+            assert await ledger.reserve(*call)  # a second settling could take this one's money
             await ledger.settle(first, Result(200, 1, 10))
 
     asyncio.run(use())
     after = budget(database_url, customer)
-    assert (after["spent_nanos"], after["reserved_nanos"]) == (10, 0)
+    assert (after["spent_nanos"], after["reserved_nanos"]) == (10, 60)
 
 
 def test_a_hanging_database_does_not_hold_the_answer_back(database_url, monkeypatch):

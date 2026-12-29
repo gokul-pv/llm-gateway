@@ -112,10 +112,14 @@ async def find(connection: asyncpg.Connection, login: Login) -> list[ProviderKey
 
 
 async def lock(connection: asyncpg.Connection, login: Login, key_id: UUID) -> asyncpg.Record | None:
-    """Changes to the same key wait for each other here, so each entry fits what happened."""
+    """Changes to the same key wait for each other here, so each entry fits what happened.
+
+    NO KEY: a call locks the budget and then, more weakly, this row. With the full lock, a call and
+    a change of the cap could wait for each other.
+    """
     return await connection.fetchrow(
         "SELECT provider, free, encrypted_key IS NULL AS removed FROM provider_keys "
-        "WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
+        "WHERE id = $1 AND workspace_id = $2 FOR NO KEY UPDATE",
         key_id,
         login.workspace,
     )

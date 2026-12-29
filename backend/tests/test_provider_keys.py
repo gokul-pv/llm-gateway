@@ -270,7 +270,8 @@ def test_a_paid_key_without_a_budget_is_refused(world, user):
     assert len(world.seen()) == before
 
 
-def test_a_key_that_becomes_paid_while_a_call_starts(world, user):
+@pytest.mark.parametrize("what", ["free = false", "encrypted_key = NULL"])
+def test_a_free_key_that_becomes_paid_or_is_removed_while_a_call_starts(world, user, what):
     """The call has read "free", but the change comes first. So nothing may be sent."""
     app, made = create(user)["key"], add(user, FREE)
     before = len(world.seen())
@@ -280,7 +281,7 @@ def test_a_key_that_becomes_paid_while_a_call_starts(world, user):
         try:
             async with asyncio.timeout(4), connection.transaction():
                 me = await connection.fetchval("SELECT pg_backend_pid()")
-                sql = "UPDATE provider_keys SET free = false WHERE id = $1"
+                sql = f"UPDATE provider_keys SET {what} WHERE id = $1"  # noqa: S608  from the list
                 await connection.execute(sql, made["id"])
                 answer = asyncio.create_task(asyncio.to_thread(call, world, app))
                 waits = (
@@ -294,6 +295,35 @@ def test_a_key_that_becomes_paid_while_a_call_starts(world, user):
 
     assert outcome(asyncio.run(change_in_between())) == (409, "provider_key_changed")
     assert len(world.seen()) == before
+
+
+def test_a_call_and_a_new_cap_do_not_block_each_other(world, user):
+    """Both use the rows of the key and of its budget. In opposite order, one of them would fail."""
+    app, made = create(user)["key"], add(user)
+
+    async def both() -> httpx2.Response:
+        """Hold the budget until the call waits for it, and then the change too."""
+        connection = await asyncpg.connect(world.database)
+        waiting = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+        waiting += "AND cardinality(pg_blocking_pids(pid)) > 0"
+        try:
+            async with asyncio.timeout(4), connection.transaction():
+                sql = "UPDATE budgets SET cap_nanos = cap_nanos WHERE provider_key_id = $1"
+                await connection.execute(sql, made["id"])
+                first = asyncio.create_task(asyncio.to_thread(call, world, app))
+                while await connection.fetchval(waiting) < 1:
+                    await connection.execute("SELECT pg_sleep(0.02)")
+                more = {"free": False, "cap_nanos": 2 * CAP}
+                second = asyncio.create_task(asyncio.to_thread(change, user, made, "cap", more))
+                while await connection.fetchval(waiting) < 2:
+                    await connection.execute("SELECT pg_sleep(0.02)")
+        finally:
+            await connection.close()
+        await second
+        return await first
+
+    assert outcome(asyncio.run(both())) == OK
+    assert (listed(user)["cap_nanos"], listed(user)["spent_nanos"]) == (2 * CAP, REAL_COST)
 
 
 def test_a_running_free_call_stays_free_and_the_next_one_is_paid(world, user):
