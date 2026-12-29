@@ -334,6 +334,18 @@ def test_a_planted_script_does_not_run_and_cannot_send_anything(somebody):
     person.errors.clear()
 
 
+def test_the_form_sends_the_provider_that_it_shows(somebody):
+    person = somebody("dan")
+    person.add_key("Groq", None)  # not the first one of the list
+    form = person.page.get_by_role("form", name="Add a provider key")
+    shown = form.get_by_label("Provider").evaluate("each => each.selectedOptions[0].label")
+    assert shown == "OpenAI"
+    form.get_by_label("Key", exact=True).fill(KEY)
+    form.get_by_label("No, it is a free key").check()
+    form.get_by_role("button", name="Add key").click()
+    expect(person.page.get_by_role("article", name=shown)).to_be_visible()
+
+
 def test_a_login_that_ended_leads_to_the_start(somebody, site):
     person = somebody("ann")
     site.one("DELETE FROM sessions")

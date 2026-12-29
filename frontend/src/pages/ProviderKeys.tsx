@@ -30,7 +30,7 @@ export function ProviderKeys({ me }: { me: Me }) {
                 </ul>
               )}
               {missing.length > 0 && (
-                <Add key={missing[0]?.id} providers={missing} old={old} reload={keys.reload} />
+                <Add key={missing.map((each) => each.id).join()} providers={missing} old={old} reload={keys.reload} />
               )}
             </>
           );
