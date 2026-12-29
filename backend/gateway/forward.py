@@ -20,12 +20,14 @@ from cryptography.exceptions import InvalidTag
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
-from backend.gateway.errors import Refusal, error_body
+from backend.gateway import limits
+from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, Ledger, Price
+from backend.gateway.provider_errors import provider_refusal
 from backend.gateway.providers import ADDRESSES
-from backend.gateway.request import read_request
+from backend.gateway.request import read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
 log = logging.getLogger(__name__)
@@ -113,7 +115,7 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
     except InvalidTag:
         log.error("provider key %s does not open", row["id"])
         message = "The stored provider key cannot be read. Please add it again."
-        raise Refusal(500, "provider_key_unreadable", message) from None
+        raise Refusal(424, "provider_key_unreadable", message) from None
     price = Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
     return row["id"], key, price
 
@@ -121,7 +123,10 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
 async def completions(request: Request) -> Response:
     state = request.app.state
     workspace = await find_workspace(state.pool, request)
-    asked = read_request(await request.body())
+    kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if kind != "application/json":
+        raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
+    asked = read_request(await read_body(request))
     key_id, key, price = await find_route(request, workspace, asked.model)
     provider, _, model = asked.model.partition("/")
     body = asked.for_provider(model)
@@ -145,7 +150,7 @@ async def completions(request: Request) -> Response:
             state.client.build_request("POST", url, content=body, headers=headers), stream=True
         )
         if answer.status_code == 200 and asked.stream:
-            return Relay(answer, reserved, show_usage=asked.stream_options.include_usage)
+            return Relay(answer, reserved, show_usage=asked.show_usage)
         try:
             content = await answer.aread()
         finally:
@@ -158,15 +163,19 @@ async def completions(request: Request) -> Response:
         log.warning("%s failed: %s", provider, type(problem).__name__)
         await reserved.settle(None)
         raise Refusal(502, "provider_failed", f"The connection to {provider} failed.") from None
+    except BaseException as problem:
+        await reserved.settle(None)
+        if not isinstance(problem, Exception):
+            raise  # the program is stopping
+        log_without_text(problem)
+        raise our_mistake() from None
 
     read = read_answer(content) if answer.status_code == 200 else None
     await reserved.settle(read.usage if read else None)
     if read and read.error:
         raise Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
-        # Not the provider's own text: it can contain a part of the key.
-        message = f"{provider} refused the call with status {answer.status_code}."
-        raise Refusal(502, "provider_failed", message)
+        raise provider_refusal(provider, answer, content)
     return Response(content, media_type="application/json")
 
 
@@ -197,8 +206,15 @@ class Relay(StreamingResponse):
         self.finished = False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_in_time(message: Message) -> None:
+            async with asyncio.timeout(limits.CALLER_SECONDS):
+                await send(message)
+
         try:
-            await super().__call__(scope, receive, send)
+            await super().__call__(scope, receive, send_in_time)
+        except TimeoutError:
+            # The server closes the connection, because the answer has no proper end.
+            log.warning("a caller stopped reading its stream")
         finally:
             # A count from an unfinished stream can be too low, so we do not trust it.
             try:
@@ -223,6 +239,8 @@ class Relay(StreamingResponse):
                 yield b"data: " + data + b"\n\n"
         except httpx2.HTTPError as problem:
             log.warning("a stream broke: %s", type(problem).__name__)
+        except Exception as problem:
+            log_without_text(problem)
         if not self.finished:
             # No [DONE]: a cut answer must not look complete.
             message = "The provider stopped before the answer was complete."

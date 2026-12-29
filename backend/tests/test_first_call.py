@@ -1,6 +1,7 @@
 """One call through everything: OpenAI's own library, our gateway and a pretend provider."""
 
 import contextlib
+import json
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -28,7 +29,19 @@ DOLLAR = 1_000_000_000
 HELLO: list = [{"role": "user", "content": "hello"}]
 # 5 bytes of text are 1 token for the pretend provider, which answers with 1000 tokens.
 REAL_COST = 1 * 150 + 1000 * 750
-MODELS = ("m", "redirect", "bad-key", "stops-early", "rare-text", "false-count", "error-in-200")
+MODELS = (
+    "m",
+    "redirect",
+    "bad-key",
+    "stops-early",
+    "rare-text",
+    "false-count",
+    "error-in-200",
+    "full-message",
+    "says",
+    "silent",
+    "flood",
+)
 
 
 @dataclass
@@ -56,10 +69,11 @@ class World:
 
 
 @contextlib.contextmanager
-def running(database: str) -> Iterator[World]:
+def running(database: str, limits: dict | None = None) -> Iterator[World]:
     command.upgrade(config(database), "head")
     with running_app("backend.tests.pretend_provider:app") as provider:
         settings = gateway_settings(database, provider)
+        settings["PRETEND_LIMITS"] = json.dumps(limits or {})
         with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
             yield World(database, provider, url)
 
@@ -101,7 +115,13 @@ def test_the_provider_gets_its_own_key_and_an_output_limit(world):
     world.client(customer.gateway_key).chat.completions.create(model="openai/m", messages=HELLO)
     sent = world.seen()[-1]
     assert sent["authorization"] == f"Bearer {PROVIDER_KEY}"
-    assert sent["body"] == {"model": "m", "messages": HELLO, "max_completion_tokens": 4096}
+    assert sent["body"] == {
+        "model": "m",
+        "messages": HELLO,
+        "max_completion_tokens": 4096,
+        # Without it, OpenAI uses the project's own setting, which can cost more.
+        "service_tier": "default",
+    }
 
 
 def test_a_rare_line_separator_does_not_split_an_event(world):
@@ -172,7 +192,7 @@ def test_a_provider_that_refuses(world, model, stream):
     before = len(world.seen())
     body = {"model": f"openai/{model}", "messages": HELLO, "stream": stream}
     answer = post(world, customer.gateway_key, body)
-    assert answer.status_code == 502
+    assert answer.status_code == 424  # not one that OpenAI's library tries again
     assert PROVIDER_KEY not in answer.text
     assert len(world.seen()) == before + 1
     assert world.settled(customer) > 0
@@ -218,7 +238,7 @@ def test_a_key_moved_to_another_customer_is_not_used(world):
         victim.provider_key,
         thief.provider_key,
     )
-    assert post(world, thief.gateway_key).status_code == 500
+    assert post(world, thief.gateway_key).status_code == 424
     assert len(world.seen()) == before
 
 

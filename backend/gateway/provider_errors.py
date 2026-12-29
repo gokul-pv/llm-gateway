@@ -1,0 +1,74 @@
+"""What an app sees when a provider refuses a call.
+
+It gets the provider's status, but never its text: that can contain a part of the key. Two
+statuses change, because OpenAI's library would draw the wrong conclusion from them.
+"""
+
+import re
+
+import httpx2
+from pydantic import BaseModel, ValidationError
+
+from backend.gateway.errors import Refusal
+from backend.gateway.request import ChatRequest
+
+# OpenAI answers 429 for these, but says that trying again does not help:
+# https://developers.openai.com/api/docs/guides/error-codes (checked 2026-12-28)
+CREDIT_USED_UP = (
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "organization_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+)
+SECONDS = re.compile(r"[0-9]{1,6}")
+
+
+class Detail(BaseModel):
+    type: object = None
+    code: object = None
+    param: object = None
+
+
+class Problem(BaseModel):
+    error: Detail
+
+
+def read_detail(content: bytes) -> Detail:
+    try:
+        return Problem.model_validate_json(content).error
+    except ValidationError:
+        return Detail()  # not in OpenAI's shape; the status alone has to do
+
+
+def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> Refusal:
+    status = answer.status_code
+    detail = read_detail(content)
+    if status == 401:
+        # As a 401, it would look as if the gateway key was wrong.
+        message = (
+            f"{provider} does not accept the provider key stored for it. "
+            "The gateway key is fine. Please store another provider key."
+        )
+        return Refusal(424, "provider_key_rejected", message)
+    if status == 429 and (detail.type in CREDIT_USED_UP or detail.code in CREDIT_USED_UP):
+        # As a 429, it would be tried again, and each try is charged.
+        message = f"The account at {provider} has no credit left or has reached a limit set there."
+        return Refusal(402, "provider_credit_used_up", message)
+    if not 400 <= status < 600:
+        # For example a redirect, which we never follow. The next try would end the same way.
+        message = f"{provider} gave an answer we do not understand, with status {status}."
+        return Refusal(424, "provider_failed", message)
+
+    headers = {}
+    if SECONDS.fullmatch(wait := answer.headers.get("retry-after", "")):
+        headers["Retry-After"] = wait
+    if answer.headers.get("x-should-retry") == "false":  # OpenAI's library obeys this
+        headers["x-should-retry"] = "false"
+    # The name comes from our own list, so it cannot be a part of a key.
+    field = next((name for name in ChatRequest.model_fields if name == detail.param), None)
+    about = f" It is about the field {field}." if field else ""
+    message = f"{provider} refused the call with status {status}.{about}"
+    code = "provider_refused" if status < 500 else "provider_failed"
+    return Refusal(status, code, message, param=field, headers=headers)

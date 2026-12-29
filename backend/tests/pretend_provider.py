@@ -4,7 +4,9 @@ The model's name picks the behaviour. "/seen" shows what arrived, so a test can 
 the gateway really sent.
 """
 
+import asyncio
 import json
+from collections.abc import AsyncIterator
 
 from starlette.applications import Starlette
 from starlette.requests import Request
@@ -30,6 +32,29 @@ async def completions(request: Request) -> Response:
         case "bad-key":
             secret = request.headers["authorization"]
             return JSONResponse({"error": {"message": f"Incorrect API key: {secret}"}}, 401)
+        case "says":
+            # The message holds the refusal that the test wants, as JSON.
+            wanted = json.loads(body["messages"][0]["content"])
+            secret = f"provider's own words {request.headers['authorization']}"
+            error = {"message": secret, **wanted.get("error", {})}
+            text = wanted.get("body", json.dumps({"error": error}))
+            headers = {"Location": "/elsewhere", "X-Secret": secret, **wanted.get("headers", {})}
+            return Response(text, wanted["status"], headers)
+        case "silent":
+            # Longer than the limit in test_limits.py.
+            if not body.get("stream"):
+                await asyncio.sleep(3)
+                return JSONResponse({})
+
+            async def half() -> AsyncIterator[str]:
+                yield event({"content": "half"})
+                await asyncio.sleep(3)
+
+            return StreamingResponse(half())
+        case "flood":
+            # Far more than the buffers between here and the app can hold.
+            many = [event({"content": "x" * 60_000})] * 500
+            return StreamingResponse(iter([*many, "data: [DONE]\n\n"]))
         case "error-in-200":
             error = {"error": {"message": f"Bad key: {request.headers['authorization']}"}}
             if body.get("stream"):
@@ -43,6 +68,17 @@ async def completions(request: Request) -> Response:
             return StreamingResponse(iter([event({"content": "half"}), f"data: {low}\n\n"]))
         case "rare-text":
             return StreamingResponse(iter([event({"content": TEXT}), "data: [DONE]\n\n"]))
+        case "full-message":
+            # The real API also sends these empty fields.
+            message: dict = {
+                "role": "assistant",
+                "content": "hi",
+                "refusal": None,
+                "annotations": [],
+            }
+            message |= {"audio": None, "function_call": None, "tool_calls": None}
+            choice = {"index": 0, "message": message, "finish_reason": "stop"}
+            return JSONResponse(fake_provider.chunk({}) | {"choices": [choice]})
         case "false-count":
             usage = {"prompt_tokens": -5, "completion_tokens": -5}
             return JSONResponse({"choices": [], "usage": usage})
