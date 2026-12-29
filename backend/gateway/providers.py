@@ -21,6 +21,10 @@ class Provider(Protocol):
     @property
     def address(self) -> str: ...
 
+    @property
+    def refusals_are_free(self) -> bool:
+        """Only if the provider says that it bills nothing for an answer with status 4xx or 5xx."""
+
     def path(self, model: str, stream: bool) -> str: ...
 
     def login(self, key: str) -> dict[str, str]:
@@ -42,6 +46,8 @@ class Provider(Protocol):
 @dataclass(frozen=True)
 class Gemini:
     address: str
+    # https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests (checked 2026-12-29)
+    refusals_are_free: bool = True
 
     def path(self, model: str, stream: bool) -> str:
         way = "streamGenerateContent?alt=sse" if stream else "generateContent"
@@ -107,6 +113,9 @@ PROVIDERS: dict[str, Provider] = {
         always={"service_tier": "default", "plugins": [{"id": "web", "enabled": False}]},
         dropped=LABELS,
         many_sellers=True,
+        # Under "Are failed or fallback attempts billed?" (checked 2026-12-29):
+        # https://openrouter.ai/pricing
+        refusals_are_free=True,
         # Presets, OpenRouter's own routers, each ending that we do not know, like ":online", and
         # models that search by themselves. The highest price we send does not limit searches.
         billed_extra=re.compile(

@@ -8,13 +8,23 @@ from urllib.parse import urlsplit
 
 import httpx2
 import pytest
+from alembic import command
 
 from backend.gateway.calls import CALLER_LEFT
-from backend.tests.customer import INPUT_PRICE, OUTPUT_PRICE, PROVIDER_KEY, Customer, budget, query
+from backend.migrations.run import config
+from backend.tests.customer import (
+    INPUT_PRICE,
+    OUTPUT_PRICE,
+    PROVIDER_KEY,
+    Customer,
+    budget,
+    gateway_settings,
+    query,
+)
 from backend.tests.database import check_books, dump
 from backend.tests.test_apps import DISCONNECT
 from backend.tests.test_first_call import DOLLAR, HELLO, REAL_COST, World, post, running
-from experiments.common.processes import new_database, on_postgres
+from experiments.common.processes import free_port, new_database, on_postgres, running_app
 
 PLANTED = "planted-question"
 LAST = """
@@ -111,7 +121,6 @@ def test_a_call_without_a_valid_gateway_key_has_no_record(world):
     ("body", "status"),
     [
         (says(400), 400),
-        (says(401), 424),  # the record has what the app got
         (says(500), 500),
         ({"model": "openai/redirect", "messages": HELLO}, 424),
         ({"model": "openai/error-in-200", "messages": HELLO}, 502),
@@ -125,6 +134,45 @@ def test_a_failed_call_is_charged_in_full_and_recorded(world, body, status):
     found = record(world, customer)
     assert (found["status"], tokens(found)) == (status, (None,) * 4)
     assert found["charged_nanos"] == found["amount_nanos"] > 4096 * 750
+
+
+@pytest.mark.parametrize(
+    ("provider", "answered", "free"),
+    [
+        ("openai", 401, True),  # a key that nobody knows has nobody who pays
+        ("openai", 429, False),  # OpenAI does not say that it bills nothing, so we stay careful
+        ("groq", 500, False),
+        ("gemini", 400, True),
+        ("gemini", 503, True),
+        ("openrouter", 402, True),
+        ("openrouter", 307, False),  # not an answer that its documents talk about
+    ],
+)
+def test_a_refusal_that_the_provider_does_not_bill_costs_nothing(world, provider, answered, free):
+    customer = world.customer(provider=provider)
+    body = says(answered) | {"model": f"{provider}/says"}
+    assert post(world, customer.gateway_key, body).status_code >= 400
+    found = record(world, customer)
+    assert found["amount_nanos"] > 0
+    assert found["charged_nanos"] == (0 if free else found["amount_nanos"])
+    assert world.settled(customer) == found["charged_nanos"]
+
+
+def test_a_call_that_never_reached_the_provider_costs_nothing(postgres_server):
+    with new_database(postgres_server) as database:
+        command.upgrade(config(database), "head")
+        nobody = f"http://127.0.0.1:{free_port()}"
+        settings = gateway_settings(database, nobody)
+        with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
+            world = World(database, nobody, url)
+            for stream in (False, True):
+                customer = world.customer()
+                body = {"model": "openai/m", "messages": HELLO, "stream": stream}
+                assert post(world, customer.gateway_key, body).status_code == 502
+                found = record(world, customer)
+                assert (found["status"], found["charged_nanos"]) == (502, 0)
+                assert world.settled(customer) == 0
+        check_books(database)
 
 
 def test_a_caller_who_leaves(world):

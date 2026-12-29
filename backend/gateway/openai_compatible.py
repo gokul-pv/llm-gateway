@@ -85,6 +85,7 @@ class OpenAICompatible:
     plain_messages: bool = False
     strict_tools: bool = True  # takes the field "strict" of a tool
     many_sellers: bool = False  # OpenRouter: each has its own price and its own abilities
+    refusals_are_free: bool = False
     # Names of models that also cost something for each search, or run other models. A price for
     # tokens cannot limit that.
     billed_extra: re.Pattern | None = None

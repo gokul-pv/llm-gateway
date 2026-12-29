@@ -199,7 +199,8 @@ def test_a_provider_that_refuses(world, model, stream):
     assert answer.status_code == 424  # not one that OpenAI's library tries again
     assert PROVIDER_KEY not in answer.text
     assert len(world.seen()) == before + 1
-    assert world.settled(customer) > 0
+    # Nobody pays for a key that the provider does not know. What a redirect means, we cannot say.
+    assert (world.settled(customer) == 0) == (model == "bad-key")
 
 
 @pytest.mark.parametrize("stream", [False, True])

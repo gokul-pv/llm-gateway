@@ -41,8 +41,8 @@ def ask(world: World, answer: dict, retries: int = 0, stream: bool = False):
     text = problem.value.response.text + str(problem.value.response.headers)
     assert PROVIDER_KEY not in text
     assert "provider's own words" not in text
-    # Rejected calls are charged in full. Releasing them is task 3.4.
-    assert world.settled(customer) > 0
+    # OpenAI does not say that a refusal is free, except that nobody owns an unknown key.
+    assert (world.settled(customer) == 0) == (answer["status"] == 401)
     return problem.value, len(world.seen()) - before
 
 

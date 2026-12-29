@@ -34,6 +34,9 @@ log = logging.getLogger(__name__)
 
 KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body": True}
 
+# No connection, so the provider got nothing and cannot bill anything.
+NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+
 FIND_ROUTE = """
 SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million
 FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
@@ -178,13 +181,13 @@ async def forward(request: Request, call: Call) -> Response:
             await answer.aclose()
         if answer.status_code == 200:
             content = speaks.answer(content, model)
-    except httpx2.TimeoutException:
-        await call.settle(504, None)
+    except httpx2.TimeoutException as problem:
+        await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
     except httpx2.HTTPError as problem:
         # Only the type: the text of some errors contains the header with the key.
         log.warning("%s failed: %s", provider, type(problem).__name__)
-        await call.settle(502, None)
+        await call.settle(502, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(502, "provider_failed", f"The connection to {provider} failed.") from None
     except BaseException as problem:
         await call.settle(500, None)
@@ -199,7 +202,12 @@ async def forward(request: Request, call: Call) -> Response:
         refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
-    await call.settle(refusal.status if refusal else 200, read.usage if read else None)
+    # With a key that the provider does not know, there is nobody whom it could bill.
+    not_billed = answer.status_code == 401 or (
+        answer.status_code >= 400 and speaks.refusals_are_free
+    )
+    status = refusal.status if refusal else 200
+    await call.settle(status, read.usage if read else None, not_billed)
     if refusal:
         raise refusal
     return Response(content, media_type="application/json")

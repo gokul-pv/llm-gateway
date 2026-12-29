@@ -90,10 +90,10 @@ class Call:
         self.id = await self.ledger.start_free(self.app, provider_key, self.model)
         return self.id is not None
 
-    async def settle(self, status: int, usage: Usage | None) -> None:
+    async def settle(self, status: int, usage: Usage | None, not_billed: bool = False) -> None:
         """Without a count of tokens, the whole reservation is charged. A free call reserved 0."""
         assert self.id  # noqa: S101  for the type checker
-        cost = None
+        cost = 0 if not_billed else None
         if usage and self.price:
             cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens)
             if usage.cost:  # the bill can hold something that is not a token
