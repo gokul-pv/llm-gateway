@@ -1,5 +1,6 @@
 """Gateway: used by apps. It forwards calls, so it stays on plain Starlette for speed."""
 
+import asyncio
 import contextlib
 import os
 from collections.abc import AsyncIterator
@@ -36,7 +37,9 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
     )
     async with open_pool(settings) as app.state.pool, client as app.state.client:
         app.state.ledger = Ledger(app.state.pool)
+        giving_up = asyncio.create_task(app.state.ledger.give_up_forever())
         yield
+        giving_up.cancel()
 
 
 app = Starlette(

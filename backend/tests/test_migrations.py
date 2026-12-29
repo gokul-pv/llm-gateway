@@ -116,6 +116,24 @@ def test_undoing_a_change_keeps_the_costs_of_a_removed_key_and_not_the_key(datab
     assert query(database_url, sql) == {"encrypted_key": b"", "spent_nanos": 7}
 
 
+def test_undoing_the_months_makes_one_total_again(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    asyncio.run(run(database_url, FILL))
+    for month, charged in (("2020-01-01", "5"), ("2020-02-01", "NULL")):
+        asyncio.run(
+            run(
+                database_url,
+                "INSERT INTO calls (provider_key_id, workspace_id, amount_nanos, charged_nanos, "  # noqa: S608
+                f"month) SELECT id, workspace_id, 9, {charged}, '{month}' FROM provider_keys",
+            )
+        )
+    asyncio.run(run(database_url, "UPDATE budgets SET spent_nanos = 7, reserved_nanos = 1"))
+    command.downgrade(settings, "0007")
+    sql = "SELECT spent_nanos, reserved_nanos FROM budgets"
+    assert query(database_url, sql) == {"spent_nanos": 12, "reserved_nanos": 10}
+
+
 def test_undoing_a_change_keeps_every_call_that_has_a_cost(database_url):
     settings = config(database_url)
     command.upgrade(settings, "head")

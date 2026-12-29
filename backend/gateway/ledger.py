@@ -2,7 +2,8 @@
 
 Before a call, the most it could cost is reserved. If that does not fit under the cap, the
 call is refused. Afterwards the real cost replaces the reservation. If the real cost never
-becomes known, the whole reservation is charged.
+becomes known, the whole reservation is charged. A cap starts again each calendar month (UTC), and
+a call belongs to the month in which it started.
 
 The same rules were tested in experiments/cap. Money is a whole number of nano-dollars
 (billionths of a dollar), because floating-point numbers cannot store 0.1 exactly.
@@ -16,22 +17,29 @@ from uuid import UUID
 
 import asyncpg
 
+from backend.gateway import limits
+
 log = logging.getLogger(__name__)
 
 DATABASE_LIMIT = 5.0  # seconds
 
 # One statement, so the check and the reservation cannot be separated. Postgres locks the
-# budget row; a second call waits, then checks the updated numbers.
+# budget row; a second call waits, then checks the updated numbers. The first call of a new month
+# empties the budget. A call that began to wait before midnight finds the new month and uses it.
 RESERVE = """
 WITH allowed AS (
-    UPDATE budgets SET reserved_nanos = reserved_nanos + $2
-    WHERE provider_key_id = $1 AND spent_nanos + reserved_nanos + $2 <= cap_nanos
-    RETURNING provider_key_id, workspace_id
+    UPDATE budgets SET
+        reserved_nanos = CASE WHEN month < this_month() THEN 0 ELSE reserved_nanos END + $2,
+        spent_nanos = CASE WHEN month < this_month() THEN 0 ELSE spent_nanos END,
+        month = greatest(month, this_month())
+    WHERE provider_key_id = $1 AND $2 <= cap_nanos
+        - CASE WHEN month < this_month() THEN 0 ELSE spent_nanos + reserved_nanos END
+    RETURNING provider_key_id, workspace_id, month
 )
 INSERT INTO calls (
-    provider_key_id, workspace_id, amount_nanos, gateway_key_id, provider, model
+    provider_key_id, workspace_id, amount_nanos, month, gateway_key_id, provider, model
 )
-SELECT provider_key_id, workspace_id, $2, $3, $4, $5 FROM allowed
+SELECT provider_key_id, workspace_id, $2, month, $3, $4, $5 FROM allowed
 RETURNING id
 """
 
@@ -57,21 +65,47 @@ INSERT INTO calls (
 VALUES ($1, $2, $3, $4, $5, $6, 0, 0)
 """
 
-# Only an open call can be settled, so settling twice changes nothing. The record and the budget
-# change together. The real cost counts in full, also when it is higher than the reservation.
+# Only a call without an end can be settled, so settling twice changes nothing. The record and the
+# budget change together. The real cost counts in full, also when it is higher than the reservation.
+# A call that was given up (see GIVE_UP) and ends after all gets its real cost here.
+# After a new month has begun in the budget, only the record changes: that cap was never exceeded.
 SETTLE = """
-WITH done AS (
-    UPDATE calls SET charged_nanos = coalesce($2::bigint, amount_nanos),
+WITH before AS (
+    SELECT id, charged_nanos FROM calls WHERE id = $1 AND status IS NULL FOR UPDATE
+), done AS (
+    UPDATE calls c SET charged_nanos = coalesce($2::bigint, amount_nanos),
         status = $3, delay_ms = $4, model = coalesce(model, $5),
         input_tokens = $6, output_tokens = $7, cached_tokens = $8, thinking_tokens = $9,
         requests_left = $10, requests_limit = $11, tokens_left = $12, tokens_limit = $13
-    WHERE id = $1 AND charged_nanos IS NULL
-    RETURNING provider_key_id, amount_nanos, charged_nanos
+    FROM before WHERE c.id = before.id
+    RETURNING c.provider_key_id, c.month, c.charged_nanos - coalesce(before.charged_nanos, 0)
+        AS more, CASE WHEN before.charged_nanos IS NULL THEN amount_nanos ELSE 0 END AS held
 )
 UPDATE budgets b
-SET reserved_nanos = b.reserved_nanos - done.amount_nanos,
-    spent_nanos = b.spent_nanos + done.charged_nanos
-FROM done WHERE b.provider_key_id = done.provider_key_id
+SET reserved_nanos = b.reserved_nanos - done.held, spent_nanos = b.spent_nanos + done.more
+FROM done WHERE b.provider_key_id = done.provider_key_id AND b.month = done.month
+"""
+
+# A gateway that stopped in the middle of a call left its reservation open. After a while the whole
+# reservation is charged, because the provider may have charged it too. The record keeps no status.
+# Only one gateway at a time does this, so that two cannot wait for each other's budgets.
+GIVE_UP = """
+WITH late AS (
+    SELECT id FROM calls
+    WHERE charged_nanos IS NULL AND created_at < now() - $1 * interval '1 second'
+        AND (SELECT pg_try_advisory_xact_lock(hashtext('give up calls')))
+    LIMIT 1000 FOR UPDATE SKIP LOCKED
+), done AS (
+    UPDATE calls c SET charged_nanos = amount_nanos FROM late WHERE c.id = late.id
+    RETURNING c.provider_key_id, c.month, c.amount_nanos
+), sums AS (
+    SELECT provider_key_id, month, sum(amount_nanos)::bigint AS nanos FROM done GROUP BY 1, 2
+), charged AS (
+    UPDATE budgets b
+    SET reserved_nanos = b.reserved_nanos - nanos, spent_nanos = b.spent_nanos + nanos
+    FROM sums WHERE b.provider_key_id = sums.provider_key_id AND b.month = sums.month
+)
+SELECT count(*) FROM done
 """
 
 
@@ -147,6 +181,18 @@ class Ledger:
             # It cost nothing. The app still gets the real reason for the refusal.
             log.error("could not record a refused call: %s", type(problem).__name__)
 
+    async def give_up_forever(self) -> None:
+        """Charge calls that nobody finished. Runs as long as the gateway."""
+        while True:
+            try:
+                async with asyncio.timeout(DATABASE_LIMIT):
+                    found = await self.pool.fetchval(GIVE_UP, limits.GIVE_UP_SECONDS)
+                if found:
+                    log.warning("charged %s calls that nobody finished", found)
+            except Exception as problem:  # the next round tries again
+                log.error("could not look for unfinished calls: %s", type(problem).__name__)
+            await asyncio.sleep(limits.LOOK_AGAIN_SECONDS)
+
     async def settle(self, call: UUID, result: Result) -> None:
         """Charge the cost and complete the record."""
         task = asyncio.create_task(self._settle(call, result))
@@ -158,22 +204,17 @@ class Ledger:
 
     async def _settle(self, call: UUID, result: Result) -> None:
         r = result
+        tokens = (r.input_tokens, r.output_tokens, r.cached_tokens, r.thinking_tokens)
+        values = (call, r.cost, r.status, r.delay_ms, r.model, *tokens, *r.limits)
         try:
             # With a limit, or a hanging database would hold back an answer already paid for.
             async with asyncio.timeout(DATABASE_LIMIT):
-                await self.pool.execute(
-                    SETTLE,
-                    call,
-                    r.cost,
-                    r.status,
-                    r.delay_ms,
-                    r.model,
-                    r.input_tokens,
-                    r.output_tokens,
-                    r.cached_tokens,
-                    r.thinking_tokens,
-                    *r.limits,
-                )
+                try:
+                    await self.pool.execute(SETTLE, *values)
+                except asyncpg.CheckViolationError:
+                    # The call was given up at this very moment. Postgres checked "not below zero"
+                    # with the budget from before that. Now the change is complete.
+                    await self.pool.execute(SETTLE, *values)
         except Exception as problem:
             # The row stays open and its reservation still counts against the cap. With the cost
             # in the log, a person can correct it, also when it was higher than the reservation.
