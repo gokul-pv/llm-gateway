@@ -1,6 +1,7 @@
 """Sign in, stay signed in and sign out, against a pretend GitHub."""
 
 import asyncio
+import contextlib
 import http.client
 import sys
 from collections.abc import Iterator
@@ -60,6 +61,9 @@ class Browser:
     def sign_in(self, person: str) -> httpx2.Response:
         return self.get(self.at_github(person))
 
+    def post(self, path: str, **more) -> httpx2.Response:
+        return self.http.post(path, headers=SAME, **more)
+
     def me(self) -> httpx2.Response:
         return self.get("/me")
 
@@ -94,12 +98,20 @@ def github() -> Iterator[str]:
         yield url
 
 
+@contextlib.contextmanager
+def running_control(database: str, user: str, github: str) -> Iterator[World]:
+    ours = prepare(database, user)
+    with running_app("backend.tests.pretend_control:app", 1, **settings(ours, github)) as url:
+        yield World(database, ours, github, url)
+
+
 @pytest.fixture(scope="module")
 def world(postgres_server, app_user, github) -> Iterator[World]:
-    with new_database(postgres_server) as database:
-        ours = prepare(database, app_user)
-        with running_app("backend.tests.pretend_control:app", 1, **settings(ours, github)) as url:
-            yield World(database, ours, github, url)
+    with (
+        new_database(postgres_server) as database,
+        running_control(database, app_user, github) as found,
+    ):
+        yield found
 
 
 def test_first_login_makes_one_workspace_and_the_next_one_finds_it_again(world):

@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 import httpx2
 from fastapi import FastAPI
 
-from backend.control.login import router
+from backend.control import gateway_keys, login
 from backend.control.sessions import LoginNeeded
 from backend.shared.service import health, open_pool, refuse_powerful_user
 from backend.shared.settings import ControlSettings, load_settings
@@ -33,5 +33,6 @@ app = FastAPI(
     redirect_slashes=False,  # such a redirect uses the host name that the caller sent
 )
 app.add_middleware(LoginNeeded)
-app.include_router(router)
+app.include_router(login.router)
+app.include_router(gateway_keys.router)
 app.add_route("/health", health)

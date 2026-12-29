@@ -9,6 +9,7 @@ another customer does not open. See docs/decisions/0012-key-pair.md.
 import base64
 import hashlib
 import re
+import secrets
 from uuid import UUID
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
@@ -18,6 +19,14 @@ from pydantic import SecretStr
 SUITE = Suite(KEM.X25519, KDF.HKDF_SHA256, AEAD.AES_256_GCM)
 # Nothing that could change an address or a header.
 KEY_SHAPE = re.compile(r"[A-Za-z0-9._-]{8,512}")
+
+
+# Secret scanners can search for llmgw_[0-9a-f]{64}. Never change it: old keys keep this shape.
+GATEWAY_KEY_PREFIX = "llmgw_"
+
+
+def new_gateway_key() -> str:
+    return GATEWAY_KEY_PREFIX + secrets.token_hex(32)  # 256 random bits
 
 
 def hash_gateway_key(key: str) -> bytes:
