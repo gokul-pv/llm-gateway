@@ -33,9 +33,9 @@ from backend.shared.keys import hash_gateway_key, open_provider_key
 log = logging.getLogger(__name__)
 
 FIND_ROUTE = """
-SELECT k.id, k.encrypted_key, p.input_nanos_per_million, p.output_nanos_per_million
+SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million
 FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
-WHERE k.workspace_id = $1 AND k.provider = $2
+WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
 """
 
 
@@ -107,6 +107,9 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
         row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
     if not row:
         raise Refusal(404, "provider_key_missing", f"There is no stored key for {provider}.")
+    if row["free"]:  # until task 2.11: without a cap or a price we cannot limit anything
+        message = f"The key for {provider} is marked free. The gateway cannot use such keys yet."
+        raise Refusal(400, "free_key_not_supported", message)
     if row["input_nanos_per_million"] is None:
         message = f"We have no price for {name}, so its cost cannot be limited."
         raise Refusal(400, "model_without_price", message)
