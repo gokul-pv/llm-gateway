@@ -1,8 +1,8 @@
 # Architecture
 
 **Status: the gateway makes a complete call to an OpenAI-compatible provider, tested with a
-pretend one. Login, gateway keys and their audit log work in the control API. The web page and the
-other providers are still a design.**
+pretend one, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
+log work in the control API. The web page and Anthropic are still a design.**
 
 ```mermaid
 flowchart LR
