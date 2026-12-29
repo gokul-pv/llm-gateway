@@ -11,7 +11,7 @@ steps 3 and 5, step 7 without the network rule, the encryption of step 4, signin
 
 | # | Where the key is | Who could take it | What stops them | Built in |
 |---|---|---|---|---|
-| 1 | Typed into the web page | A malicious script on the page | Strict content security policy; no outside scripts; field is never filled again | M4 |
+| 1 | Typed into the web page | A malicious script on the page | Strict content security policy; no outside scripts; field is never filled again ([decision 22](../decisions/0022-the-web-page.md), built and tested in a browser) | M4 |
 | 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address | M1 |
 | 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
 | 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the master key is in the key service, not in the database | M1 |

@@ -2,7 +2,7 @@
 
 **Status: the gateway makes complete calls to OpenAI, NVIDIA, Groq, OpenRouter and W&B Inference, tested
 only with a pretend provider, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
-log work in the control API. The web page is still a design.**
+log work in the control API, which also serves the web page ([decision 22](../decisions/0022-the-web-page.md)).**
 
 ```mermaid
 flowchart LR

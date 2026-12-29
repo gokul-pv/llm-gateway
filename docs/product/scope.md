@@ -33,7 +33,7 @@ them into the code.
 | Provider | Source |
 |---|---|
 | OpenAI | `x-ratelimit-*` response headers ([docs](https://developers.openai.com/api/docs/guides/rate-limits)) |
-| Gemini | Google points to AI Studio, and limits belong to a project, not a key ([docs](https://aistudio.google.com/docs/rate-limits)). The user types them in, and the page links to AI Studio |
+| Gemini | Google points to AI Studio, and limits belong to a project, not a key ([docs](https://aistudio.google.com/docs/rate-limits)). The page links to [AI Studio](https://aistudio.google.com/rate-limit). Typing them in is not built, because nothing would use the numbers |
 
 Before the first call there is nothing to show, so the page says "not known yet".
 *(Checked 2026-12-28.)*

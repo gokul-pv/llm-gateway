@@ -4,7 +4,7 @@ An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spend
 that hold. The product is in `backend/`: complete calls to OpenAI-compatible providers and to Gemini,
 sign-in with GitHub, and an API to manage keys. Each call is recorded with its cost, never its text. A
 key marked free has no cap. Gemini is tested with recorded real answers, the rest only against pretend
-services. There is no web page yet. `experiments/` holds the tests behind the design, not product code.
+services. `frontend/` is the web page, which the control API serves. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first
 
@@ -20,6 +20,8 @@ uv sync
 uv run ruff check . && uv run ruff format --check .
 uv run mypy backend experiments
 uv run pytest
+(cd frontend && pnpm install --frozen-lockfile && pnpm check && pnpm test && pnpm build)
+uv run pytest backend/tests/test_browser.py  # needs the built page and a browser, see docs/guides/setup.md
 uv run python -m experiments.delay.run   # about 2 minutes; run nothing else meanwhile
 uv run python -m experiments.cap.speed   # about 1 minute; run nothing else meanwhile
 ```

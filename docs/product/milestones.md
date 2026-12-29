@@ -75,15 +75,15 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
-| 4.1 | Sign in, add a key, choose free or paid | Frontend | L | Browser test of the whole path |
-| 4.2 | Cap for paid keys; rate limits for both | Frontend | M | Test: a paid key cannot be saved without a cap |
-| 4.3 | Dashboard: spending, calls, errors, delay | Frontend | L | Numbers equal a direct database query |
-| 4.4 | Strict content security policy | Security | S | A planted outside script does not run |
-| 4.5 | Accessibility | Design | M | Keyboard only works; automatic check finds no serious problem |
+| 4.1 | Sign in, add a key, choose free or paid | Frontend | L | **Built and tested** in a real browser with a pretend GitHub: the [whole path](../../backend/tests/test_browser.py). No real sign-in yet |
+| 4.2 | Cap for paid keys; rate limits for both | Frontend | M | **Built and tested:** the page and the API both refuse a paid key without a cap. Google shows its rate limits only in AI Studio, so the page links to it |
+| 4.3 | Dashboard: spending, calls, errors, delay | Frontend | L | **Built and tested:** the numbers equal a direct database query, for each period and each day (UTC) |
+| 4.4 | Strict content security policy | Security | S | **Built and tested:** a planted script does not run and cannot send anything ([decision 22](../decisions/0022-the-web-page.md)) |
+| 4.5 | Accessibility | Design | M | **Built and tested:** the automatic check finds no problem in light, dark and at 320 pixels. One path was tested with the keyboard only. **Not yet used with a screen reader** |
 | 4.6 | Setup guide for users | Docs | S | **A person who has never seen the project makes a first call within 15 minutes** |
-| 4.7 | Cost per app on the dashboard | Frontend | S | The costs of all apps add up to the total, to the last nano-dollar |
-| 4.8 | Choose backup providers for a model; see the audit log | Frontend | M | Browser test: the page names the company that will receive the text before the user agrees |
-| 4.9 | Delete my account, from the page | Frontend | S | Browser test: the page says what is lost, and asks once more |
+| 4.7 | Cost per app on the dashboard | Frontend | S | **Built and tested:** the costs of all apps add up to the total, to the last nano-dollar |
+| 4.8 | Choose backup providers for a model; see the audit log | Frontend | M | **Built and tested:** the page names the company that will receive the text, and the user must agree first |
+| 4.9 | Delete my account, from the page | Frontend | S | **Built and tested:** the page says what is lost, and asks once more |
 
 ## M5. Ready for real load
 
