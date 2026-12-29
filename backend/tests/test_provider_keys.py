@@ -381,10 +381,10 @@ def test_a_wrong_request_changes_nothing_and_gets_a_clear_error(world, user, wro
     assert dump(world.database) == before
 
 
-@pytest.mark.parametrize("left_out", PAID)
+@pytest.mark.parametrize("left_out", [*[{name} for name in PAID], {"free", "cap_nanos"}], ids=str)
 def test_a_missing_field_is_refused(world, user, left_out):
     """Above all: a forgotten cap or a forgotten "free" never makes a key without a limit."""
-    body = {name: value for name, value in PAID.items() if name != left_out}
+    body = {name: value for name, value in PAID.items() if name not in left_out}
     assert user.post("/provider-keys", json=body).status_code == 422
     assert user.get("/provider-keys").json() == []
 
