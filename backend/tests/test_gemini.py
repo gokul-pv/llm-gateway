@@ -3,8 +3,9 @@
 The model's name picks the recording. See recordings/README.md.
 """
 
+import asyncio
 import json
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
 import openai
 import pytest
@@ -345,3 +346,22 @@ def test_a_call_that_does_not_fit_under_the_cap_is_not_sent(world):
     assert problem.value.code == "spending_cap_reached"
     assert len(world.seen()) == before
     assert budget(world.database, customer)["spent_nanos"] == 0
+
+
+def test_a_stream_starts_only_when_gemini_answers():
+    """The first piece ends the measured delay, so it must not come before Gemini's own."""
+
+    async def run() -> None:
+        answered = False
+
+        async def events() -> AsyncIterator[bytes]:
+            nonlocal answered
+            await asyncio.sleep(0)
+            answered = True
+            yield b'{"candidates": [{"content": {"parts": [{"text": "hi"}]}}]}'
+
+        first = await anext(PROVIDERS["gemini"].events(events(), "m"))
+        assert answered
+        assert json.loads(first)["choices"][0]["delta"]["role"] == "assistant"
+
+    asyncio.run(run())
