@@ -41,9 +41,9 @@ Pull requests 1 to 8 have none. No person has read every line.
 
 - Never commit a real key. Tests use values such as `fake-key`.
 - Explain a big decision in [docs/decisions](docs/decisions/README.md), and say whether a person or an agent made it.
-- Packages are updated only on purpose, by the owner's decision. No tool proposes updates by itself.
-  The daily CI run (`uv audit`) reports known security problems in the versions we use, and
-  `exclude-newer` in `pyproject.toml` keeps out versions younger than 7 days.
+- Dependabot, GitHub's update tool, only proposes package updates. Nothing merges by itself: the owner
+  decides. A normal update waits until the version is two weeks old, and needs green checks. A security
+  fix may come earlier, after reading its release notes.
 - Write in simple English. Explain a technical term the first time you use it.
 - Record changes that users notice in [CHANGELOG.md](CHANGELOG.md).
 
