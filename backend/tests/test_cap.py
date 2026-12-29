@@ -43,10 +43,10 @@ class Product(Target):
 
 
 @contextmanager
-def provider_for(database_url: str) -> Iterator[Product]:
+def provider_for(database_url: str, **env: str) -> Iterator[Product]:
     """A pretend provider and a customer with a cap worth ten calls. No gateway yet."""
     command.upgrade(config(database_url), "head")
-    with running_app("backend.tests.pretend_provider:app") as provider:
+    with running_app("backend.tests.pretend_provider:app", 1, **env) as provider:
         target = Product("product", "", provider, "/v1/chat/completions", database_url)
         target.customer = add_customer(database_url, CAP)
         yield target
@@ -84,7 +84,8 @@ def test_the_bill_never_passes_the_cap(database_url, plan, together):
 
 
 def test_reservations_survive_a_killed_gateway(database_url):
-    with provider_for(database_url) as target:
+    # Streams of about 10 seconds, so no call can finish before the gateway is killed.
+    with provider_for(database_url, FAKE_CHUNK_GAP_MS="500") as target:
         port = free_port()
         target.url = f"http://127.0.0.1:{port}"
         settings = gateway_settings(database_url, target.provider_url)
@@ -93,8 +94,10 @@ def test_reservations_survive_a_killed_gateway(database_url):
         async def kill_during_calls() -> list:
             async with httpx2.AsyncClient(timeout=30) as client:
                 calls = [asyncio.create_task(target.call(client, stream=True)) for _ in range(5)]
-                while get_json(f"{target.provider_url}/bill")["calls"] < 5:  # noqa: ASYNC110
-                    await asyncio.sleep(0.005)
+                deadline = time.monotonic() + 8
+                while get_json(f"{target.provider_url}/bill")["calls"] < 5:
+                    assert time.monotonic() < deadline, "the calls never reached the provider"
+                    await asyncio.sleep(0.02)
                 stop(first, signal.SIGKILL)
                 return await asyncio.gather(*calls, return_exceptions=True)
 

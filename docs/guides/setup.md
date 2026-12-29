@@ -105,6 +105,7 @@ the form of its message.
 |---|---|
 | `Postgres cannot start here` | Read the reason after it. Often `initdb` is not on the `PATH` |
 | `no free shared-memory slot` | See [below](#no-free-shared-memory-slot) |
+| `TooManyConnectionsError` in a cap test | The cap did not break. These tests start four gateways, and each keeps 10 connections open. A Postgres allows 100 by default, so do not run them twice at the same time on one server |
 | `set GLC_PATH to a glc checkout` | Nothing. These tests compare with another project and are optional |
 | `invalid peer certificate` during `uv sync` | Your network may replace certificates. Point `SSL_CERT_FILE` to your certificate file. Do not switch checking off |
 

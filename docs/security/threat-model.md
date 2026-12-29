@@ -36,10 +36,12 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | | Stealing a session | **Tested:** scripts cannot read the cookie; the database has only a hash; a session ends after one day, or at once with a logout |
 | | Sending someone to a false page after login | **Tested:** the address after login is fixed |
 | Changing data | Another website acting as the user | **Tested:** `SameSite` cookies and an origin check |
-| Denying an action | "I did not raise that cap" | Audit log that the app can add to but not change |
-| Leaking data | One customer seeing another's data | `workspace_id` in every query, database row rules as a second barrier, tests with two customers |
+| Denying an action | "I did not raise that cap" | Audit log that the app's database user can add to but not change (task 1.9) |
+| Leaking data | One customer seeing another's data | `workspace_id` in every query, tests with two customers (task 1.8), database row rules as a second barrier (task 1.13) |
 | | Prompts in our database | We do not store them |
 | | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
+| Getting past a cap | Removing a provider key and adding it again, to start from zero | **Not solved yet:** today the budget is deleted with the key (task 1.12) |
+| | Marking a paid key as free, by mistake | We cannot notice it. The page says so (task 2.11) |
 | Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | Limits on size, time, open calls and stored keys (task 1.10) |
 | Gaining rights | Using a route without signing in | **Tested:** every route needs a login unless it is listed as public. A test tries all routes. There are no roles yet |
 

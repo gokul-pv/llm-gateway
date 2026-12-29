@@ -10,6 +10,7 @@ import json
 import os
 import random
 import signal
+import time
 
 import httpx2
 import pytest
@@ -153,33 +154,42 @@ async def test_random_mix_and_ledger_matches(kind, seed, provider):
     with gateway(kind, provider, CAP) as target:
         found = results(target, await many(target, 120, 30, lambda i: plan[i]))
         check(found)
-        await asyncio.sleep(0.5)
-        budget = await read_budget(target.database_url)
-        assert budget["reserved_nanos"] == 0
+        deadline = time.monotonic() + 10
+        while (budget := await read_budget(target.database_url))["reserved_nanos"]:
+            assert time.monotonic() < deadline, "a reservation was never settled"
+            await asyncio.sleep(0.05)
         assert found["bill"] <= budget["spent_nanos"] <= CAP
 
 
 @pytest.mark.parametrize("kind", DATABASES)
-async def test_gateway_is_killed_mid_call(kind, provider):
-    """Kill the gateway while calls are open, restart it and keep sending."""
-    with database(kind) as database_url:
+async def test_gateway_is_killed_mid_call(kind):
+    """Kill the gateway while calls are open, restart it and keep sending.
+
+    Each stream lasts about 10 seconds. With short ones, a slow computer could finish the
+    calls before the gateway was killed, and the test failed without a mistake in the code.
+    """
+    slow = running_app("experiments.common.fake_provider:app", 1, FAKE_CHUNK_GAP_MS="500")
+    with slow as provider, database(kind) as database_url:
         await prepare(database_url, CAP)
         port = free_port()
         env = {"PROVIDER_URL": provider, "DATABASE_URL": database_url}
         target = Target(
             kind, f"http://127.0.0.1:{port}", provider, "/v1/chat/completions", database_url
         )
-        first = start_app("experiments.cap.gateway:app", port, **env)
+        first = start_app("experiments.cap.gateway:app", port, 1, **env)
         async with httpx2.AsyncClient(timeout=30) as client:
             calls = [asyncio.create_task(target.call(client, stream=True)) for _ in range(5)]
-            await asyncio.sleep(0.1)
+            deadline = time.monotonic() + 8
+            while get_json(f"{provider}/bill")["calls"] < 5:
+                assert time.monotonic() < deadline, "the calls never reached the provider"
+                await asyncio.sleep(0.02)
             stop(first, signal.SIGKILL)
             broken = await asyncio.gather(*calls, return_exceptions=True)
         assert all(isinstance(b, httpx2.HTTPError) for b in broken), broken
         before = await read_budget(database_url)
         assert before["reserved_nanos"] > 0, "the open reservations must survive the crash"
 
-        second = start_app("experiments.cap.gateway:app", port, **env)
+        second = start_app("experiments.cap.gateway:app", port, 1, **env)
         try:
             check(results(target, await many(target, 30, 30, lambda i: {})))
         finally:
