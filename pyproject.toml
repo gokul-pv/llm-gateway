@@ -16,7 +16,14 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["mypy", "pre-commit", "pytest", "pytest-asyncio", "ruff"]
+dev = [
+    "mypy",
+    "playwright>=1.66.1",
+    "pre-commit",
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
 experiments = [
   "aiohttp",
   "anthropic",

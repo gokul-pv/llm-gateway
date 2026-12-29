@@ -36,6 +36,38 @@ jobs:
           PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
           uv run pytest
 
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install, check and build the page
+        working-directory: frontend
+        run: |
+          corepack enable # gets the pnpm of package.json and compares its hash
+          pnpm install --frozen-lockfile
+          pnpm audit
+          pnpm check
+          pnpm test
+          pnpm build
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps --only-shell chromium
+      - name: Use the page in a real browser
+        env:
+          REQUIRE_BROWSER: "1"
+          REQUIRE_POSTGRES: "1"
+        run: |
+          PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
+          uv run pytest backend/tests/test_browser.py
+
   known-vulnerabilities:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
