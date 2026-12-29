@@ -91,4 +91,5 @@ class Call:
     async def refused(self, status: int) -> None:
         """Nothing was sent, so there is no cost. A call that was sent has its record already."""
         if not self.id:
-            await self.ledger.refused(self.app, self.provider, status, self.delay_ms())
+            model = self.model if self.price else None  # at the cap, so we have a price for it
+            await self.ledger.refused(self.app, self.provider, model, status, self.delay_ms())

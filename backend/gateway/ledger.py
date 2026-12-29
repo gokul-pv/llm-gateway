@@ -51,9 +51,9 @@ RETURNING id
 # Nothing was sent, so there is nothing to settle.
 REFUSED = """
 INSERT INTO calls (
-    workspace_id, gateway_key_id, provider, status, delay_ms, amount_nanos, charged_nanos
+    workspace_id, gateway_key_id, provider, model, status, delay_ms, amount_nanos, charged_nanos
 )
-VALUES ($1, $2, $3, $4, $5, 0, 0)
+VALUES ($1, $2, $3, $4, $5, $6, 0, 0)
 """
 
 # Only an open call can be settled, so settling twice changes nothing. The record and the budget
@@ -120,10 +120,14 @@ class Ledger:
     async def start_free(self, app: App, provider_key: UUID, model: str) -> UUID | None:
         return await self.pool.fetchval(START_FREE, provider_key, app.id, model)
 
-    async def refused(self, app: App, provider: str | None, status: int, delay_ms: int) -> None:
+    async def refused(
+        self, app: App, provider: str | None, model: str | None, status: int, delay_ms: int
+    ) -> None:
         try:
             async with asyncio.timeout(DATABASE_LIMIT):
-                await self.pool.execute(REFUSED, app.workspace, app.id, provider, status, delay_ms)
+                await self.pool.execute(
+                    REFUSED, app.workspace, app.id, provider, model, status, delay_ms
+                )
         except Exception as problem:
             # It cost nothing. The app still gets the real reason for the refusal.
             log.error("could not record a refused call: %s", type(problem).__name__)

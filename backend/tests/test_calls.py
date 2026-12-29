@@ -96,7 +96,8 @@ def test_a_call_that_does_not_fit_under_the_cap(world):
     customer = world.customer(cap=1000)
     assert post(world, customer.gateway_key).status_code == 402
     found = record(world, customer)
-    assert (found["status"], found["provider"], found["charged_nanos"]) == (402, "openai", 0)
+    assert (found["status"], found["provider"], found["model"]) == (402, "openai", "m")
+    assert found["charged_nanos"] == 0
 
 
 def test_a_call_without_a_valid_gateway_key_has_no_record(world):
