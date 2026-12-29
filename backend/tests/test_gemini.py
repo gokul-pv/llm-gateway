@@ -12,7 +12,7 @@ import pytest
 from openai.lib.streaming.chat import ChatCompletionStreamState
 from openai.types.chat import ChatCompletion
 
-from backend.gateway.providers import ADDRESSES, PROVIDERS
+from backend.gateway.providers import PROVIDERS
 from backend.tests.customer import PROVIDER_KEY, Customer, add_customer, budget
 from backend.tests.openai_requests import REQUESTS
 from backend.tests.record_gemini import CALLS, files_of
@@ -65,7 +65,7 @@ def tokens(answer: ChatCompletion) -> tuple[int, int, int]:
 
 
 def test_the_address_is_googles():
-    assert ADDRESSES["gemini"] == "https://generativelanguage.googleapis.com/v1"
+    assert PROVIDERS["gemini"].address == "https://generativelanguage.googleapis.com/v1"
 
 
 def test_plain_text(world, customer):

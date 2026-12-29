@@ -166,7 +166,7 @@ def test_the_signature_is_not_sent_to_openai():
     call = step(index=0, **signed("s"))
     call["function"] |= {"parsed_arguments": None}
     asked = ask(messages=[USER, {"role": "assistant", "tool_calls": [call], "parsed": None}])
-    message = json.loads(asked.for_provider("m"))["messages"][1]
+    message = json.loads(PROVIDERS["openai"].request(asked, "m", None))["messages"][1]
     assert message == {"role": "assistant", "tool_calls": [step()]}
 
 

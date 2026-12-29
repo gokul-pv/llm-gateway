@@ -24,7 +24,7 @@ from backend.control.body import read
 from backend.control.sessions import Login, database
 
 # The gateway's own list, so the two programs cannot disagree.
-from backend.gateway.providers import ADDRESSES
+from backend.gateway.providers import PROVIDERS
 from backend.shared.keys import KEY_SHAPE, seal_provider_key
 
 router = APIRouter()
@@ -35,7 +35,7 @@ PAYMENT = (
     '"free": true, or "free": false with "cap_nanos": a whole number of nano-dollars '
     f"(billionths of a dollar) from 1 to {MOST}. A paid key needs a cap."
 )
-ADD = f'Send "provider" ({", ".join(ADDRESSES)}), "key", and {PAYMENT}'
+ADD = f'Send "provider" ({", ".join(PROVIDERS)}), "key", and {PAYMENT}'
 REPLACE = 'Send {"key": "..."} with the complete new key and nothing else.'
 
 
@@ -46,7 +46,7 @@ def looks_like_a_key(key: SecretStr) -> SecretStr:
 
 
 def is_known(provider: str) -> str:
-    if provider not in ADDRESSES:
+    if provider not in PROVIDERS:
         raise ValueError("we do not know this provider")
     return provider
 

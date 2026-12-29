@@ -26,7 +26,13 @@ def event(delta: dict, finish: str | None = None) -> str:
 
 async def completions(request: Request) -> Response:
     body = await request.json()
-    seen.append({"authorization": request.headers.get("authorization"), "body": body})
+    seen.append(
+        {
+            "address": request.url.path,
+            "authorization": request.headers.get("authorization"),
+            "body": body,
+        }
+    )
     match body["model"]:
         case "redirect":
             return RedirectResponse("/elsewhere", 307)
@@ -115,7 +121,7 @@ async def show_seen(_: Request) -> Response:
 
 app = Starlette(
     routes=[
-        Route("/v1/chat/completions", completions, methods=["POST"]),
+        Route("/{provider}/v1/chat/completions", completions, methods=["POST"]),
         Route("/gemini/v1/models/{call}", gemini, methods=["POST"]),
         Route("/elsewhere", elsewhere, methods=["POST"]),
         Route("/bill", fake_provider.show_bill),

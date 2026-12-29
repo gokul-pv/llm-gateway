@@ -50,7 +50,7 @@ def ask(world: World, answer: dict, retries: int = 0, stream: bool = False):
     ("status", "error", "exception", "seen", "code"),
     [
         (400, {}, openai.BadRequestError, 400, "provider_refused"),
-        (402, {}, openai.APIStatusError, 402, "provider_refused"),
+        (402, {}, openai.APIStatusError, 402, NO_CREDIT),
         (403, {}, openai.PermissionDeniedError, 403, "provider_refused"),
         (404, {}, openai.NotFoundError, 404, "provider_refused"),
         (422, {}, openai.UnprocessableEntityError, 422, "provider_refused"),

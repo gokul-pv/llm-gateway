@@ -6,6 +6,7 @@ when we have a price for it or when the provider answered it. Anything else coul
 
 import time
 from dataclasses import dataclass
+from decimal import ROUND_UP, Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, WrapValidator
 
 from backend.gateway.ledger import App, Ledger, Price, Result
 
+NANOS = 10**9  # in one dollar
 CALLER_LEFT = 499  # not an official status, but nginx also uses it for this
 
 # A larger number is a mistake, and the database could not store it.
@@ -38,6 +40,10 @@ class OutputDetails(BaseModel):
 class Usage(BaseModel):
     prompt_tokens: Count
     completion_tokens: Count
+    # Only OpenRouter: what it charged, in dollars.
+    cost: Annotated[
+        Annotated[Decimal, Field(ge=0, le=1_000_000)] | None, WrapValidator(or_nothing)
+    ] = None
     prompt_tokens_details: Annotated[InputDetails | None, WrapValidator(or_nothing)] = None
     completion_tokens_details: Annotated[OutputDetails | None, WrapValidator(or_nothing)] = None
 
@@ -76,6 +82,9 @@ class Call:
         cost = None
         if usage and self.price:
             cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens)
+            if usage.cost:  # the bill can hold something that is not a token
+                billed = (usage.cost * NANOS).to_integral_value(ROUND_UP)
+                cost = max(cost, int(billed))
         result = Result(status, self.delay_ms(), cost)
         if status == 200 or self.answered:  # so the provider knows this model
             result.model = self.model

@@ -55,7 +55,9 @@ def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> 
             "The gateway key is fine. Please store another provider key."
         )
         return Refusal(424, "provider_key_rejected", message)
-    if status == 429 and (detail.type in CREDIT_USED_UP or detail.code in CREDIT_USED_UP):
+    used_up = detail.type in CREDIT_USED_UP or detail.code in CREDIT_USED_UP
+    # 402 is the answer of OpenRouter and W&B Inference, for an account and for a limit set there.
+    if status == 402 or (status == 429 and used_up):
         # As a 429, it would be tried again, and each try is charged.
         message = f"The account at {provider} has no credit left or has reached a limit set there."
         return Refusal(402, "provider_credit_used_up", message)

@@ -51,8 +51,8 @@ class World:
     provider: str
     url: str
 
-    def customer(self, cap: int = DOLLAR) -> Customer:
-        return add_customer(self.database, cap, MODELS)
+    def customer(self, cap: int = DOLLAR, provider: str = "openai") -> Customer:
+        return add_customer(self.database, cap, MODELS, provider)
 
     def client(self, key: str) -> openai.OpenAI:
         return openai.OpenAI(base_url=f"{self.url}/v1", api_key=key, max_retries=0)

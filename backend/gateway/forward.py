@@ -26,7 +26,7 @@ from backend.gateway.calls import CALLER_LEFT, Call, Usage
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, App, Price
 from backend.gateway.provider_errors import provider_refusal
-from backend.gateway.providers import ADDRESSES, PROVIDERS
+from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
@@ -86,8 +86,8 @@ async def find_route(
 ) -> tuple[UUID, SecretStr, Price | None]:
     """The stored key for this model, and the model's price. None: the key is marked free."""
     provider, _, model = name.partition("/")
-    if provider not in ADDRESSES or not model:
-        message = "Write the model as provider/model. Known providers: " + ", ".join(ADDRESSES)
+    if provider not in PROVIDERS or not model:
+        message = "Write the model as provider/model. Known providers: " + ", ".join(PROVIDERS)
         raise Refusal(404, "model_not_found", message)
     async with needs_database():
         row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
@@ -132,11 +132,11 @@ async def forward(request: Request, call: Call) -> Response:
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
     asked = read_request(await read_body(request))
     provider, _, model = asked.model.partition("/")
-    call.provider = provider if provider in ADDRESSES else None
+    call.provider = provider if provider in PROVIDERS else None
     key_id, key, price = await find_route(request, call.app.workspace, asked.model)
     call.model = model
     speaks = PROVIDERS[provider]
-    body = speaks.request(asked, model)
+    body = speaks.request(asked, model, price)
 
     # Outside needs_database: this can refuse the request itself.
     most_input = speaks.most_input(asked, body)
@@ -154,7 +154,7 @@ async def forward(request: Request, call: Call) -> Response:
         raise Refusal(402, "spending_cap_reached", message)
 
     headers = speaks.login(key.get_secret_value()) | {"Content-Type": "application/json"}
-    url = ADDRESSES[provider] + speaks.path(model, bool(asked.stream))
+    url = speaks.address + speaks.path(model, bool(asked.stream))
     try:
         answer = await state.client.send(
             state.client.build_request("POST", url, content=body, headers=headers), stream=True

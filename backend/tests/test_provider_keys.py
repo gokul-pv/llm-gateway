@@ -16,7 +16,7 @@ import pytest
 
 from backend.control.provider_keys import MOST
 from backend.control.sessions import hash_token
-from backend.gateway.providers import ADDRESSES
+from backend.gateway.providers import PROVIDERS
 from backend.tests.customer import add_customer, gateway_settings, query
 from backend.tests.database import check_books, dump
 from backend.tests.test_first_call import HELLO, REAL_COST
@@ -148,7 +148,7 @@ def test_an_added_key_is_used_and_only_its_last_four_characters_are_shown(world,
     assert listed(user) == made | {"spent_nanos": REAL_COST}
 
 
-@pytest.mark.parametrize("provider", ADDRESSES)
+@pytest.mark.parametrize("provider", PROVIDERS)
 def test_every_provider_of_the_gateway_can_be_added(user, provider):
     assert add(user, provider=provider)["provider"] == provider
 

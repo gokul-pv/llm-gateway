@@ -9,6 +9,7 @@ import pytest
 from openai.types.chat import completion_create_params as openai_params
 
 from backend.gateway.errors import Refusal
+from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_request
 from backend.tests.customer import OUTPUT_PRICE, budget
 from backend.tests.test_first_call import HELLO, World, post, running
@@ -100,6 +101,10 @@ def ask(**change: object) -> ChatRequest:
     return read_request(json.dumps({"model": "openai/m", "messages": HELLO} | change).encode())
 
 
+def for_openai(asked: ChatRequest) -> bytes:
+    return PROVIDERS["openai"].request(asked, "m", None)
+
+
 def refused(**change: object) -> dict:
     with pytest.raises(Refusal) as problem:
         ask(**change)
@@ -186,10 +191,16 @@ def test_a_wrong_value_is_refused_and_its_place_is_named(change, place):
     assert error["param"] == place.partition(".")[0]
 
 
+@pytest.mark.filterwarnings("error")
+def test_nothing_of_a_request_is_written_into_a_warning():
+    """Pydantic warned about a named tool, and showed it. A warning ends up in the log."""
+    for_openai(ask(**PASSED_ON))
+
+
 def test_null_means_not_given():
     """OpenAI's library sends null when an app passes None."""
     nothing = dict.fromkeys((set(PASSED_ON) | HANDLED) - {"model", "messages"})
-    assert ask(**nothing).for_provider("m") == ask().for_provider("m")
+    assert for_openai(ask(**nothing)) == for_openai(ask())
 
 
 @pytest.mark.parametrize(
@@ -219,7 +230,7 @@ def test_strange_values_inside_a_schema_are_refused_or_sent_as_proper_json(value
     body = f'{{"model": "openai/m", "messages": {json.dumps(HELLO)}, '
     body += f'"tools": [{{"type": "function", "function": {function}}}]}}'
     try:
-        sent = read_request(body.encode()).for_provider("m")
+        sent = for_openai(read_request(body.encode()))
     except Refusal as problem:
         assert problem.status == 400
     else:
