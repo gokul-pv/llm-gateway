@@ -122,6 +122,32 @@ def test_a_deletion_that_postgres_stops_is_tried_again(world):
     assert len(rows_with(world, mine)) == 1
 
 
+def test_a_logout_during_the_deletion_is_not_a_success(world):
+    """Otherwise the page would say that everything is gone, and nothing is."""
+    user = User(world)
+
+    async def log_out_meanwhile() -> httpx2.Response:
+        other = await asyncpg.connect(world.database)
+        try:
+            async with other.transaction():
+                await other.execute("LOCK TABLE deleted_accounts IN EXCLUSIVE MODE")
+                deletion = asyncio.create_task(
+                    asyncio.to_thread(user.browser.post, "/account/delete")
+                )
+                while not await other.fetchval(WAITING):
+                    assert not deletion.done()
+                    await asyncio.sleep(0.01)
+                await other.execute("DELETE FROM sessions WHERE workspace_id = $1", user.workspace)
+            return await deletion
+        finally:
+            await other.close()
+
+    assert asyncio.run(log_out_meanwhile()).status_code == 401
+    rows = rows_with(world, user.workspace)
+    assert any(row.startswith("workspaces: ") for row in rows)
+    assert not any(row.startswith("deleted_accounts: ") for row in rows)
+
+
 @pytest.mark.parametrize("expired", [False, True])
 def test_the_function_needs_a_valid_session(world, expired):
     user = User(world)

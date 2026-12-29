@@ -3,7 +3,7 @@
 from datetime import datetime
 
 import asyncpg
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -53,12 +53,14 @@ async def delete(request: Request) -> Response:
         for attempt in range(1, TRIES + 1):
             try:
                 async with connection.transaction():
-                    await connection.execute("SELECT delete_account($1)", session)
+                    deleted = await connection.fetchval("SELECT delete_account($1)", session)
                 break
             except asyncpg.DeadlockDetectedError:
                 # A running call has a row that we need, and needs one that we have.
                 if attempt == TRIES:
                     raise
+        if not deleted:  # the session ended in the meantime. This also takes back the trace.
+            raise HTTPException(401, "Please sign in.")
     response = Response(status_code=204)
     remove_cookie(response, request.app.state.settings, SESSION)
     return response

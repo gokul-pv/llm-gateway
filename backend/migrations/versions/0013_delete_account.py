@@ -19,7 +19,7 @@ def upgrade() -> None:
     # and still not delete a workspace. It needs a valid session, and an empty search_path so that
     # nobody can put another table in the place of ours.
     op.execute("""
-        CREATE FUNCTION delete_account(session bytea) RETURNS void
+        CREATE FUNCTION delete_account(session bytea) RETURNS boolean
         LANGUAGE sql SECURITY DEFINER SET search_path = ''
         BEGIN ATOMIC
             INSERT INTO public.deleted_accounts (workspace_id)
@@ -28,7 +28,7 @@ def upgrade() -> None:
             DELETE FROM public.workspaces WHERE id = (
                 SELECT workspace_id FROM public.sessions
                 WHERE token_hash = session AND expires_at > now()
-            );
+            ) RETURNING true;
         END
     """)
     op.execute("REVOKE ALL ON FUNCTION delete_account FROM PUBLIC")
