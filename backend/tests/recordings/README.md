@@ -1,7 +1,8 @@
 # Recorded answers
 
-Real answers from providers, for tests to replay. The text in them is invented. **There are no
-recordings yet:** the owner makes them with the command below.
+Real answers from providers, for tests to replay. The text in them is invented. The
+owner made them with the command below on 2026-12-29. **Three are still missing:** `json`,
+`stop_word` and `unknown_model`. Gemini was overloaded, and its real 503 is saved as `error_503`.
 
 ## Record Gemini
 
@@ -41,11 +42,32 @@ network that replaces certificates it fails; use another network.
 `error_<status>` is an error that we did not plan, for example a reached limit.
 
 Each project name, account, long number and answer id is replaced by `removed`. The names of the
-headers that we left out are listed, without their values. A `thoughtSignature` stays, because the
-next call needs it. Google calls it an encrypted form of the model's thoughts and does not say what
-else is in it.
+headers that we left out are listed, without their values.
+
+Two values are encrypted by Google, so **we cannot read what is in them**:
+
+- **`thoughtSignature` is in these files.** Google calls it an encrypted form of the model's thoughts.
+  The next call of a tool conversation needs it, so the tests need it too.
+- **`continuationToken` is removed.** Google sends it with an answer that was cut off. It holds the
+  model's state, and whoever sends it with the same request can go on with that answer
+  ([long decode](https://aistudio.google.com/docs/long-decode?generate-content=true), checked
+  2026-12-29). The gateway never passes it on.
 
 **Before you commit new recordings, read them.** The command knows only the patterns above.
+
+## What the real answers showed
+
+- Without its signature, a tool conversation gets status 400. With it, 200.
+- With two tool calls at once, only the first has a signature. They come in separate events, and the
+  end reason follows later, with an empty text.
+- The end reason of a tool call is `STOP`, as for text.
+- Thinking tokens are not part of `candidatesTokenCount`: 66 + 149 + 102 = 317 in total.
+- The counts in a stream are running totals. The last ones are the right ones.
+- Text can have a signature too, often in a last event with an empty text.
+- An error of a streaming call says `text/event-stream`, but its body is plain JSON.
+- There were no headers about rate limits, and the 503 did not say when to try again.
+
+Each of these was seen in one or a few answers. It does not prove that Gemini always does so.
 
 ## What we took from Google's pages
 

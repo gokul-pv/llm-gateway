@@ -1,0 +1,40 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "The weather in Köln is currently "
+          },
+          {
+            "text": "18°C with light rain ☔.",
+            "thoughtSignature": "EsUBCsIBAVjVB3u8M2+oGumasdk+dXccu0P2CZhR1tSSUOvvb+0PFeXdBGu3hL2vU41vaWjp+weSTJW8L5S2YZ1BfjwVo0ed/l6pYujSNJCAqxs/4Fr+Ku2AKcauRQxQO/XCNAHhWjA836TMHVW5j5XwD84U7jPLxvNJKNOpI68MuAkWrg/OkD6NRNTV38HbzCpXZkvsNTAeyNYbfQcuFy83yoGgcIetHTspE/mXKgyLO6aoegpW+IcTmYGyzOxyVc4bVY9Br5w="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 147,
+    "candidatesTokenCount": 18,
+    "totalTokenCount": 165,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 147
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 18
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}
