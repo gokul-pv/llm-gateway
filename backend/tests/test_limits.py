@@ -164,6 +164,15 @@ def test_a_silent_stream_is_kept_alive(world):
     assert [piece.choices[0].delta.content for piece in pieces] == ["one", "two"]
 
 
+def test_a_stream_that_starts_late_begins_with_the_line_that_keeps_it_open(world):
+    customer = world.customer()
+    body = {"model": "openai/slow-start", "messages": HELLO, "stream": True}
+    raw = post(world, customer.gateway_key, body).text
+    assert raw.startswith(": waiting\n\n")
+    assert '"one"' in raw
+    assert raw.endswith("data: [DONE]\n\n")
+
+
 def test_a_caller_who_stops_reading_does_not_hold_the_call_open(world):
     customer = world.customer()
     body = json.dumps({"model": "openai/flood", "messages": HELLO, "stream": True}).encode()

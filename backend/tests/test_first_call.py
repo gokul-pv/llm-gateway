@@ -35,6 +35,9 @@ MODELS = (
     "redirect",
     "bad-key",
     "stops-early",
+    "fails-at-once",
+    "says-nothing",
+    "slow-start",
     "rare-text",
     "false-count",
     "error-in-200",
@@ -214,6 +217,17 @@ def test_an_error_inside_a_successful_answer(world, model, stream):
     assert "provider_failed" in answer.text
     assert PROVIDER_KEY not in answer.text
     assert "[DONE]" not in answer.text
+    assert world.settled(customer) >= 4096 * 750
+
+
+@pytest.mark.parametrize("model", ["fails-at-once", "says-nothing"])
+def test_a_stream_that_fails_before_its_first_piece_is_a_proper_error(world, model):
+    """The app has nothing yet, so it gets a status and not a stream that breaks."""
+    customer = world.customer()
+    body = {"model": f"openai/{model}", "messages": HELLO, "stream": True}
+    answer = post(world, customer.gateway_key, body)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (502, "provider_failed")
+    assert PROVIDER_KEY not in answer.text
     assert world.settled(customer) >= 4096 * 750
 
 
