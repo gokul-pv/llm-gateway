@@ -8,6 +8,10 @@ the database is in ledger.py.
 # gateway busy for about a quarter of a second in our measurement.
 MAX_BODY_BYTES = 2 * 1024 * 1024
 
+# Calls of one customer that are running at the same time in one gateway process. The rest of its
+# connections and memory stays for others.
+OPEN_CALLS = 100
+
 BODY_SECONDS = 30.0  # to receive the whole request
 CONNECT_SECONDS = 10.0  # to get a connection to the provider
 PROVIDER_SEND_SECONDS = 30.0  # for the provider to take the next part of the request

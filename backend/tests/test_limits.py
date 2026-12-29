@@ -182,3 +182,29 @@ def test_a_caller_who_stops_reading_does_not_hold_the_call_open(world):
         assert caller.recv(100).startswith(b"HTTP/1.1 200")
         # The caller stays connected, but takes nothing more.
         assert world.settled(customer) >= 4096 * OUTPUT_PRICE // 1_000_000
+
+
+def test_one_customer_cannot_take_all_connections(postgres_server, app_user):
+    """A call counts until the last piece of its answer, and also when the app leaves."""
+    two = {"OPEN_CALLS": 2}
+    with new_database(postgres_server) as database, running(database, app_user, two) as world:
+        customer, other = world.customer(), world.customer()
+        address = f"{world.url}/v1/chat/completions"
+        headers = {"Authorization": f"Bearer {customer.gateway_key}"}
+        endless = {"model": "openai/silent", "messages": HELLO, "stream": True}
+        short = {"model": "openai/m", "messages": HELLO}
+        with httpx2.Client() as app:
+            with app.stream("POST", address, headers=headers, json=endless) as first:
+                parts = [first.iter_bytes()]  # kept, because a dropped one closes the stream
+                next(parts[0])
+                assert post(world, customer.gateway_key, short).status_code == 200
+                with app.stream("POST", address, headers=headers, json=endless) as second:
+                    parts.append(second.iter_bytes())
+                    next(parts[1])
+                    refused = post(world, customer.gateway_key, short)
+                    assert refused.status_code == 429
+                    assert refused.json()["error"]["code"] == "too_many_open_calls"
+                    assert post(world, other.gateway_key, short).status_code == 200
+        deadline = time.monotonic() + 5
+        while post(world, customer.gateway_key, short).status_code != 200:
+            assert time.monotonic() < deadline, "the ended calls still count"

@@ -10,6 +10,7 @@ import contextlib
 import json
 import logging
 import time
+from collections import Counter
 from collections.abc import AsyncIterator
 from uuid import UUID
 
@@ -134,12 +135,33 @@ async def find_route(
     return row["id"], key, Price(tuple(Rates(*each[3:]) for each in rows))
 
 
-async def completions(request: Request) -> Response:
+class Completions:
+    """Not a plain function, because a call is open until the last piece of its answer is sent."""
+
+    def __init__(self) -> None:
+        self.open: Counter[UUID] = Counter()  # for each customer
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        began = time.monotonic()
+        request = Request(scope, receive)
+        app = await find_app(request.app.state.pool, request)
+        call = Call(request.app.state.ledger, app, began)
+        self.open[app.workspace] += 1
+        try:
+            answer = await answer_to(request, call, self.open[app.workspace])
+            await answer(scope, receive, send)
+        finally:
+            self.open[app.workspace] -= 1
+            if not self.open[app.workspace]:
+                del self.open[app.workspace]
+
+
+async def answer_to(request: Request, call: Call, open_calls: int) -> Response:
     """Every call of a known app gets a record, however it ends."""
-    began = time.monotonic()
-    app = await find_app(request.app.state.pool, request)
-    call = Call(request.app.state.ledger, app, began)
     try:
+        if open_calls > limits.OPEN_CALLS:
+            message = f"You have {limits.OPEN_CALLS} calls running already. Please try again soon."
+            raise Refusal(429, "too_many_open_calls", message)
         return await forward(request, call)
     except Refusal as refusal:
         if refusal.code != "database_unavailable":  # then we cannot write this down either

@@ -12,7 +12,7 @@ from starlette.routing import Route
 
 from backend.gateway import limits
 from backend.gateway.errors import Refusal, mistake_answer, refusal_answer, routing_answer
-from backend.gateway.forward import completions
+from backend.gateway.forward import Completions
 from backend.gateway.ledger import Ledger
 from backend.gateway.models import models
 from backend.shared.keys import private_key_from_text
@@ -45,7 +45,7 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
 app = Starlette(
     routes=[
         Route("/health", health),
-        Route("/v1/chat/completions", completions, methods=["POST"]),
+        Route("/v1/chat/completions", Completions(), methods=["POST"]),
         Route("/v1/models", models, methods=["GET"]),
     ],
     lifespan=lifespan,
