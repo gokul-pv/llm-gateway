@@ -10,7 +10,7 @@ import asyncpg
 import httpx2
 import pytest
 
-from backend.control.gateway_keys import BODY_LIMIT
+from backend.control.body import BODY_LIMIT
 from backend.tests.customer import add_customer, budget, gateway_settings, query
 from backend.tests.database import dump
 from backend.tests.test_first_call import HELLO
