@@ -32,7 +32,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A command that records real answers of Gemini for the tests. The owner runs it with a free key.
 - A record of every call: app, provider, model, status, delay, tokens and cost. Never the text.
 - Provider keys marked free make calls without a price and a cap. The gateway cannot protect a key that is wrongly marked free.
-- Weekly pull requests for package and CI updates. A new version must be two weeks old first.
+- Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
 ### Fixed
 
