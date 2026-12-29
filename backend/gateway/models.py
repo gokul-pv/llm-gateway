@@ -8,8 +8,9 @@ from backend.gateway.forward import find_app, needs_database
 # Known models of the providers with a stored key. A key marked free can also use models that are
 # not on this list, because it needs no price.
 MODELS = """
-SELECT p.provider, p.model FROM provider_keys k JOIN prices p ON p.provider = k.provider
-WHERE k.workspace_id = $1 AND k.encrypted_key IS NOT NULL ORDER BY p.provider, p.model
+SELECT p.provider, p.model FROM provider_keys k JOIN current_prices p ON p.provider = k.provider
+WHERE k.workspace_id = $1 AND k.encrypted_key IS NOT NULL AND p.above_tokens = 0
+ORDER BY p.provider, p.model
 """
 
 

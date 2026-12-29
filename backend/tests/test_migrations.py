@@ -143,3 +143,25 @@ def test_undoing_a_change_keeps_every_call_that_has_a_cost(database_url):
     assert left == {"n": 1, "nanos": 10}
     command.upgrade(settings, "head")
     assert query(database_url, "SELECT sum(amount_nanos) AS nanos FROM calls") == {"nanos": 10}
+
+
+def test_undoing_the_dates_of_prices_never_makes_a_model_too_cheap(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    for model, start, above, nanos in (
+        ("new", "2026-01-01", 0, 1),
+        ("new", "2026-01-02", 0, 2),
+        ("new", "2999-01-01", 0, 3),
+        ("long", "2026-01-01", 0, 4),
+        ("long", "2026-01-01", 9, 5),
+    ):
+        sql = (
+            "INSERT INTO prices (provider, model, starts_on, above_tokens, source, "
+            "input_nanos_per_million, output_nanos_per_million) "
+            "VALUES ('openai', $1, $2::text::date, $3, '', $4, 0)"
+        )
+        query(database_url, sql, model, start, above, nanos)
+    command.downgrade(settings, "0008")
+    # A model that costs more for long requests has no price any more, so it is refused.
+    sql = "SELECT array_agg(model || input_nanos_per_million) AS all FROM prices"
+    assert query(database_url, sql) == {"all": ["new2"]}

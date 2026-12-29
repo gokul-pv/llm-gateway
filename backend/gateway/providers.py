@@ -25,6 +25,9 @@ class Provider(Protocol):
     def refusals_are_free(self) -> bool:
         """Only if the provider says that it bills nothing for an answer with status 4xx or 5xx."""
 
+    def only_tokens(self, model: str) -> bool:
+        """Do tokens alone decide what this model costs? If not, a cap cannot hold."""
+
     def path(self, model: str, stream: bool) -> str: ...
 
     def login(self, key: str) -> dict[str, str]:
@@ -48,6 +51,9 @@ class Gemini:
     address: str
     # https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests (checked 2026-12-29)
     refusals_are_free: bool = True
+
+    def only_tokens(self, model: str) -> bool:
+        return True  # searches and pictures cost more, but we never ask for them
 
     def path(self, model: str, stream: bool) -> str:
         way = "streamGenerateContent?alt=sse" if stream else "generateContent"

@@ -28,7 +28,9 @@ async def _add(url: str, cap: int, models: tuple[str, ...], provider: str) -> Cu
     try:
         for model in models:
             await connection.execute(
-                "INSERT INTO prices VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+                "INSERT INTO prices (provider, model, starts_on, above_tokens, source, "
+                "input_nanos_per_million, output_nanos_per_million) "
+                "VALUES ($1, $2, '2026-01-01', 0, 'test', $3, $4) ON CONFLICT DO NOTHING",
                 provider,
                 model,
                 INPUT_PRICE,

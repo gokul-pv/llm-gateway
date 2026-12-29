@@ -24,7 +24,7 @@ from starlette.types import Message, Receive, Scope, Send
 from backend.gateway import limits
 from backend.gateway.calls import CALLER_LEFT, Call, Usage, read_limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
-from backend.gateway.ledger import DATABASE_LIMIT, App, Price
+from backend.gateway.ledger import DATABASE_LIMIT, App, Price, Rates
 from backend.gateway.provider_errors import provider_refusal
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import read_body, read_request
@@ -38,9 +38,11 @@ KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body
 NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 
 FIND_ROUTE = """
-SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million
-FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
+SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million,
+    p.cached_nanos_per_million, p.written_nanos_per_million, p.above_tokens
+FROM provider_keys k LEFT JOIN current_prices p ON p.provider = k.provider AND p.model = $3
 WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
+ORDER BY p.above_tokens
 """
 
 
@@ -102,9 +104,10 @@ async def find_route(
         message = "Write the model as provider/model. Known providers: " + ", ".join(PROVIDERS)
         raise Refusal(404, "model_not_found", message)
     async with needs_database():
-        row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
-    if not row:
+        rows = await request.app.state.pool.fetch(FIND_ROUTE, workspace, provider, model)
+    if not rows:
         raise Refusal(404, "provider_key_missing", f"There is no stored key for {provider}.")
+    row = rows[0]  # the others differ only in the price for longer requests
     if not row["free"] and row["input_nanos_per_million"] is None:
         message = f"We have no price for {name}, so its cost cannot be limited."
         raise Refusal(400, "model_without_price", message)
@@ -118,7 +121,7 @@ async def find_route(
         raise Refusal(424, "provider_key_unreadable", message) from None
     if row["free"]:
         return row["id"], key, None
-    return row["id"], key, Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
+    return row["id"], key, Price(tuple(Rates(*each[3:]) for each in rows))
 
 
 async def completions(request: Request) -> Response:
@@ -154,7 +157,7 @@ async def forward(request: Request, call: Call) -> Response:
     most_input = speaks.most_input(asked, body)
     async with needs_database():
         if price:
-            most_cost = price.cost(most_input, asked.max_output)
+            most_cost = price.most(most_input, asked.max_output)
             started = await call.reserve(key_id, price, most_cost)
         else:
             started = await call.start_free(key_id)

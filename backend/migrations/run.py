@@ -2,6 +2,7 @@
 
 python -m backend.migrations.run upgrade head
 python -m backend.migrations.run rights llm_gateway_app
+python -m backend.migrations.run prices load
 """
 
 import asyncio
@@ -12,6 +13,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
+from backend.migrations.prices import load_prices
 from backend.migrations.rights import give_rights
 from backend.shared.settings import Settings, load_settings
 
@@ -26,10 +28,12 @@ def config(database_url: str) -> Config:
 
 if __name__ == "__main__":
     steps = {"upgrade": command.upgrade, "downgrade": command.downgrade}
-    if len(sys.argv) != 3 or sys.argv[1] not in [*steps, "rights"]:
-        sys.exit("usage: python -m backend.migrations.run upgrade|downgrade REVISION | rights USER")
+    if len(sys.argv) != 3 or sys.argv[1] not in [*steps, "rights", "prices"]:
+        sys.exit("usage: run upgrade|downgrade REVISION | rights USER | prices load")
     url = load_settings(os.environ, Settings).database_url.get_secret_value()
     if sys.argv[1] == "rights":
         asyncio.run(give_rights(url, sys.argv[2]))
+    elif sys.argv[1] == "prices":
+        print(f"{asyncio.run(load_prices(url))} prices are in the database")
     else:
         steps[sys.argv[1]](config(url), sys.argv[2])

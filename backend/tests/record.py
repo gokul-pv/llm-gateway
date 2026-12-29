@@ -23,7 +23,7 @@ import httpx2
 
 from backend.gateway.errors import Refusal
 from backend.gateway.gemini import most_input, to_gemini
-from backend.gateway.ledger import Price
+from backend.gateway.ledger import Price, Rates
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import read_request
 from backend.tests.openai_requests import REQUESTS, asked, tool, user
@@ -255,7 +255,7 @@ def through_the_gateway(provider: str, model: str) -> list[Call]:
         named = "does-not-exist" if name == "unknown_model" else model
         try:
             # With a price of zero, OpenRouter also has to find a seller within a price.
-            body = speaks.request(question, named, Price(0, 0))
+            body = speaks.request(question, named, Price((Rates(0, 0),)))
         except Refusal:
             continue  # the guide says so, and nothing would be sent
         limit = 0 if name == "unknown_model" else speaks.most_input(question, body)
@@ -307,7 +307,7 @@ def go_on(call: Call, answer: bytes, provider: str) -> Call:
         question = read_request(json.dumps(request).encode())
     except Refusal as refusal:  # the names of fields only
         raise Stop(f"Our gateway refuses the provider's own message: {refusal}") from None
-    body = PROVIDERS[provider].request(question, call.body["model"], Price(0, 0))
+    body = PROVIDERS[provider].request(question, call.body["model"], Price((Rates(0, 0),)))
     limit = PROVIDERS[provider].most_input(question, body)
     return replace(call, body=json.loads(body), limit=limit)
 

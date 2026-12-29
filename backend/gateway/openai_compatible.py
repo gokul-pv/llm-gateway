@@ -90,6 +90,9 @@ class OpenAICompatible:
     # tokens cannot limit that.
     billed_extra: re.Pattern | None = None
 
+    def only_tokens(self, model: str) -> bool:
+        return not (self.billed_extra and self.billed_extra.search(model))
+
     def path(self, model: str, stream: bool) -> str:
         return "/chat/completions"
 
@@ -97,7 +100,7 @@ class OpenAICompatible:
         return {"Authorization": f"Bearer {key}"}
 
     def request(self, asked: ChatRequest, model: str, price: Price | None) -> bytes:
-        if price and self.billed_extra and self.billed_extra.search(model):
+        if price and not self.only_tokens(model):
             message = f"{model} costs more than its tokens, so its cost cannot be limited."
             raise Refusal(400, "model_without_price", message, param="model")
         # Unset and not None: a null inside a schema or a message has a meaning.
@@ -119,7 +122,8 @@ class OpenAICompatible:
             # Without this, a seller that does not know a field ignores it, even the output limit.
             body["provider"] = {"require_parameters": True}
             if price:
-                most = {"prompt": in_dollars(price.input), "completion": in_dollars(price.output)}
+                rates = price.steps[0]
+                most = {"prompt": in_dollars(rates.input), "completion": in_dollars(rates.output)}
                 body["provider"]["max_price"] = most | {"request": "0"}
         if asked.stream:
             # Always ask for the token count. Without it we do not know the cost.

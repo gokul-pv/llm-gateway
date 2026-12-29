@@ -50,8 +50,10 @@ START_FREE = """
 INSERT INTO calls (
     provider_key_id, workspace_id, amount_nanos, gateway_key_id, provider, model
 )
-SELECT k.id, k.workspace_id, 0, $2, k.provider, p.model
-FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
+SELECT k.id, k.workspace_id, 0, $2, k.provider, (
+    SELECT model FROM current_prices p WHERE p.provider = k.provider AND model = $3 LIMIT 1
+)
+FROM provider_keys k
 WHERE k.id = $1 AND k.free AND k.encrypted_key IS NOT NULL
 FOR SHARE OF k
 RETURNING id
@@ -144,16 +146,51 @@ class Result:
     limits: Limits = NOT_SAID
 
 
-@dataclass(frozen=True)
-class Price:
+class Rates(NamedTuple):
     """Nano-dollars for a million tokens."""
 
     input: int
     output: int
+    cached: int | None = None  # read from the provider's cache. None: the same as other input
+    written: int | None = None  # also kept in the provider's cache. None: the same as other input
+    above: int = 0  # these rates count for a request with more input tokens than this
 
-    def cost(self, input_tokens: int, output_tokens: int) -> int:
-        """Rounded up to a whole nano-dollar."""
-        return -(-(input_tokens * self.input + output_tokens * self.output) // 1_000_000)
+    @property
+    def dearest_input(self) -> int:
+        return max(self.input, self.cached or 0, self.written or 0)
+
+
+@dataclass(frozen=True)
+class Price:
+    """One step for most models. Some cost more, and then for all tokens, if the input is long."""
+
+    steps: tuple[Rates, ...]  # the lowest first, and it begins at 0
+
+    def most(self, most_input: int, most_output: int) -> int:
+        """The most that a call can cost, whatever the provider's cache does."""
+        return max(
+            in_nanos(most_input * step.dearest_input + most_output * step.output)
+            for step in self.steps
+            if step.above == 0 or step.above < most_input
+        )
+
+    def cost(self, input: int, output: int, cached: int = 0, written: int | None = None) -> int:
+        """`input` includes the other two. None: the provider did not say what it wrote."""
+        rates = [step for step in self.steps if step.above == 0 or step.above < input][-1]
+        if written is None:
+            written = input - cached if rates.written is not None else 0
+        plain = input - cached - written
+        if plain < 0:  # these numbers cannot be right, so we do not give a discount for them
+            return in_nanos(input * rates.dearest_input + output * rates.output)
+        total = plain * rates.input + output * rates.output
+        total += cached * (rates.input if rates.cached is None else rates.cached)
+        total += written * (rates.input if rates.written is None else rates.written)
+        return in_nanos(total)
+
+
+def in_nanos(millionths: int) -> int:
+    """Rounded up to a whole nano-dollar."""
+    return -(-millionths // 1_000_000)
 
 
 class Ledger:

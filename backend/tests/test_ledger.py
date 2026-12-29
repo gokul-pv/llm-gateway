@@ -6,7 +6,7 @@ import pytest
 from alembic import command
 
 from backend.gateway import ledger as ledger_module
-from backend.gateway.ledger import App, Ledger, Price, Result
+from backend.gateway.ledger import App, Ledger, Price, Rates, Result
 from backend.migrations.run import config
 from backend.tests.customer import Customer, add_customer, budget, query
 from backend.tests.database import check_books
@@ -14,8 +14,8 @@ from backend.tests.database import check_books
 
 def test_price_is_exact_and_rounds_up():
     # $0.0375 for a million tokens is 37.5 nano-dollars a token.
-    assert Price(37_500_000, 0).cost(2, 0) == 75
-    assert Price(37_500_000, 0).cost(1, 0) == 38
+    assert Price((Rates(37_500_000, 0),)).cost(2, 0) == 75
+    assert Price((Rates(37_500_000, 0),)).cost(1, 0) == 38
 
 
 def app_of(url: str, customer: Customer) -> App:

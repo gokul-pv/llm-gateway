@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import pytest
 
 from backend.gateway.errors import Refusal
-from backend.gateway.ledger import Price
+from backend.gateway.ledger import Price, Rates
 from backend.gateway.openai_compatible import OpenAICompatible
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_request
@@ -17,7 +17,7 @@ from backend.tests.test_request import HANDLED, PASSED_ON, TALK, WEATHER, ask
 from experiments.common.processes import ROOT, new_database
 
 SAME_FORMAT = [name for name, one in PROVIDERS.items() if isinstance(one, OpenAICompatible)]
-PRICE = Price(INPUT_PRICE, OUTPUT_PRICE)
+PRICE = Price((Rates(INPUT_PRICE, OUTPUT_PRICE),))
 GUIDE = ROOT / "docs" / "guides" / "providers.md"
 
 

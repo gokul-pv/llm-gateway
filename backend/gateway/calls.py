@@ -25,7 +25,8 @@ Count = Annotated[int, Field(ge=0, le=10**9)]
 
 
 def or_nothing(value: Any, check: Any) -> Any:
-    """Only the dashboard needs these. A strange value must not hide the numbers we charge for."""
+    """A strange value must not hide the numbers that we charge for. Without it, the call costs at
+    least as much."""
     try:
         return check(value)
     except ValidationError:
@@ -33,7 +34,10 @@ def or_nothing(value: Any, check: Any) -> Any:
 
 
 class InputDetails(BaseModel):
-    cached_tokens: Count | None = None
+    cached_tokens: Annotated[Count | None, WrapValidator(or_nothing)] = None
+    # OpenAI and OpenRouter: https://developers.openai.com/api/docs/guides/prompt-caching
+    # (checked 2026-12-29)
+    cache_write_tokens: Annotated[Count | None, WrapValidator(or_nothing)] = None
 
 
 class OutputDetails(BaseModel):
@@ -95,7 +99,13 @@ class Call:
         assert self.id  # noqa: S101  for the type checker
         cost = 0 if not_billed else None
         if usage and self.price:
-            cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens)
+            input = usage.prompt_tokens_details or InputDetails()
+            cost = self.price.cost(
+                usage.prompt_tokens,
+                usage.completion_tokens,
+                input.cached_tokens or 0,
+                input.cache_write_tokens,
+            )
             if usage.cost:  # the bill can hold something that is not a token
                 billed = (usage.cost * NANOS).to_integral_value(ROUND_UP)
                 cost = max(cost, int(billed))
