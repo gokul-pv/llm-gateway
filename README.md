@@ -1,7 +1,6 @@
 # LLM gateway
 
-One OpenAI-compatible address in front of OpenAI-compatible, Anthropic and Gemini
-providers, with encrypted provider keys and **spending caps that hold**.
+One OpenAI-compatible address in front of several AI model providers, with encrypted provider keys and **spending caps that hold**.
 
 > **Status: just started.** The gateway makes complete calls with OpenAI's own library and
 > keeps them under a spending cap, unless the provider key is marked free. It speaks to
@@ -23,7 +22,7 @@ becomes the one place that holds every key. So it has to be safe first.
 |---|---|---|
 | Is Python fast enough? | Forwarding added about 1 ms at the median and 1 to 3 ms at p99. Reserving in Postgres added about 1 ms more, but 3 to 11 ms at p99 | The slowest database calls, encryption and real network |
 | Can the cap be broken? | No, in every scenario we tried. An existing gateway let through 3 to 5 times its cap | A real provider's bill |
-| Can OpenAI's own library read other providers' streams? | Yes, for our hand-written examples and for recorded answers of the real Gemini | Anthropic, and live calls |
+| Can OpenAI's own library read other providers' streams? | Yes, for our hand-written examples and for recorded answers of the real Gemini | Live calls |
 | Do our fixes stop attacks that hit a real gateway? | Yes, in 5 of 5 small demos | Build them into the product |
 
 Methods, limits and one instructive mistake: [experiments](experiments/README.md).

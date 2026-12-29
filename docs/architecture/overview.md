@@ -2,7 +2,7 @@
 
 **Status: the gateway makes a complete call to an OpenAI-compatible provider, tested with a
 pretend one, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
-log work in the control API. The web page and Anthropic are still a design.**
+log work in the control API. The web page is still a design.**
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,6 @@ flowchart LR
     C -->|encrypt only| K[Key service]
     G -->|decrypt only| K
     G --> O[OpenAI-compatible]
-    G --> N[Anthropic]
     G --> M[Gemini]
 ```
 

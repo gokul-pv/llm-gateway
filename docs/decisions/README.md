@@ -23,6 +23,7 @@ called an ADR (architecture decision record).
 | [15](0015-gemini-translation.md) | Gemini's thought signature travels with the tool call | Agent (Claude) | Accepted; built, tested with recorded answers |
 | [16](0016-provider-keys-keep-their-budget.md) | A removed provider key keeps its row, its cap and its costs | Agent (Claude) | Accepted; built and tested |
 | [17](0017-one-row-per-call.md) | The reservation and the record of a call are one row | Agent (Claude) | Accepted; built and tested |
+| [18](0018-providers-in-the-first-release.md) | Which providers are in the first release | Human (project owner); the agent advised | Accepted; two of six built |
 
 ## Add one
 

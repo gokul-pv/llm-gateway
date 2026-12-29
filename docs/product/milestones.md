@@ -41,14 +41,14 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 1.12 | Add, replace and remove a provider key; free, or paid with a cap | Backend | S | **Built and tested** ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)): a paid key without a cap is refused. **Removing a key and adding it again in the same month does not start a new cap**, and past costs stay. No answer ever contains the key, only its last four characters. An error about a wrong request does not repeat what was sent, as FastAPI does by default |
 | 1.13 | Database row rules as a second barrier between customers | Security | M | With the workspace condition removed from a query, Postgres still returns no other customer's rows |
 
-## M2. Forwarding to three providers
+## M2. Forwarding to providers
 
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
 | 2.1 | Strict request object | Backend | M | **Built and tested:** unknown fields give a clear error that names the field; the incident-2 check passes on the product |
 | 2.2 | OpenAI-compatible provider | Backend | S | **Built and tested** with a pretend provider: the unmodified OpenAI library works, streaming or not. An address that is not on our list is never called, and a redirect is not followed |
-| 2.3 | Anthropic, both directions | Backend | L | Same, including a full tool-call conversation |
-| 2.4 | Gemini, both directions. Before Anthropic, because the owner can record real answers with a free key | Backend | L | **Built and tested** with 18 answers recorded from the real Gemini, with invented text only: the unmodified OpenAI library reads them, including a full tool-call conversation, and thinking is charged |
+| 2.3 | NVIDIA, Groq, OpenRouter and W&B Inference ([decision 18](../decisions/0018-providers-in-the-first-release.md)). An app can name any of their models | Backend | M | One set of tests runs for every provider. A field that a provider does not support is refused before money is reserved. **Real answers:** task 2.7 |
+| 2.4 | Gemini, both directions | Backend | L | **Built and tested** with 18 answers recorded from the real Gemini, with invented text only: the unmodified OpenAI library reads them, including a full tool-call conversation, and thinking is charged |
 | 2.5 | Errors in OpenAI's shape | Backend | M | **Built and tested** with a pretend provider: the library raises the right exception for 400, 401, 402, 429 and 5xx, and does not repeat a call that can never succeed |
 | 2.6 | Read rate limits from response headers | Backend | S | Test with saved headers; "not known yet" before the first call |
 | 2.7 | **Daily check with real providers.** Needs keys with a small limit set at the provider | QA | M | Real, recorded streams pass the tests from the experiment |
@@ -115,23 +115,21 @@ little memory. The load tests of M5 run there too.
 
 ## Order of work for the MVP
 
-The numbers above say what belongs together, not what comes first. Providers (M2) need
-nothing from login (M1), so two sessions can work at the same time on different folders.
-The [rules for parallel sessions](../../AGENTS.md#parallel-sessions) apply.
+The numbers above say what belongs together, not what comes first. One session works at a time, because
+the owner found several confusing. Each line is one pull request and starts where the one before ends.
 
-| Stage | One session | Another session |
-|---|---|---|
-| **0. Foundation**, one session alone | Backend base: 1.1, 1.2. Then one thin call through the whole system: 2.2, 3.1 | - |
-| **1** | *Keys and accounts:* 1.4; 1.3 and 1.6; 1.5, 1.8, 1.9; 1.12; 3.8 and 2.11; rest of 1.10 and 1.11; 1.13 | *Providers:* 2.1, 2.5; 2.4; 2.3; 2.9 and 2.10; 2.6 and 2.8 |
-| **Checkpoint 1** | A user added through the control API adds a free and a paid key and calls each pretend provider through the gateway. The planted-key search (1.7) finds nothing | |
-| **2** | *Web page:* design direction; then 4.1, 4.2, 4.4; then 4.3, 4.7; then 4.8, 4.9 | *Money and failover:* 3.2, 3.9; then 3.3, 3.4, 3.5; then 3.7 |
-| **Checkpoint 2** | The whole path in a browser, 4.5 | |
-| **3. Outside proof** | 2.7, 3.6, 4.6. Needs the owner's provider keys and a person who has not seen the project | |
-
-Task 1.10 is split: limits on calls belong to *Providers*, limits on stored keys to *Keys
-and accounts*. In stage 1, a semicolon separates pull requests, and only *Keys and accounts*
-changes the database. The thin call comes first because working code shows how the parts connect.
+| Order | Tasks |
+|---|---|
+| 1 | Call records and free keys: 3.8, 2.11 |
+| 2 | Providers: 2.3, 2.6, 2.8, 2.9, 2.10 |
+| 3 | Money: 3.2, 3.3, 3.4, 3.5, 3.9 |
+| 4 | Failover: 3.7 |
+| 5 | Accounts: 1.7, 1.10, 1.11, 1.13. **Checkpoint 1:** a user added through the control API adds a free and a paid key and calls each pretend provider through the gateway |
+| 6 | Web page: 4.1 to 4.5, 4.7 to 4.9. **Checkpoint 2:** the whole path in a browser |
+| 7 | Outside proof: 2.7, 3.6, 4.6. Needs the owner's provider keys and a person who has not seen the project |
 
 ## Later
+
+Anthropic (both directions), Cerebras and embeddings come after the first release.
 
 Consumer and enterprise steps, each with its trigger, are in [scaling](../architecture/scaling.md).
