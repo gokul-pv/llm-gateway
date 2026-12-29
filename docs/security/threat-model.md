@@ -5,7 +5,7 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 5 and 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys and their audit log.
+steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, and the audit log for both. Steps 8 and 9 in part, see below.
 
 ## Step by step
 
@@ -36,12 +36,12 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | | Stealing a session | **Tested:** scripts cannot read the cookie; the database has only a hash; a session ends after one day, or at once with a logout |
 | | Sending someone to a false page after login | **Tested:** the address after login is fixed |
 | Changing data | Another website acting as the user | **Tested:** `SameSite` cookies and an origin check |
-| Denying an action | "I did not raise that cap" | **Tested** for gateway keys: an audit log that the programs' database user can add to but not change ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)). Someone who controls the control API can add false entries, but not remove any |
+| Denying an action | "I did not raise that cap" | **Tested** for gateway keys, provider keys and caps: an audit log that the programs' database user can add to but not change ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)). Someone who controls the control API can add false entries, but not remove any. An entry says that a cap changed, not to what |
 | Leaking data | One customer seeing another's data | **Tested:** `workspace_id` in every query of the control API. A test finds all routes, and one customer gets the same "not found" for another's things as for things that do not exist. **Planned:** database row rules as a second barrier (task 1.13) |
 | | Prompts in our database | We do not store them |
 | | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
-| Getting past a cap | Removing a provider key and adding it again, to start from zero | **Not solved yet:** today the budget is deleted with the key (task 1.12) |
-| | Marking a paid key as free, by mistake | We cannot notice it. The page says so (task 2.11) |
+| Getting past a cap | Removing a provider key and adding it again, to start from zero | **Tested:** the budget stays when the key goes, and the programs' database user may not delete either. The same for going from paid to free and back ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)). **Open:** deleting the whole account and signing up again (task 1.11) |
+| | Marking a paid key as free, by mistake | We cannot notice it. Today no harm is done, because free keys cannot make calls. The page will say so (task 2.11) |
 | Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | Limits on size, time, open calls and stored keys (task 1.10) |
 | Gaining rights | Using a route without signing in | **Tested:** every route needs a login unless it is listed as public. A test tries all routes. There are no roles yet |
 
@@ -50,8 +50,15 @@ A stolen GitHub token from us could not touch anyone's code. We drop the token r
 We store GitHub's number for the account, not the name or email.
 
 **Still open:** nothing limits how often a stranger can start a login. Each finished attempt makes us
-ask GitHub once. Nothing limits how many gateway keys one user makes (task 1.10). The gateway does not
+ask GitHub once. Nothing limits how many gateway keys one user makes (task 1.10). A user has at most one
+stored key for each provider. The gateway does not
 check that its database user cannot change the audit log; only the control API does.
+
+**Step 8 so far:** a test puts a planted key into every field of every route of the control API, and
+searches the answers, its log and the database. The same for the gateway is task 1.7.
+
+**Step 9 so far:** removing a key empties it in the table at once. Postgres can keep the old, still encrypted
+value in its files until it cleans up, and backups keep it longer. Deleting an account is task 1.11.
 
 ## Encryption in simple words
 

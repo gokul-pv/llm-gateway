@@ -1,7 +1,7 @@
 # Set up the project
 
-You can sign in with GitHub and make gateway keys, but there is no web page yet, and no way to add a
-provider key. This gets the tests and the two programs running.
+You can sign in with GitHub, make gateway keys and add provider keys, but there is no web page yet.
+This gets the tests and the two programs running.
 
 ## You need
 
@@ -61,31 +61,41 @@ a new table is closed to the programs until then. On a real server, give the use
 (`createuser --pwprompt`). The control API does not start with a user who can change the audit log.
 **The gateway does not check this yet**, so give it the same address.
 
+Provider keys are locked with a key pair: one half locks, the other opens. Make a pair:
+
+```bash
+uv run python -m backend.shared.keys
+```
+
+It prints two lines, `LLM_GATEWAY_DECRYPTION_KEY=...` and `LLM_GATEWAY_ENCRYPTION_KEY=public-...`. **Keep
+them:** stored provider keys open only with the pair they were locked with. The first is secret and belongs
+to the gateway only. The second belongs to the control API. Each program refuses the other's half.
+
 The control API also needs to know its own address, and our app's registration at GitHub
 ([see below](#sign-in-with-github)). To see it start, any text will do for the last two:
 
 ```bash
+LLM_GATEWAY_ENCRYPTION_KEY="public-..." \
 LLM_GATEWAY_PUBLIC_URL="http://127.0.0.1:8001" \
 LLM_GATEWAY_GITHUB_CLIENT_ID="fake-id" \
 LLM_GATEWAY_GITHUB_CLIENT_SECRET="fake-secret" \
   uv run uvicorn backend.control.app:app --port 8001
 ```
 
-Give these three to the control API only. The gateway and the database changes refuse to run with them.
+Give these four to the control API only. The gateway and the database changes refuse to run with them.
 
-The gateway also needs the half of the key pair that opens provider keys. Make one, and give it to
-the gateway only: the control API and the database changes refuse to run with it.
+The gateway gets the half that opens:
 
 ```bash
-LLM_GATEWAY_DECRYPTION_KEY="$(uv run python -m backend.shared.keys)" \
+LLM_GATEWAY_DECRYPTION_KEY="..." \
   uv run uvicorn backend.gateway.app:app --port 8002
 ```
 
-This makes a new key at every start, which is enough for a look. Stored provider keys open only
-with the key they were locked for. Both programs answer `GET /health`: 200 when they reach
+Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
-because without that change they would work again.
+because without that change they would work again. Undoing change 0005 keeps the costs of removed provider
+keys, but forgets which keys were marked free.
 
 ## Sign in with GitHub
 
@@ -106,6 +116,25 @@ the id of your workspace.
 
 For a real server use a second OAuth app and an `https://` address.
 
+## Add a provider key
+
+The routes are for the future page. Until then, a program can use them with your session cookie and an
+`Origin` header with the public address. All bodies are JSON:
+
+| Request | Body | What happens |
+|---|---|---|
+| `GET /provider-keys` | | Lists your keys, also removed ones, with cap and spending |
+| `POST /provider-keys` | `{"provider": "openai", "key": "...", "free": false, "cap_nanos": 5000000000}` | Adds a paid key with a cap of $5 |
+| `POST /provider-keys/{id}/replace` | `{"key": "..."}` | A new key. Cap and spending stay |
+| `POST /provider-keys/{id}/cap` | `{"free": false, "cap_nanos": 9000000000}` or `{"free": true}` | Another cap, or free |
+| `POST /provider-keys/{id}/remove` | | Removes the key. Its costs stay |
+
+- Caps are whole nano-dollars, billionths of a dollar.
+- **A cap is a total for now.** It does not start again each month until task 3.9 is built.
+- **A key marked free cannot make calls yet** (task 2.11).
+- Adding a removed provider again continues with the old spending.
+- If a key leaked, also cancel it at the provider. We can only forget it.
+
 ## Before your first commit
 
 ```bash
@@ -122,6 +151,7 @@ the form of its message.
 | `Postgres cannot start here` | Read the reason after it. Often `initdb` is not on the `PATH` |
 | `no free shared-memory slot` | See [below](#no-free-shared-memory-slot) |
 | `this database user can change the audit log` | You started the control API as the owner of the tables. Use the [separate user](#run-the-backend) |
+| `make both halves with: python -m backend.shared.keys` | A half of the key pair is damaged, or the two were swapped. See [above](#run-the-backend) |
 | `permission denied for table` or `InsufficientPrivilegeError` | The programs' user has no right to a table. Repeat the `rights` step |
 | `TooManyConnectionsError` in a cap test | The cap did not break. These tests start four gateways, and each keeps 10 connections open. A Postgres allows 100 by default, so do not run them twice at the same time on one server |
 | `set GLC_PATH to a glc checkout` | Nothing. These tests compare with another project and are optional |
