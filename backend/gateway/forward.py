@@ -12,12 +12,19 @@ import logging
 import time
 from collections import Counter
 from collections.abc import AsyncIterator
+from typing import Annotated
 from uuid import UUID
 
 import asyncpg
 import httpx2
 from cryptography.exceptions import InvalidTag
-from pydantic import BaseModel, SecretStr, ValidationError
+from pydantic import (
+    BaseModel,
+    SecretStr,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
@@ -58,11 +65,19 @@ ORDER BY p.above_tokens
 FIND_BACKUP = "SELECT backup FROM current_fallbacks WHERE workspace_id = $1 AND model = $2"
 
 
+def or_nothing(value: object, check: ValidatorFunctionWrapHandler) -> object:
+    try:
+        return check(value)
+    except ValidationError:
+        return None
+
+
 class Answer(BaseModel):
     """The parts we read from a provider's answer, or from one piece of a stream."""
 
     choices: list | None = None
-    usage: Usage | None = None
+    # With numbers that cannot be right the cost stays unknown, so the call is charged in full.
+    usage: Annotated[Usage | None, WrapValidator(or_nothing)] = None
     error: object = None
 
     @property
@@ -73,11 +88,13 @@ class Answer(BaseModel):
         return bool(self.error or any(inside))
 
 
-def read_answer(data: bytes) -> Answer | None:
+def read_answer(data: bytes) -> Answer:
+    """What failed never goes to the app, because its text can contain the key. That includes
+    everything that we do not understand."""
     try:
         return Answer.model_validate_json(data)
     except ValidationError:
-        return None  # the cost stays unknown, so the call is charged in full
+        return Answer(error="not an answer")
 
 
 @contextlib.asynccontextmanager
@@ -118,8 +135,8 @@ async def find_route(
     row = rows[0]  # the others differ only in the price for longer requests
     if not row["free"] and row["input"] is None:
         message = (
-            f"We have no price for {name}, so its cost cannot be limited. Enter its price, or use "
-            "a key that is marked free."
+            f"We have no price for this model of {provider}, so its cost cannot be limited. Enter "
+            "its price, or use a key that is marked free."
         )
         raise Refusal(400, "model_without_price", message)
     try:
@@ -255,7 +272,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
             if answer.status_code == 200:
                 content = speaks.answer(content, model)
                 read = read_answer(content)
-                failed = bool(read and read.failed)
+                failed = read.failed
     except httpx2.TimeoutException as problem:
         await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
@@ -273,7 +290,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
 
     refusal = None
     if failed:
-        refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
+        refusal = Refusal(502, "provider_failed", f"{provider} did not give a proper answer.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
     # With a key that the provider does not know, there is nobody whom it could bill.
@@ -300,7 +317,7 @@ async def begin(
         await asyncio.wait({first}, timeout=limits.KEEP_ALIVE_SECONDS)
         if first.done():
             data = first.result()
-            if data is None or ((piece := read_answer(data)) and piece.failed):
+            if data is None or (data not in (b"", b"[DONE]") and read_answer(data).failed):
                 await answer.aclose()
                 return None
     except BaseException:
@@ -401,9 +418,10 @@ class Relay(StreamingResponse):
                 if data == b"[DONE]":
                     self.finished = True
                     self.status = 200
-                elif piece := read_answer(data):
+                elif data:
+                    piece = read_answer(data)
                     if piece.failed:
-                        break  # our own error follows; the provider's can contain the key
+                        break  # our own error follows
                     self.usage = piece.usage or self.usage
                     if piece.usage and not piece.choices and not self.show_usage:
                         continue  # the app did not ask for it and may not expect it

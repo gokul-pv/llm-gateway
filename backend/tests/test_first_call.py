@@ -41,6 +41,8 @@ MODELS = (
     "false-count",
     "error-in-200",
     "error-in-choice",
+    "not-json",
+    "odd-error",
     "full-message",
     "says",
     "silent",
@@ -206,7 +208,7 @@ def test_a_provider_that_refuses(world, model, stream):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("model", ["error-in-200", "error-in-choice"])
+@pytest.mark.parametrize("model", ["error-in-200", "error-in-choice", "not-json", "odd-error"])
 def test_an_error_inside_a_successful_answer(world, model, stream):
     """Some providers answer 200 and then report an error. Its text can contain the key."""
     customer = world.customer()

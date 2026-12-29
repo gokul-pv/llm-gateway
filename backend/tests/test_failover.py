@@ -231,7 +231,7 @@ def test_a_first_try_that_was_never_sent_costs_nothing(world):
     [
         ({"groq": 1}, SECOND, {}, "could go over the spending cap"),
         ({}, "openrouter/m", {}, "no stored key for openrouter"),
-        ({}, "groq/unknown", {}, "no price for groq/unknown"),
+        ({}, "groq/unknown", {}, "no price for this model of groq"),
         ({}, SECOND, {"seed": 1, "logprobs": True}, "logprobs"),  # Groq has no such field
         ({}, "groq/says", {}, "groq refused the call with status 503"),
     ],
