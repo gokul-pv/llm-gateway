@@ -109,6 +109,8 @@ def test_messages_have_only_what_these_providers_describe(provider):
 def test_a_field_without_effect_is_no_reason_to_refuse():
     nothing = {"frequency_penalty": 0, "logprobs": False, "logit_bias": {}, "top_logprobs": 0}
     assert body_for("groq", ask(**nothing)) == body_for("groq", ask())
+    text = {"response_format": {"type": "text"}, "parallel_tool_calls": True}
+    assert body_for("nvidia", ask(**text)) == body_for("nvidia", ask())
 
 
 @pytest.mark.parametrize(
@@ -122,6 +124,7 @@ def test_strict_tools(provider, stays):
 THOUGHTS = {
     "reasoning": "The app should not send this on.",
     "reasoning_content": None,
+    "tool_calls": [],
     "reasoning_details": [{"type": "reasoning.encrypted", "data": "abc"}],
 }
 
@@ -133,6 +136,7 @@ def test_an_answer_with_thoughts_can_be_sent_back(provider):
     sent = body_for(provider, ask(messages=talk))["messages"][1]
     details = {"reasoning_details": THOUGHTS["reasoning_details"]}
     expected = {"role": "assistant", "content": "hi"}
+    sent = {name: value for name, value in sent.items() if value is not None}
     assert sent == (expected | details if provider == "openrouter" else expected)
 
 

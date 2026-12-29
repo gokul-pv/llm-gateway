@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Discriminator,
     FailFast,
@@ -119,12 +120,17 @@ class ToolCall(Strict):
     index: Annotated[int | None, Field(exclude=True)] = None  # added by the library, as above
 
 
+def none_if_empty(value: object) -> object:
+    """Some providers write an empty list into an answer without tool calls."""
+    return None if value == [] else value
+
+
 class AssistantMessage(Strict):
     role: Literal["assistant"]
     content: AnswerText | None = None
     name: str | None = None
     refusal: str | None = None
-    tool_calls: Many[ToolCall] | None = None
+    tool_calls: Annotated[Many[ToolCall] | None, BeforeValidator(none_if_empty)] = None
     # Apps send an earlier answer back as it was, including these empty fields.
     annotations: Annotated[list | None, Field(max_length=0, exclude=True)] = None
     audio: Annotated[None, Field(exclude=True)] = None

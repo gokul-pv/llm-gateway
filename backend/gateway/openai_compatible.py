@@ -34,6 +34,7 @@ WITHOUT_EFFECT: dict = {
     "logprobs": False,
     "parallel_tool_calls": True,
     "presence_penalty": 0,
+    "response_format": {"type": "text"},
     "top_logprobs": 0,
 }
 WITHOUT_COUNTERPART = "This provider does not support it."
