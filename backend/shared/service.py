@@ -8,14 +8,16 @@ from starlette.responses import JSONResponse
 
 from backend.shared.settings import Settings
 
-# True for the owner of the table, a superuser, and anyone who can act as one of them. Also for
-# someone who can delete a workspace, because Postgres then deletes its entries as the owner.
+# True for the owner of the table or its schema, a superuser, and anyone who can act as one of them.
+# Also for someone who can delete a workspace: Postgres then deletes its entries as the owner.
 CAN_CHANGE_LOG = """
 SELECT pg_has_role($1::text, relowner, 'MEMBER')
-    OR has_table_privilege($1::text, oid, 'UPDATE, DELETE, TRUNCATE')
-    OR has_any_column_privilege($1::text, oid, 'UPDATE')
+    OR pg_has_role($1::text, nspowner, 'MEMBER')
+    OR has_table_privilege($1::text, c.oid, 'UPDATE, DELETE, TRUNCATE')
+    OR has_any_column_privilege($1::text, c.oid, 'UPDATE')
     OR has_table_privilege($1::text, 'public.workspaces', 'DELETE')
-FROM pg_class WHERE oid = 'public.audit_log'::regclass
+FROM pg_class c JOIN pg_namespace n ON n.oid = relnamespace
+WHERE c.oid = 'public.audit_log'::regclass
 """
 
 

@@ -3,6 +3,7 @@
 import asyncio
 import subprocess
 import sys
+from collections.abc import Iterator
 from uuid import uuid4
 
 import asyncpg
@@ -12,7 +13,7 @@ from backend.migrations.rights import give_rights
 from backend.tests.customer import query
 from backend.tests.database import as_user, dump, new_user, prepare
 from backend.tests.test_apps import GITHUB
-from experiments.common.processes import ROOT, clean_env, running_app
+from experiments.common.processes import ROOT, clean_env, on_postgres, running_app
 
 ENTRY = """
 WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
@@ -41,6 +42,8 @@ SELECT workspace_id, id, 'gateway_key_created', gen_random_uuid() FROM u
         # What a cancelled key was called, and whose it was, is history as well.
         "DELETE FROM gateway_keys",
         "UPDATE gateway_keys SET name = 'other'",
+        # Raising a cap comes with task 1.12, and then with an entry.
+        "UPDATE budgets SET cap_nanos = 1",
     ],
 )
 def test_the_programs_cannot_change_history(database_url, app_user, attack):
@@ -68,20 +71,26 @@ def test_giving_rights_again_takes_away_what_is_not_on_the_list(database_url, ap
         query(ours, "DELETE FROM audit_log")
 
 
-def test_a_user_who_can_act_as_the_owner_gets_no_rights(postgres_server, database_url, app_user):
-    prepare(database_url, app_user)
+@pytest.fixture
+def two_users(postgres_server) -> Iterator[tuple[str, str]]:
+    """Name it before database_url: then the database goes first, also after a failure. Postgres
+    keeps a user who still has a right in some database."""
     with new_user(postgres_server) as owner, new_user(postgres_server) as member:
-        query(database_url, f"GRANT {owner} TO {member}")
-        query(database_url, f"ALTER TABLE audit_log OWNER TO {owner}")
-        try:
-            for user in (owner, member):
-                with pytest.raises(ValueError, match="make a separate one"):
-                    asyncio.run(give_rights(database_url, user))
-            # Nothing of the failed attempt stays, so there is nothing to clean up either.
-            with pytest.raises(asyncpg.InsufficientPrivilegeError):
-                query(as_user(database_url, member), "SELECT * FROM budgets")
-        finally:
-            query(database_url, "ALTER TABLE audit_log OWNER TO CURRENT_USER")
+        on_postgres(postgres_server, f"GRANT {owner} TO {member}")
+        yield owner, member
+
+
+@pytest.mark.parametrize("thing", ["TABLE audit_log", "SCHEMA public"])
+def test_a_user_who_can_act_as_the_owner_gets_no_rights(two_users, database_url, app_user, thing):
+    owner, member = two_users
+    prepare(database_url, app_user)
+    query(database_url, f"ALTER {thing} OWNER TO {owner}")
+    for user in two_users:
+        with pytest.raises(ValueError, match="make a separate one"):
+            asyncio.run(give_rights(database_url, user))
+    # Nothing of the failed attempt stays.
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        query(as_user(database_url, member), "SELECT * FROM budgets")
 
 
 def test_a_right_that_everyone_has_is_noticed(database_url, app_user):

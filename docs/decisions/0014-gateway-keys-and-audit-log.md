@@ -35,7 +35,8 @@ emptied it by deleting the workspace. So the programs may not delete workspaces 
 
 **A mistake must not remove the protection without a word.** The `rights` command refuses a user who can
 change the log in another way, and the control API does not start with one: for example the owner, or
-someone who may delete workspaces.
+someone who may delete workspaces. It does not find every strange setup, such as a user who may make
+other users, so give this one no other rights.
 
 We removed each protection in turn, and a test failed each time. The two-customer test finds the routes
 itself, and fails when a route is not described in it.
@@ -46,8 +47,8 @@ itself, and fails when a route is not described in it.
 
 - One more step when setting up, and the `rights` command after every database change. Whoever forgets it
   gets errors, not a silent gap.
-- **Someone who controls the control API can still add false entries**, and make or cancel keys. They
-  cannot remove the entries that are there.
+- **Someone who controls the control API can still add false entries**, and make, cancel or bring back
+  keys without an entry. They cannot remove the entries that are there.
 - The owner of the tables and the server's administrators can change everything.
 - Both programs share one user, so the gateway could also make keys. **The gateway does not check at its
   start** that it runs as this user.
