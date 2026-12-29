@@ -9,7 +9,10 @@ from pathlib import Path
 import httpx2
 import pytest
 
+from backend.gateway.gemini import NO_SIGNATURE, to_gemini
+from backend.gateway.request import read_request
 from backend.tests import record_gemini
+from backend.tests.openai_requests import REQUESTS
 from backend.tests.pretend_gemini import CONTINUE, PROJECT, SIGNATURE
 from experiments.common.processes import ROOT, clean_env, running_app
 
@@ -79,13 +82,60 @@ def test_keeps_the_bytes_and_only_harmless_headers(run, tmp_path):
 
 def test_the_tool_conversation_continues_the_real_answer(run):
     _, _, seen = run()
-    with_it, without = [c["body"]["contents"] for c in seen if len(c["body"]["contents"]) == 3]
+    long = [c["body"]["contents"] for c in seen if len(c["body"]["contents"]) == 3]
+    with_it, without, _ = long  # the last one is translated by the gateway
 
     assert with_it[1]["parts"][0]["thoughtSignature"] == SIGNATURE
     assert "thoughtSignature" not in without[1]["parts"][0]
     for contents in (with_it, without):
         result = contents[2]["parts"][0]["functionResponse"]
         assert (result["id"], result["name"]) == ("id-Köln", "get_weather")
+
+
+def test_the_gateways_own_requests_are_sent_byte_for_byte(run):
+    """Otherwise the real Gemini would not judge what the gateway sends."""
+    _, _, seen = run()
+    ours = [call["body"] for call in seen[-len(REQUESTS) :]]
+    for body, asked in zip(ours, REQUESTS.values(), strict=True):
+        expected = to_gemini(read_request(json.dumps(asked).encode()), record_gemini.MODEL)
+        assert json.dumps(body, ensure_ascii=False).encode() == expected
+        assert body["cacheControl"] == {"mode": "OFF"}
+    _, conversation, schema, tools, json_object = ours
+    call, result = (content["parts"][0] for content in conversation["contents"][1:])
+    assert call["thoughtSignature"] == NO_SIGNATURE
+    assert result["functionResponse"]["response"] == {"result": "18 degrees, light rain ☔"}
+    assert 3000 < len(json.dumps(schema["generationConfig"]["responseJsonSchema"])) < 5000
+    assert len(tools["tools"][0]["functionDeclarations"]) == 20
+    assert json_object["generationConfig"]["responseMimeType"] == "application/json"
+
+
+@pytest.mark.parametrize(("way", "verdict"), [("good", "OK"), ("costly", "OVER OUR LIMIT")])
+def test_the_owner_sees_at_once_whether_a_limit_is_broken(run, way, verdict):
+    _, printed, _ = run(way)
+    lines = [line for line in printed.splitlines() if "we reserve" in line]
+    assert len(lines) == len(REQUESTS)
+    assert all(verdict in line for line in lines)
+
+
+def test_a_refused_request_does_not_stop_the_others(run, tmp_path):
+    code, printed, seen = run("no-large-schema")
+
+    assert code == 0
+    assert "The schema is too large." in printed
+    assert len(seen) == len(record_gemini.CALLS)
+    saved = files(tmp_path)
+    assert json.loads(saved["sent_large_schema.json"])["status"] == 400
+    assert json.loads(saved["sent_json_object.json"])["status"] == 200
+
+
+@pytest.mark.parametrize("way", ["bad-key", "wrong-country"])
+def test_a_refusal_that_is_not_about_the_request_stops(run, tmp_path, way):
+    """Saved under the names of the calls, it would look as if they were recorded."""
+    code, _, seen = run(way)
+
+    assert code == 1
+    assert len(seen) == 1
+    assert set(files(tmp_path)) == {"error_400.json", "error_400.body"}
 
 
 @pytest.mark.parametrize("way", ["leak-in-body", "leak-of-a-part", "leak-in-header"])

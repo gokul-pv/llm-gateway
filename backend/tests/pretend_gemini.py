@@ -29,8 +29,8 @@ def part_for(body: dict) -> list[dict]:
     return [calls[0] | {"thoughtSignature": SIGNATURE}, *calls[1:]]
 
 
-def refusal(status: int, word: str, message: str, **headers: str) -> Response:
-    details = [{"metadata": {"consumer": f"projects/{PROJECT}"}}]
+def refusal(status: int, word: str, message: str, reason: str = "", **headers: str) -> Response:
+    details = [{"reason": reason, "metadata": {"consumer": f"projects/{PROJECT}"}}]
     error = {"code": status, "message": message, "status": word, "details": details}
     return JSONResponse({"error": error}, status, headers)
 
@@ -45,6 +45,12 @@ async def answer(request: Request) -> Response:
     if way == "limit" and len(seen) > 2:
         message = f"Quota exceeded for project {PROJECT}."
         return refusal(429, "RESOURCE_EXHAUSTED", message, **{"Retry-After": "30"})
+    if way == "bad-key":
+        return refusal(400, "INVALID_ARGUMENT", "API key not valid.", "API_KEY_INVALID")
+    if way == "wrong-country":
+        return refusal(400, "FAILED_PRECONDITION", "Not available in your country.")
+    if way == "no-large-schema" and "$defs" in str(body):
+        return refusal(400, "INVALID_ARGUMENT", "The schema is too large.")
     if way == "leak-in-body" and len(seen) > 2:
         return refusal(400, "INVALID_ARGUMENT", f"Bad key {key}")
     if way == "leak-of-a-part" and len(seen) > 2:
@@ -66,7 +72,11 @@ async def answer(request: Request) -> Response:
                 "continuationToken": CONTINUE,
             }
         ],
-        "usageMetadata": {"promptTokenCount": 1, "thoughtsTokenCount": 2, "totalTokenCount": 3},
+        "usageMetadata": {
+            "promptTokenCount": 99_999 if way == "costly" else 1,
+            "thoughtsTokenCount": 2,
+            "totalTokenCount": 3,
+        },
         "responseId": "answer-id-of-this-call",
     }
     headers = {"X-RateLimit-Remaining": "4", "X-Private": "private-value"}

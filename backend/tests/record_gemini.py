@@ -20,6 +20,10 @@ from pathlib import Path
 
 import httpx2
 
+from backend.gateway.gemini import most_input, to_gemini
+from backend.gateway.request import read_request
+from backend.tests.openai_requests import REQUESTS
+
 ADDRESS = "https://generativelanguage.googleapis.com"
 MODEL = "gemini-helium"
 FOLDER = Path(__file__).parent / "recordings" / "gemini"
@@ -58,6 +62,7 @@ class Call:
     shows: str = "STOP"
     times: int = 1
     follows: str = ""  # continues the conversation of this recording
+    limit: int = 0  # the input tokens that the gateway would reserve, if it made the body
 
     @property
     def path(self) -> str:
@@ -106,6 +111,15 @@ PERSON = {
     "properties": {"name": {"type": "string"}, "age": {"type": "integer"}},
     "required": ["name", "age"],
 }
+
+
+def translated(name: str, shows: str = "STOP") -> Call:
+    """A call with exactly the bytes that the gateway would send."""
+    asked = read_request(json.dumps(REQUESTS[name]).encode())
+    body = to_gemini(asked, MODEL)
+    return Call(name, json.loads(body), shows=shows, limit=most_input(asked, body))
+
+
 CALLS = [
     Call(
         "plain",
@@ -166,6 +180,11 @@ CALLS = [
         ask("Count from one to ten in words, one per line.", {"stopSequences": ["five"]}),
     ),
     Call("unknown_model", ask("Hello"), status=404, shows='"error"'),
+    translated("sent_plain"),
+    translated("sent_tool_without_signature"),
+    translated("sent_large_schema"),
+    translated("sent_many_tools", shows='"functionCall"'),
+    translated("sent_json_object"),
 ]
 
 
@@ -254,7 +273,7 @@ def record(key: str, calls: list[Call], done: list[Recording]) -> None:
                 body = continued(call.body, answer, keep_signature=call.status == 200)
                 call = replace(call, body=body)
             found = send(client, key, call)
-            if found.status not in (200, call.status):
+            if found.status not in (200, call.status) and not about_the_request(found):
                 # A real error is worth keeping too, but not under the name of this call.
                 done.append(replace(found, call=replace(call, name=f"error_{found.status}")))
                 raise Stop(explain(found))
@@ -264,6 +283,26 @@ def record(key: str, calls: list[Call], done: list[Recording]) -> None:
             if found.status != call.status:
                 note += f"  <- expected status {call.status}"
             print(f"  {call.name}: {found.status}, {len(found.body)} bytes{note}")
+            if found.status not in (200, call.status):
+                print(f"  {explain(found)}")
+            elif call.limit:
+                print(f"    {compared(found)}")
+
+
+def about_the_request(found: Recording) -> bool:
+    """Google refused this body, so the next one can still work. With a wrong key, or in a
+    country without the free tier, it answers 400 too, but then no call can work."""
+    refused = found.status == 400 and b'"INVALID_ARGUMENT"' in found.body
+    return refused and b"API_KEY_INVALID" not in found.body
+
+
+def compared(found: Recording) -> str:
+    counts = re.findall(rb'"promptTokenCount": *([0-9]+)', found.body)
+    if not counts:
+        return "Google did not say how many input tokens it counted."
+    tokens = int(counts[-1])
+    verdict = "OK" if tokens <= found.call.limit else "<- OVER OUR LIMIT, the cap does not hold"
+    return f"input tokens: Google counted {tokens}, we reserve {found.call.limit}  {verdict}"
 
 
 def explain(found: Recording) -> str:

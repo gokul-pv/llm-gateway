@@ -9,7 +9,7 @@ from backend.gateway.errors import Refusal
 from backend.gateway.gemini import NO_SIGNATURE, to_gemini
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_request
-from backend.tests.record_gemini import CALLS, PERSON, files_of
+from backend.tests.record_gemini import CALLS, PERSON, files_of, is_recorded
 
 SCHEMA = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
 WEATHER = {
@@ -114,11 +114,35 @@ def limit(asked: ChatRequest) -> int:
 def test_every_real_token_count_is_below_our_limit():
     """The cap depends on it. Only small schemas and one small tool were recorded."""
     answered = {
-        c.name for c in CALLS if json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
+        c.name
+        for c in CALLS
+        if not c.limit and json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
     }
     assert answered == set(ASKED)  # a new recording must be measured too
     for name in ASKED:
         assert real_input(name) * 2 < limit(asked_again(name)), name
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        # Until the owner has recorded them, pytest shows them as "xfailed".
+        pytest.param(
+            call,
+            id=call.name,
+            marks=pytest.mark.xfail(
+                not is_recorded(call.name), reason="not recorded yet", raises=FileNotFoundError
+            ),
+        )
+        for call in CALLS
+        if call.limit
+    ],
+)
+def test_the_real_gemini_accepts_what_the_gateway_sends(call):
+    about = json.loads(files_of(call.name)[0].read_bytes())
+    assert about["request"]["body"] == call.body  # otherwise record it again
+    assert about["status"] == 200
+    assert real_input(call.name) <= call.limit
 
 
 def test_the_limit_grows_faster_than_the_cost_of_a_schema():
