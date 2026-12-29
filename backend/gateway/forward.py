@@ -37,6 +37,10 @@ KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body
 # No connection, so the provider got nothing and cannot bill anything.
 NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 
+FIND_APP = """
+SELECT id, workspace_id FROM gateway_keys WHERE key_hash = $1 AND cancelled_at IS NULL
+"""
+
 FIND_ROUTE = """
 SELECT k.id, k.encrypted_key, k.free,
     coalesce(p.input_nanos_per_million, o.input_nanos_per_million) AS input,
@@ -89,11 +93,7 @@ async def find_app(pool: asyncpg.Pool, request: Request) -> App:
     found = None
     if scheme.lower() == "bearer" and key:
         async with needs_database():
-            found = await pool.fetchrow(
-                "SELECT id, workspace_id FROM gateway_keys "
-                "WHERE key_hash = $1 AND cancelled_at IS NULL",
-                hash_gateway_key(key),
-            )
+            found = await pool.fetchrow(FIND_APP, hash_gateway_key(key))
     if not found:
         raise Refusal(401, "invalid_api_key", "This gateway key is missing or not valid.")
     return App(found["id"], found["workspace_id"])

@@ -125,6 +125,27 @@ queueing for one key nor waiting for the disk explains them clearly.
 cloud, the database is on another machine, which adds a network trip. We repeat this on
 the development server (task M0.7).
 
+### And in the product?
+
+```bash
+POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run python -m experiments.cap.queries
+```
+
+The product asks the database four times for each paid call. 100 calls per second by 50 customers, with
+100,000 old calls and all known prices, on 2026-12-29 on the same laptop:
+
+| Query, in milliseconds | p50 | p99 |
+|---|---|---|
+| Find the app | 0.6 | 1.7 to 2.1 |
+| Find the key and the price | 0.7 | 1.5 to 1.7 |
+| Reserve | 1.1 | 1.9 to 2.2 |
+| Settle (the app already has its answer) | 0.9 | 1.4 to 1.6 |
+| *Comparison:* an empty query | 0.4 | 0.7 to 0.8 |
+
+**We leave them apart.** Combining two would save at most the time of an empty query, 0.4 ms, and the checks
+between them would move into the database. With a database on another machine each query also needs a network
+trip, so this has to be measured again there (task M0.7).
+
 ## 3. Compatibility
 
 **Question.** Can OpenAI's own library read Anthropic and Gemini streams after we translate them?
