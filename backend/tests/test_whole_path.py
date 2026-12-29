@@ -3,6 +3,7 @@
 GitHub and the providers are pretend ones, and only the prices are put into the database first.
 """
 
+import time
 from collections.abc import Iterator
 
 import openai
@@ -12,6 +13,7 @@ from backend.gateway.providers import PROVIDERS
 from backend.tests.customer import add_customer
 from backend.tests.test_first_call import DOLLAR, HELLO, REAL_COST
 from backend.tests.test_gateway_keys import create
+from backend.tests.test_login import Browser
 from backend.tests.test_own_prices import set_price
 from backend.tests.test_provider_keys import Both, add, both_programs
 
@@ -38,6 +40,14 @@ def ask(world: Both, key: str, model: str, stream: bool) -> str:
     return "".join(c.choices[0].delta.content or "" for c in chunks if c.choices)
 
 
+def settled(user: Browser) -> dict:
+    """The only provider key, as soon as no call is open: the cost comes after the last piece."""
+    deadline = time.monotonic() + 5
+    while (key := user.get("/provider-keys").json()[0])["reserved_nanos"]:
+        assert time.monotonic() < deadline, "the call was never settled"
+    return key
+
+
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_a_new_user_calls_every_provider(world, provider):
     model = f"{provider}/{GEMINI if provider == 'gemini' else 'm'}"
@@ -54,7 +64,7 @@ def test_a_new_user_calls_every_provider(world, provider):
     path = f"/provider-keys/{key['id']}"
     user.post(f"{path}/cap", json={"free": False, "cap_nanos": 10 * REAL_COST})
     assert ask(world, app, model, stream=provider != "gemini")
-    (shown,) = user.get("/provider-keys").json()
+    shown = settled(user)
     assert 0 < shown["spent_nanos"] <= shown["cap_nanos"]
     user.post(f"{path}/cap", json={"free": False, "cap_nanos": 1})
     with pytest.raises(openai.APIStatusError, match="spending cap"):
