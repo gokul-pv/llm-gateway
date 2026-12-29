@@ -10,7 +10,7 @@ import httpx2
 import pytest
 
 from backend.tests import record_gemini
-from backend.tests.pretend_gemini import PROJECT, SIGNATURE
+from backend.tests.pretend_gemini import CONTINUE, PROJECT, SIGNATURE
 from experiments.common.processes import ROOT, clean_env, running_app
 
 KEY = "fake-key-that-must-never-show-up"
@@ -63,16 +63,17 @@ def test_keeps_the_bytes_and_only_harmless_headers(run, tmp_path):
     run()
     saved = files(tmp_path)
 
-    # Exactly as it was sent, with its line ends, except for the answer id.
+    # Exactly as it was sent, with its line ends, except for what is removed.
     body = saved["cut_off_stream.body"]
     assert body.startswith(b'data: {"candidates"') and body.endswith(b'"removed"}\r\n\r\n')
     assert "Köln ☔".encode() in body
     about = json.loads(saved["cut_off_stream.json"])
-    assert about["removed"] == {"answer id": 1}
+    assert about["removed"] == {"answer id": 1, "continuation token": 1}
     assert about["headers"].keys() == {"content-type", "x-ratelimit-remaining"}
     assert "x-private" in about["headers_left_out"]
     assert not any(b"private-value" in data for data in saved.values())
     assert not any(PROJECT.encode() in data for data in saved.values())
+    assert not any(CONTINUE.encode() in data for data in saved.values())
     assert json.loads(saved["unknown_model.json"])["removed"] == {"project": 1}
 
 

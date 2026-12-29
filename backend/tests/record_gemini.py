@@ -29,12 +29,14 @@ PAUSE_SECONDS = 13.0
 TERMS = "https://aistudio.google.com/docs/terms#unpaid-services"
 
 KEPT_HEADERS = {"content-type", "retry-after"}  # and each one with "ratelimit" in its name
-# Google's errors can name the project of the key, and each answer has an id.
+# Google's errors can name the project of the key, and each answer has an id. A continuation
+# token holds the model's encrypted state, so that somebody can go on with the answer.
 PRIVATE = {
     "project": rb"(?i)(?<=projects/)[\w-]+|(?<=project=)[\w-]+|(?<=project )\d+",
     "account": rb"[\w.-]+@[\w.-]+\.gserviceaccount\.com",
     "long number": rb"(?<![\w.])\d{10,}(?![\w.])",
     "answer id": rb'(?<="responseId": ")[^"]+|(?<="responseId":")[^"]+',
+    "continuation token": rb'(?<="continuationToken": ")[^"]+|(?<="continuationToken":")[^"]+',
 }
 
 

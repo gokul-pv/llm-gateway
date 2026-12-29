@@ -14,6 +14,7 @@ from starlette.routing import Route
 seen: list[dict] = []
 SIGNATURE = "c2lnbmF0dXJl"
 PROJECT = "123456789012"
+CONTINUE = "Y29udGludWF0aW9u"
 
 
 def part_for(body: dict) -> list[dict]:
@@ -62,6 +63,7 @@ async def answer(request: Request) -> Response:
             {
                 "content": {"role": "model", "parts": part_for(body)},
                 "finishReason": "MAX_TOKENS" if limit < 100 else "STOP",
+                "continuationToken": CONTINUE,
             }
         ],
         "usageMetadata": {"promptTokenCount": 1, "thoughtsTokenCount": 2, "totalTokenCount": 3},
