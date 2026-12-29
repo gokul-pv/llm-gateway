@@ -27,6 +27,7 @@ from backend.gateway.request import (
     UserMessage,
     as_json,
 )
+from backend.gateway.schema_size import added_by_references
 
 # Google's own word for "this tool call has no signature":
 # https://aistudio.google.com/docs/thought-signatures?generate-content=true#faqs
@@ -48,9 +49,9 @@ FINISH = {
     "SPII": FILTERED,
     "ESCALATION": FILTERED,
 }
-# How often the bytes of a JSON schema count in the reservation. Google adds hidden text for a
-# schema: the one we recorded cost about 1.4 tokens for each byte. Larger ones are not measured.
-SCHEMA_COUNTS = 3
+# Input tokens that we reserve for the hidden text that Google adds when it must answer in JSON.
+# In the four answers that we recorded, it was less than 170.
+HIDDEN_FOR_JSON = 500
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 
 
@@ -180,11 +181,16 @@ def to_gemini(asked: ChatRequest, model: str) -> bytes:
 
 
 def most_input(asked: ChatRequest, body: bytes) -> int:
-    """One token for each byte. For text and tools, Google counted a quarter of that or less."""
-    if not isinstance(asked.response_format, SchemaFormat):
-        return len(body)
-    schema = as_json(asked.response_format.json_schema.schema_ or {})
-    return len(body) + (SCHEMA_COUNTS - 1) * len(schema)
+    """One token for each byte, with the references in schemas written out, as Google does."""
+    most = len(body)
+    for tool in asked.tools or []:
+        most += added_by_references(tool.function.parameters or {}, "tools")
+    if asked.response_format and asked.response_format.type != "text":
+        most += HIDDEN_FOR_JSON
+    if isinstance(asked.response_format, SchemaFormat):
+        schema = asked.response_format.json_schema.schema_ or {}
+        most += added_by_references(schema, "response_format")
+    return most
 
 
 class FunctionCall(BaseModel):

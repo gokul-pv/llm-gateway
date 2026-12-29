@@ -61,31 +61,39 @@ we do not know is treated the same way, and never as a complete answer.
   [12 January 2027](https://aistudio.google.com/docs/caching?generate-content=true) they cost 1.25 times
   the input price, and we reserve only the simple price. Reading from the cache stays possible.
   The real Gemini [accepted the switch](../../backend/tests/recordings/gemini/sent_plain.body).
-- For input we reserve one token for each byte we send. All nine recorded answers stay far below that.
-  But Google adds hidden text for a JSON schema: about 1.4 tokens for each byte of the recorded one. So
-  the bytes of a schema count three times. **Large schemas, `json_object` and many tools are not
-  measured.** The tool we recorded cost about a quarter of a token for each byte, so tools get no margin.
+  **We have no proof that it stops the copies:** one later answer reports 2,647 tokens read from a cache.
+- For input we reserve one token for each byte we send, with the references of a schema written out, and
+  500 more if the answer must be JSON. See the next part.
 - A kind of token that we do not know counts as output, the more expensive kind.
 
 *Outside facts checked on 2026-12-29.*
 
-## Open: a schema that uses one part many times
+## Our first rule for schemas was wrong
 
-A JSON schema can define a part once (`$defs`) and refer to it many times (`$ref`). We do not know if
-Google counts such a part once or each time. The recording command measures it with
-`sent_repeated_schema`: 1,425 bytes, but about 12,000 with each reference written out.
+A JSON schema can define a part once (`$defs`) and refer to it many times (`$ref`). Our first rule counted
+each byte of a schema three times, because the first small schema had cost 1.4 tokens for each byte. Then
+we measured a schema that uses one part 25 times. We had reserved 4,583 tokens, and the real Gemini
+[counted 4,728](../../backend/tests/recordings/gemini/sent_repeated_schema.body): **a call could have
+gone over the cap.** Google counts the part each time.
 
-| Google counted | Meaning | Then |
-|---|---|---|
-| Up to about 2,000 tokens | The part counts once | Three for each byte stays |
-| More than about 3,000 tokens | The part probably counts each time, **even if the command prints `OK`** | We reserve for the size with each reference written out, also in tools |
+| Recorded schema | Bytes | Written out | Tokens, without the question | We now reserve for the whole call |
+|---|---|---|---|---|
+| Small | 119 | 119 | about 166 | 901 |
+| Large | 3,772 | 5,411 | about 1,970 | 11,589 |
+| One part, 25 times | 1,421 | 11,570 | about 4,680 | 13,541 |
 
-We would not refuse large schemas instead: the cap already refuses what is too expensive. The size can be
-added up for each part, without writing the schema out, because a few parts that use each other twice
-could fill the memory.
+This looks like a fixed part of roughly 120 tokens and 0.4 for each written-out byte. We reserve 500 and
+1.0. Three times the written-out size would be safe too, but would refuse good calls near the cap. All 15
+real counts are now below half of our limit. **Three schemas are a small sample**; task 3.5 measures more.
 
-**A schema that refers to itself** has no such size. Then we would refuse it with 400. Today the gateway
-passes it on, reserves three for each byte, and Google decides. Nothing of this is built.
+- **We only add sizes up.** Parts that use each other twice stand for billions of bytes after a few
+  hundred, so we never write a schema out. More than 10 MB, or more than 100 steps from part to part, is
+  refused with 400.
+- **A schema that refers to itself is refused**, because it has no size. So is each reference that is not
+  `#/$defs/<name>` or `#/definitions/<name>`, and each of `$id`, `$anchor`, `$dynamicAnchor`,
+  `$dynamicRef` and `$recursiveRef`. This also holds for these words inside an example or a fixed value.
+- **Tools count in the same way**, because they can have references too. No recording measures that. Twenty
+  tools without references cost about a quarter of a token for each byte.
 
 ## What it costs us
 

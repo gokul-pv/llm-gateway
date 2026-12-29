@@ -11,6 +11,7 @@ A refused call is annoying. An uncapped one can cost real money.
 | Provider rejects the request | Does not switch, because that would hide the problem. Charges the full reservation until task 3.4 | The provider's status and our own words, never the provider's text | Tested |
 | Provider rejects the stored key, or the account has no credit left | The same | 424 or 402. [Why not the provider's status](#which-status-an-app-sees) | Tested |
 | Gemini reports that its answer went wrong, for example a tool call that is not valid | Never shows it as complete. Charges the real cost if it is known, otherwise the full reservation | 502, or an error event in a stream | Tested, with invented answers |
+| A schema for Gemini refers to itself, or its references stand for more than 10 MB | Refuses before anything is reserved ([why](../decisions/0015-gemini-translation.md)) | 400 | Tested |
 | An app sends a Gemini tool call back without its signature | Sends Google's own word for "no signature" ([why](../decisions/0015-gemini-translation.md)) | Nothing | Tested; the real Gemini accepted it once |
 | Something unexpected goes wrong inside the gateway | Charges the full reservation if there is one. Logs where it happened, without the error's text once a provider key is open | 500 | Tested |
 | The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Tested for gateway keys, provider keys and caps |

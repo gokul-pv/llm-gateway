@@ -36,9 +36,7 @@ network that replaces certificates it fails; use another network.
 
 The calls that begin with `sent_` are translated by the gateway itself, from the requests in
 [openai_requests.py](../openai_requests.py). For each, the command prints how many input tokens Google
-counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.** Four
-are **not recorded yet**: `sent_repeated_schema`, `sent_large_schema`, `sent_many_tools` and
-`sent_json_object`.
+counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.**
 
 ## The files
 
@@ -78,7 +76,9 @@ Two values are encrypted by Google, so **we cannot read what is in them**:
 - The switch for cache writes, Google's word for a lost signature, and a tool result as plain text were
   each accepted.
 - With a JSON schema, Google adds hidden text: 212 input tokens, where similar questions had about 50.
-  That is about 1.4 tokens for each byte of the schema, so the gateway reserves three for each.
+- A part of a schema that is used 25 times counts 25 times: 1,421 bytes cost about 4,680 tokens
+  ([what we do about it](../../../docs/decisions/0015-gemini-translation.md)).
+- One answer reports 2,647 tokens from a cache, although the request switched cache writes off.
 - There were no headers about rate limits, and the 503 did not say when to try again.
 
 Each of these was seen in one or a few answers. It does not prove that Gemini always does so.

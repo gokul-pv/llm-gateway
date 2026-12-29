@@ -9,7 +9,8 @@ from backend.gateway.errors import Refusal
 from backend.gateway.gemini import NO_SIGNATURE, to_gemini
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_request
-from backend.tests.record_gemini import CALLS, PERSON, files_of, is_recorded
+from backend.tests.openai_requests import REQUESTS
+from backend.tests.record_gemini import CALLS, PERSON, files_of
 
 SCHEMA = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
 WEATHER = {
@@ -111,55 +112,25 @@ def limit(asked: ChatRequest) -> int:
     return PROVIDERS["gemini"].most_input(asked, to_gemini(asked, "gemini-helium"))
 
 
-def test_every_real_token_count_is_below_our_limit():
-    """The cap depends on it. Only small schemas and one small tool were recorded."""
-    answered = {
-        c.name
-        for c in CALLS
-        if not c.limit and json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
-    }
-    assert answered == set(ASKED)  # a new recording must be measured too
-    for name in ASKED:
-        assert real_input(name) * 2 < limit(asked_again(name)), name
+@pytest.mark.parametrize("name", ASKED)
+def test_the_real_token_count_is_below_our_limit(name):
+    """The cap depends on it."""
+    assert real_input(name) * 2 < limit(asked_again(name))
 
 
-@pytest.mark.parametrize(
-    "call",
-    [
-        # Until the owner has recorded them, pytest shows them as "xfailed".
-        pytest.param(
-            call,
-            id=call.name,
-            marks=pytest.mark.xfail(
-                not is_recorded(call.name), reason="not recorded yet", raises=FileNotFoundError
-            ),
-        )
-        for call in CALLS
-        if call.limit
-    ],
-)
+@pytest.mark.parametrize("call", [c for c in CALLS if c.limit], ids=lambda call: call.name)
 def test_the_real_gemini_accepts_what_the_gateway_sends(call):
     about = json.loads(files_of(call.name)[0].read_bytes())
     assert about["request"]["body"] == call.body  # otherwise record it again
     assert about["status"] == 200
-    assert real_input(call.name) <= call.limit
+    assert real_input(call.name) * 2 < call.limit
 
 
-def test_the_limit_grows_faster_than_the_cost_of_a_schema():
-    """Google adds hidden text for a schema. We assume the worst, that it grows with the schema."""
-    size = len(json.dumps(PERSON))
-    # Both questions are short and have no other settings. The rest of the count is the schema.
-    tokens_per_byte = (real_input("json") - real_input("stop_word")) / size
-    assert 1 < tokens_per_byte < 1.5  # so one token for each byte would not be enough
-
-    def with_schema(fields: int) -> tuple[int, int]:
-        schema = {"type": "object", "properties": {f"f{n}": PERSON for n in range(fields)}}
-        form = {"type": "json_schema", "json_schema": {"name": "large", "schema": schema}}
-        return len(json.dumps(schema)), limit(ask(response_format=form))
-
-    small, small_limit = with_schema(1)
-    large, large_limit = with_schema(200)
-    assert large_limit - small_limit >= 2 * tokens_per_byte * (large - small)
+def test_every_recorded_answer_is_measured():
+    answered = {
+        c.name for c in CALLS if json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
+    }
+    assert answered == set(ASKED) | set(REQUESTS)
 
 
 def test_results_of_calls_at_the_same_time_stay_together():

@@ -11,13 +11,12 @@ import pytest
 from openai.lib.streaming.chat import ChatCompletionStreamState
 from openai.types.chat import ChatCompletion
 
-from backend.gateway.gemini import to_gemini
 from backend.gateway.providers import ADDRESSES, PROVIDERS
-from backend.gateway.request import read_request
 from backend.tests.customer import PROVIDER_KEY, Customer, add_customer, budget
-from backend.tests.record_gemini import CALLS, PERSON, files_of
+from backend.tests.openai_requests import REQUESTS
+from backend.tests.record_gemini import CALLS, files_of
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
-from backend.tests.test_gemini_request import PERSON_FORMAT, WEATHER, words
+from backend.tests.test_gemini_request import WEATHER, words
 from experiments.common.processes import new_database
 
 NAMES = tuple(call.name for call in CALLS)
@@ -223,15 +222,28 @@ def test_an_answer_that_went_wrong_is_an_error(world, customer, finish, stream):
     assert spent > cost(0, 4096) if stream else spent == cost(10, 5)
 
 
-def test_a_schema_is_reserved_with_its_margin(world, customer):
-    """Without a count, the whole reservation is charged, so here we can see it."""
-    more = {"max_tokens": 1, "response_format": PERSON_FORMAT}
-    asked = {"model": "gemini/m", "messages": HELLO} | more
-    with pytest.raises(openai.InternalServerError):
-        ask(world, customer, "error_503", **more)
-    found = read_request(json.dumps(asked).encode())
-    size = len(to_gemini(found, "m"))
-    assert world.settled(customer) == cost(size + 2 * len(json.dumps(PERSON)), 1)
+def test_a_repeated_part_cannot_break_the_cap(world):
+    """The first rule reserved 4,583 tokens for this call. The real Gemini counted 4,728."""
+    name = "sent_repeated_schema"
+    asked: dict = REQUESTS[name] | {"model": f"gemini/{name}"}
+    # Enough for the first rule, but not for the real cost.
+    customer = add_customer(world.database, cost(4_600, 3000), MODELS, "gemini")
+    before = len(world.seen())
+    with pytest.raises(openai.APIStatusError) as problem:
+        world.client(customer.gateway_key).chat.completions.create(**asked)
+    assert problem.value.code == "spending_cap_reached"
+    assert len(world.seen()) == before
+    assert budget(world.database, customer)["spent_nanos"] == 0
+
+
+def test_a_schema_that_refers_to_itself_costs_nothing(world, customer):
+    schema = {"$ref": "#/$defs/a", "$defs": {"a": {"items": {"$ref": "#/$defs/a"}}}}
+    form = {"type": "json_schema", "json_schema": {"name": "a", "schema": schema}}
+    before = len(world.seen())
+    with pytest.raises(openai.BadRequestError, match="refers to itself"):
+        ask(world, customer, "plain", response_format=form)
+    assert len(world.seen()) == before
+    assert budget(world.database, customer)["spent_nanos"] == 0
 
 
 @pytest.mark.parametrize("stream", [False, True])
