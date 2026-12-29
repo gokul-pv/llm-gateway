@@ -136,8 +136,16 @@ def test_an_answer_with_thoughts_can_be_sent_back(provider):
     sent = body_for(provider, ask(messages=talk))["messages"][1]
     details = {"reasoning_details": THOUGHTS["reasoning_details"]}
     expected = {"role": "assistant", "content": "hi"}
-    sent = {name: value for name, value in sent.items() if value is not None}
     assert sent == (expected | details if provider == "openrouter" else expected)
+
+
+@pytest.mark.parametrize("nothing", [None, []])
+@pytest.mark.parametrize("provider", SAME_FORMAT)
+def test_an_answer_without_tool_calls_can_be_sent_back(provider, nothing):
+    """OpenAI's library writes null, some providers an empty list. OpenRouter describes neither."""
+    talk = [*HELLO, {"role": "assistant", "content": "hi", "tool_calls": nothing}]
+    sent = body_for(provider, ask(messages=talk))["messages"][1]
+    assert sent == {"role": "assistant", "content": "hi"}
 
 
 def test_openrouter_may_not_choose_a_seller_that_costs_more_than_we_reserve():
@@ -164,6 +172,10 @@ def test_openrouter_may_not_choose_a_seller_that_costs_more_than_we_reserve():
         ("openrouter", "@preset/cheap"),
         ("openrouter", "openai/gpt-5.2@preset/cheap"),
         ("openrouter", "OpenRouter/fusion"),
+        ("openrouter", "perplexity/sonar"),
+        ("openrouter", "Perplexity/sonar-pro-search:floor"),
+        ("openrouter", "openai/gpt-4o-search-preview"),
+        ("openrouter", "openai/o3-deep-research"),
     ],
 )
 def test_a_model_that_costs_more_than_its_tokens_needs_a_free_key(provider, model):
@@ -173,7 +185,9 @@ def test_a_model_that_costs_more_than_its_tokens_needs_a_free_key(provider, mode
     assert body_for(provider, ask(), price=None, model=model)["model"] == model
 
 
-@pytest.mark.parametrize("model", ["~qwen/latest", "a/b:free", "a/b:nitro:exacto", "a/b-1.2:tee"])
+@pytest.mark.parametrize(
+    "model", ["~qwen/latest", "a/b:free", "a/b:nitro:exacto", "a/b-1.2:tee", "relace/relace-search"]
+)
 def test_openrouters_other_names_work_with_a_paid_key(model):
     assert body_for("openrouter", ask(), model=model)["model"] == model
 

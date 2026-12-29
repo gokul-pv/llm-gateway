@@ -139,7 +139,7 @@ def test_an_app_can_send_the_librarys_answer_back(world):
     message = first.choices[0].message
     assert message.annotations == []
     client.chat.completions.create(model="openai/m", messages=[*HELLO, message])
-    sent = {"role": "assistant", "content": "hi", "refusal": None, "tool_calls": None}
+    sent = {"role": "assistant", "content": "hi", "refusal": None}
     assert world.seen()[-1]["body"]["messages"][-1] == sent
 
 

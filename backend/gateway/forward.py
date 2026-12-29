@@ -46,7 +46,14 @@ class Answer(BaseModel):
 
     choices: list | None = None
     usage: Usage | None = None
-    error: object = None  # some providers report an error inside a 200 answer
+    error: object = None
+
+    @property
+    def failed(self) -> bool:
+        """Some providers report an error inside a 200 answer, OpenRouter also inside a choice:
+        https://openrouter.ai/docs/api/reference/errors-and-debugging (checked 2026-12-29)."""
+        inside = (choice.get("error") for choice in self.choices or [] if isinstance(choice, dict))
+        return bool(self.error or any(inside))
 
 
 def read_answer(data: bytes) -> Answer | None:
@@ -188,7 +195,7 @@ async def forward(request: Request, call: Call) -> Response:
 
     read = read_answer(content) if answer.status_code == 200 else None
     refusal = None
-    if read and read.error:
+    if read and read.failed:
         refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
@@ -281,7 +288,7 @@ class Relay(StreamingResponse):
                     self.finished = True
                     self.status = 200
                 elif piece := read_answer(data):
-                    if piece.error:
+                    if piece.failed:
                         break  # our own error follows; the provider's can contain the key
                     self.usage = piece.usage or self.usage
                     if piece.usage and not piece.choices and not self.show_usage:

@@ -129,6 +129,9 @@ class OpenAICompatible:
         if self.plain_messages:
             return [plain(message) for message in asked.messages]
         found = [dump(message) for message in asked.messages]
+        for sent in found:
+            if sent.get("tool_calls", ()) is None:  # OpenAI's library writes it, no provider asks
+                del sent["tool_calls"]
         if self.many_sellers:  # some models need their own reasoning back to go on after a tool
             for message, sent in zip(asked.messages, found, strict=True):
                 if isinstance(message, AssistantMessage) and message.reasoning_details:

@@ -21,7 +21,7 @@ the model, or the spending cap could not hold.
 
 **Some models need a free key, whatever their price,** because they also bill for searches or run other
 models: OpenAI's search and research models, Groq's `compound`, and at OpenRouter `:online`, presets
-(`@preset/...`) and its own routers (`openrouter/...`).
+(`@preset/...`), its own routers (`openrouter/...`) and models that search by themselves (`perplexity/...`).
 
 ## Fields
 

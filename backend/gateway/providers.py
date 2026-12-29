@@ -107,9 +107,12 @@ PROVIDERS: dict[str, Provider] = {
         always={"service_tier": "default", "plugins": [{"id": "web", "enabled": False}]},
         dropped=LABELS,
         many_sellers=True,
-        # Presets, OpenRouter's own routers, and each ending that we do not know, like ":online".
+        # Presets, OpenRouter's own routers, each ending that we do not know, like ":online", and
+        # models that search by themselves. The highest price we send does not limit searches.
         billed_extra=re.compile(
-            r"@|^openrouter/|:(?!(free|nitro|floor|exacto|tee)(:|$))", re.IGNORECASE
+            r"@|^openrouter/|^perplexity/|search-preview|deep-research"
+            r"|:(?!(free|nitro|floor|exacto|tee)(:|$))",
+            re.IGNORECASE,
         ),
     ),
     "wandb": OpenAICompatible(

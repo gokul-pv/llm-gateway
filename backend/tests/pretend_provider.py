@@ -71,8 +71,11 @@ async def completions(request: Request) -> Response:
             # Far more than the buffers between here and the app can hold.
             many = [event({"content": "x" * 60_000})] * 500
             return StreamingResponse(iter([*many, "data: [DONE]\n\n"]))
-        case "error-in-200":
+        case "error-in-200" | "error-in-choice":
             error = {"error": {"message": f"Bad key: {request.headers['authorization']}"}}
+            if body["model"] == "error-in-choice":  # as OpenRouter describes it
+                cut = {"index": 0, "message": {"role": "assistant", "content": "x"}}
+                error = {"choices": [cut | {"finish_reason": "error"} | error]}
             if body.get("stream"):
                 parts = [event({"content": "x"}), f"data: {json.dumps(error)}\n\n"]
                 return StreamingResponse(iter([*parts, "data: [DONE]\n\n"]))
