@@ -17,6 +17,17 @@ updates:
     groups:
       python:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build"
+    groups:
+      page:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

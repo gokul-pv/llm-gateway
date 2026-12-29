@@ -1,0 +1,4 @@
+# The same care as for the Python packages: wait 7 days, and run nobody's code during an install.
+minimumReleaseAge: 10080 # minutes
+ignoreScripts: true
+savePrefix: ""
