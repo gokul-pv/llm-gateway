@@ -24,6 +24,8 @@ WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
            SELECT id, name, sha256(name::bytea), cancelled_at
            FROM w, (VALUES ('in use', NULL), ('cancelled', now())) v (name, cancelled_at)
            RETURNING id, workspace_id),
+     o AS (INSERT INTO own_prices (workspace_id, provider, model)
+           SELECT id, 'openai', 'm' FROM w),
      c AS (INSERT INTO calls (workspace_id, gateway_key_id, amount_nanos, charged_nanos, status)
            SELECT workspace_id, id, 0, 0, 400 FROM g)
 INSERT INTO audit_log (workspace_id, user_id, action, subject_id)
@@ -86,7 +88,7 @@ def test_deleting_a_workspace_deletes_everything_in_it(database_url):
                 "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
                 " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM calls)"
                 " + (SELECT count(*) FROM users) + (SELECT count(*) FROM sessions)"
-                " + (SELECT count(*) FROM audit_log)"
+                " + (SELECT count(*) FROM audit_log) + (SELECT count(*) FROM own_prices)"
             )
         finally:
             await connection.close()

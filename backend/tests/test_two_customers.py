@@ -17,6 +17,7 @@ from backend.control.sessions import PUBLIC
 from backend.tests.database import dump
 from backend.tests.test_gateway_keys import create
 from backend.tests.test_login import SAME, Browser, World, running_control
+from backend.tests.test_own_prices import PRICE, set_price
 from backend.tests.test_provider_keys import PAID, fresh_key
 from backend.tests.test_routes import all_paths
 from experiments.common.processes import new_database, running_app
@@ -34,6 +35,9 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("POST", "/provider-keys/{key_id}/replace"): {"key": "fake-key-of-ann"},
     ("POST", "/provider-keys/{key_id}/cap"): {"free": False, "cap_nanos": 5},
     ("POST", "/provider-keys/{key_id}/remove"): None,
+    ("GET", "/models"): None,
+    ("POST", "/own-prices"): PRICE | {"model": "model-of-ann"},
+    ("POST", "/own-prices/{price_id}/remove"): None,
 }
 
 
@@ -77,6 +81,8 @@ def things(browser: Browser, path: str) -> dict[str, str]:
     """One thing of this customer for every {name} in a path."""
     if path.startswith("/provider-keys"):
         return {"key_id": fresh_key(browser, key="fake-key-of-ben-9x7z")["id"]}
+    if path in ("/models", "/own-prices") or path.startswith("/own-prices/"):
+        return {"price_id": set_price(browser, "planted-model")}
     return {"key_id": create(browser, "planted app")["id"]}
 
 
@@ -102,7 +108,8 @@ def test_ann_gets_nothing_of_bens(world, ann, ben, method, path):
 
     his = things(ben, path)
     before = bens_rows(world, ben)
-    assert any(his["key_id"] in row for row in before)  # we really look at his rows
+    (his_id,) = his.values()
+    assert any(his_id in row for row in before)  # we really look at his rows
 
     answer = send(his)
     if "{" in path:
@@ -113,6 +120,6 @@ def test_ann_gets_nothing_of_bens(world, ann, ben, method, path):
         assert send(things(ann, path)).is_success  # with her own thing the same request works
     else:
         assert answer.is_success
-        for secret in (ben.me().json()["workspace"], his["key_id"], "planted app", "9x7z"):
+        for secret in (ben.me().json()["workspace"], his_id, "planted", "9x7z"):
             assert secret not in answer.text
     assert bens_rows(world, ben) == before

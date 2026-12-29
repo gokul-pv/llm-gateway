@@ -38,9 +38,13 @@ KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body
 NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 
 FIND_ROUTE = """
-SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million,
-    p.cached_nanos_per_million, p.written_nanos_per_million, p.above_tokens
+SELECT k.id, k.encrypted_key, k.free,
+    coalesce(p.input_nanos_per_million, o.input_nanos_per_million) AS input,
+    coalesce(p.output_nanos_per_million, o.output_nanos_per_million),
+    p.cached_nanos_per_million, p.written_nanos_per_million, coalesce(p.above_tokens, 0)
 FROM provider_keys k LEFT JOIN current_prices p ON p.provider = k.provider AND p.model = $3
+    LEFT JOIN current_own_prices o
+        ON o.workspace_id = k.workspace_id AND o.provider = k.provider AND o.model = $3
 WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
 ORDER BY p.above_tokens
 """
@@ -108,8 +112,11 @@ async def find_route(
     if not rows:
         raise Refusal(404, "provider_key_missing", f"There is no stored key for {provider}.")
     row = rows[0]  # the others differ only in the price for longer requests
-    if not row["free"] and row["input_nanos_per_million"] is None:
-        message = f"We have no price for {name}, so its cost cannot be limited."
+    if not row["free"] and row["input"] is None:
+        message = (
+            f"We have no price for {name}, so its cost cannot be limited. Enter its price, or use "
+            "a key that is marked free."
+        )
         raise Refusal(400, "model_without_price", message)
     try:
         key = open_provider_key(
