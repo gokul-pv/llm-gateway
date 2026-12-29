@@ -24,6 +24,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Requests with tools, sampling settings, text parts and output formats.
 - Errors in OpenAI's shape for everything the gateway answers.
 - Limits on the size and time of a request.
+- Gateway keys: make one for each app, list them and cancel them.
+- An audit log for gateway keys, which the running programs cannot change or delete.
+- The programs use a database user of their own; the control API does not start as the owner of the tables.
 - Weekly pull requests for package and CI updates, with a waiting time of 7 days.
 
 ### Fixed

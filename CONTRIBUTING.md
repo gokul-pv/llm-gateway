@@ -32,9 +32,10 @@ If CI fails on `main`, repairing it comes before any new work.
 ## Who reviews
 
 Agents write most of the code, and agents review it: the coordinating session reads what the other
-sessions wrote and runs the checks again. Its own changes get only its own review. The owner reads
-only the places named in the pull request, those about keys, money and login, and writes a comment
-there. **So no person has read every line.** Pull requests 1 to 7 have no recorded review at all.
+sessions wrote and runs the checks again. Its own changes get only its own review. The owner reads the
+places named in the pull request, those about keys, money and login, when there is time, and then
+writes a comment there. **A pull request without a comment from the owner was not reviewed by a person.**
+Pull requests 1 to 8 have none. No person has read every line.
 
 ## Rules
 

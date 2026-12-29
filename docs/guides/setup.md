@@ -1,7 +1,7 @@
 # Set up the project
 
-You can sign in with GitHub, but there is no web page to add keys yet. This gets the tests and the two
-programs running.
+You can sign in with GitHub and make gateway keys, but there is no web page yet, and no way to add a
+provider key. This gets the tests and the two programs running.
 
 ## You need
 
