@@ -20,6 +20,7 @@ called an ADR (architecture decision record).
 | [12](0012-key-pair.md) | Lock provider keys with a key pair until there is a cloud key service | Agent (Claude) | Accepted; built and tested |
 | [13](0013-login-details.md) | Login details: one day, a short public list, the attempt in a cookie | Agent (Claude) | Accepted; built, tested with a pretend GitHub |
 | [14](0014-gateway-keys-and-audit-log.md) | Gateway keys, and an audit log that the programs cannot change | Agent (Claude) | Accepted; built and tested |
+| [15](0015-gemini-translation.md) | Gemini's thought signature travels with the tool call | Agent (Claude) | Accepted; built, tested with recorded answers |
 | [16](0016-provider-keys-keep-their-budget.md) | A removed provider key keeps its row, its cap and its costs | Agent (Claude) | Accepted; built and tested |
 
 ## Add one

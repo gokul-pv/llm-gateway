@@ -1,0 +1,44 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"s1\": {\n    \"city\": \"Köln\",\n    \"departure\": \"10:15\",\n    \"platform\": 4\n  },\n  \"s2\": {\n    \"city\": \"Frankfurt am Main\",\n    \"arrival\": \"11:20\",\n    \"platform\": 7\n  }\n}",
+            "thoughtSignature": "EscBCsQBAVjVB3sG/LDP+722WGdEpynk0JKdYYqwoiLRnNGZoqegYpm25GvnhsJIvyVAnsQoWX7tg6YdyDigFP0mgG0i6q29XrP0YVlYn+rdTWsYiyUtWo+PTLFiwBQSWq/oQfTHljus2wWRnZgEOf0bVmiUTJQ+jEjRQXo11iiTKJ8NcwGv37LfGfwkQOlxMZdb4makSyc58GDp+nL8PnN7Y4G+a/AILtm9vRJzYccv5IaKkP1bMw++VgSGvvv5Z1FQavyNCG1esw=="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 4728,
+    "candidatesTokenCount": 93,
+    "totalTokenCount": 4821,
+    "cachedContentTokenCount": 2647,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 4728
+      }
+    ],
+    "cacheTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 2647
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 93
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

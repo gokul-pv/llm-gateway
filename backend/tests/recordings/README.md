@@ -1,0 +1,106 @@
+# Recorded answers
+
+Real answers from providers, for tests to replay. The text in them is invented. The
+owner made them with the command below on 2026-12-29. Gemini was overloaded once, and its real 503
+is saved as `error_503`.
+
+## Record Gemini
+
+You need a free key. Make it in [Google AI Studio](https://aistudio.google.com/apikey)
+([Google's steps](https://aistudio.google.com/docs/api-key)):
+
+1. Sign in. A new user accepts the terms and gets a project and a key at once.
+2. Otherwise open **API keys** and choose **Create API key**.
+3. Do **not** choose **Set up billing**. Without billing the project stays on the free tier.
+4. If the project shows **Verification needed**, verify it with a phone
+   ([Google's steps](https://aistudio.google.com/docs/verification)).
+
+Then run this in a normal terminal, from the top folder of the repository:
+
+```bash
+uv run python -m backend.tests.record_gemini
+```
+
+It shows each call that is missing, asks for a "yes", and asks for the key without showing it. It sends
+one call every 13 seconds. A new key can take a minute to work.
+
+- **A limit is reached:** it saves what it has and stops. Run it again later: it asks only for what
+  is missing.
+- **Google refuses one request with status 400:** it saves the refusal under the name of the call and
+  goes on. It stops if the key is wrong, because then no call can work.
+- **Record something again:** delete its two files first. The command never replaces a file.
+- **The key comes back in an answer:** it stops, and nothing of that run is written.
+
+It ignores proxy and certificate settings of the environment, so that only Google sees the key. On a
+network that replaces certificates it fails; use another network.
+
+The calls that begin with `sent_` are translated by the gateway itself, from the requests in
+[openai_requests.py](../openai_requests.py). For each, the command prints how many input tokens Google
+counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.**
+
+## The files
+
+| File | Content |
+|---|---|
+| `gemini/<name>.body` | The bytes of the answer. Only the parts listed under `removed` were changed |
+| `gemini/<name>.json` | Date, request, status, a few headers, and what was removed |
+
+`error_<status>` is an error that we did not plan, for example a reached limit.
+
+Each project name, account, long number and answer id is replaced by `removed`. The names of the
+headers that we left out are listed, without their values.
+
+Two values are encrypted by Google, so **we cannot read what is in them**:
+
+- **`thoughtSignature` is in these files.** Google calls it an encrypted form of the model's thoughts.
+  The next call of a tool conversation needs it, so the tests need it too.
+- **`continuationToken` is removed.** Google sends it with an answer that was cut off. It holds the
+  model's state, and whoever sends it with the same request can go on with that answer
+  ([long decode](https://aistudio.google.com/docs/long-decode?generate-content=true), checked
+  2026-12-29). The gateway never passes it on.
+
+**Before you commit new recordings, read them.** The command knows only the patterns above.
+
+## What the real answers showed
+
+- Without its signature, a tool conversation gets status 400. With it, 200.
+- With two tool calls at once, only the first has a signature. They come in separate events, and the
+  end reason follows later, with an empty text.
+- The end reason of a tool call is `STOP`, as for text.
+- Thinking tokens are not part of `candidatesTokenCount`: 66 + 149 + 102 = 317 in total.
+- The counts in a stream are running totals. The last ones are the right ones.
+- Text can have a signature too, often in a last event with an empty text.
+- An error of a streaming call says `text/event-stream`, but its body is plain JSON.
+- The level `minimal` does not switch thinking off: `sent_plain` used 75 tokens for it, and 16 for its
+  one sentence. So a small output limit can end an answer before its first word.
+- The switch for cache writes, Google's word for a lost signature, and a tool result as plain text were
+  each accepted.
+- With a JSON schema, Google adds hidden text: 212 input tokens, where similar questions had about 50.
+- A part of a schema that is used 25 times counts 25 times: 1,421 bytes cost about 4,680 tokens
+  ([what we do about it](../../../docs/decisions/0015-gemini-translation.md)).
+- One answer reports 2,647 tokens from a cache, although the request switched cache writes off.
+- There were no headers about rate limits, and the 503 did not say when to try again.
+
+Each of these was seen in one or a few answers. It does not prove that Gemini always does so.
+
+## What we took from Google's pages
+
+Checked on 2026-12-29:
+
+| Fact | Source |
+|---|---|
+| Address, and the key in the header `x-goog-api-key` | [API reference](https://aistudio.google.com/api-reference) |
+| Request, answer and token counts | [generateContent, v1](https://aistudio.google.com/api-reference/generate-content/generate-content?api-version=v1) |
+| Streaming with `alt=sse` | [streamGenerateContent, v1](https://aistudio.google.com/api-reference/generate-content/stream-generate-content?api-version=v1) |
+| `v1` is the stable version | [API versions](https://aistudio.google.com/api-reference/api-versions) |
+| `gemini-helium` is stable and free of charge on the free tier | [model page](https://aistudio.google.com/docs/models/gemini-helium) |
+| Thinking cannot be switched off; `minimal` is the lowest level | [thinking](https://aistudio.google.com/docs/thinking?generate-content=true) |
+| A tool call must come back with its signature, otherwise status 400 | [thought signatures](https://aistudio.google.com/docs/thought-signatures?generate-content=true) |
+| Form of an error | [API errors](https://aistudio.google.com/docs/api-errors?generate-content=true) |
+| The free limits of this model are shown only after login; each project has its own | [rate limits](https://aistudio.google.com/docs/rate-limits) |
+| Google may use free content, and people may read it. Different rules hold in the EEA, Switzerland and the UK | [terms](https://aistudio.google.com/docs/terms#unpaid-services) |
+
+Google calls `generateContent` *legacy* but "fully supported", and recommends its newer
+[Interactions API](https://aistudio.google.com/docs/interactions-overview) for new projects. We
+record `generateContent`, because our translation experiment uses it. Changing that is a decision
+for the owner.

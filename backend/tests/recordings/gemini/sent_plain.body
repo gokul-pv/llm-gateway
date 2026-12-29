@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "A ripe banana is typically bright yellow, often speckled with small brown spots.",
+            "thoughtSignature": "EosECogEAVjVB3ta14CaY0qDfGbE+JZ8qqM4KgSmFWrgah1tPmZXKBkLuBksgNXCyafvq8PDwNeB8aAz8ZLUPN2YGXnvDswqTvOdVopImgrEBsWckXmEHkjC2QYvuGQhn/9Sc9FkBBDN2o9qmoGFJ8FvpfrBeh99S4suZ/STmD5z+abJ4HA0SSz2EMHJj6jTjCOuQELgGmGbMiZ9WRSpmhMFUQ8DnYJtgfhmoVyBaUJvCN2+CfTUv8UOFCWUWRJQOuvRacWzSaFr1OjkvivJ18LFzTZlVUmXM7O7f57PJMt8I8p/5RbO3ufCcKsmyLd8Dm3gTQkG8Kb7hfnU3zc/Act8rhsV1BIv3TbUJVsevnh2Wp0/4dGfB4RB4CFVNgWCeK/AFcsHDwSbIN94enqujgeDslTZdJZCgsXrlKYxbel+XwMeZuVOK4eDYDtEp0fxqqPOKWL/xjHf9/tnvJxz1lBTfrqBNJJ8U+CKpucflVjLDYviq4lydIwVrX5qi6T6Epq56HpO92TSx0IRN4hK/DNUw7oIYpd7oBFhsu8Jq8iQTVtoH218LcfZP4ffcCyBEkkojhE64GLefOpO+vu43pOWu38lYui3Km13nhUCLXMW8IHMZuieVVIp0maRKrkZ7HuZBz3ppCDLfWdkHI+HeJgTYbSX0ZpJmjae79mpNE45ZWp3sPW53gW+5Ua29w=="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 46,
+    "candidatesTokenCount": 16,
+    "totalTokenCount": 137,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 46
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 16
+      }
+    ],
+    "thoughtsTokenCount": 75,
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

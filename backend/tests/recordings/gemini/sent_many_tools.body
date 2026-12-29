@@ -1,0 +1,44 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "functionCall": {
+              "name": "get_weather",
+              "args": {
+                "city": "Köln"
+              },
+              "id": "call_2812270947605163645"
+            },
+            "thoughtSignature": "EsgBCsUBAVjVB3uHyAuC/gto7Z9WEvfMUe3Kq0VugG4C5IPs94hME4vHMSevtCSdGwfTQ1KLO8MNKfXfwtornLaMPprznm1qGPc9cvCAn+yCsKELNu0BiwsnopUTjsfG9ig5INsmou1IG6nkMLa0VTSS0At/Tr0sqqoRx4BpE30TCHh5ffGWh12aA/VkPJ/lKTO1i4vqvXjjQ+3zJJnvGUvuJLvYT6nCxgc/SY72TGJlt51zjIsjXiMysjY20Dt/F7RrrUeQg6KbJ9M="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0,
+      "finishMessage": "Model generated function call(s)."
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1702,
+    "candidatesTokenCount": 20,
+    "totalTokenCount": 1722,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1702
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 20
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

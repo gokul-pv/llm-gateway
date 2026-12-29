@@ -1,0 +1,45 @@
+{
+  "recorded": "2026-12-29",
+  "request": {
+    "method": "POST",
+    "path": "/v1/models/gemini-helium:streamGenerateContent?alt=sse",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Three friends share 17 apples. Ada gets twice as many as Ben, and Cem gets 2 more than Ben. Is that possible with whole apples?"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 2000,
+        "thinkingConfig": {
+          "thinkingLevel": "low",
+          "includeThoughts": true
+        }
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream"
+  },
+  "headers_left_out": [
+    "alt-svc",
+    "content-disposition",
+    "date",
+    "server",
+    "server-timing",
+    "transfer-encoding",
+    "vary",
+    "x-content-type-options",
+    "x-frame-options",
+    "x-xss-protection"
+  ],
+  "removed": {
+    "answer id": 7
+  }
+}

@@ -26,7 +26,7 @@ from backend.gateway import limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, Ledger, Price
 from backend.gateway.provider_errors import provider_refusal
-from backend.gateway.providers import ADDRESSES
+from backend.gateway.providers import ADDRESSES, PROVIDERS
 from backend.gateway.request import read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
@@ -134,32 +134,32 @@ async def completions(request: Request) -> Response:
     asked = read_request(await read_body(request))
     key_id, key, price = await find_route(request, workspace, asked.model)
     provider, _, model = asked.model.partition("/")
-    body = asked.for_provider(model)
+    speaks = PROVIDERS[provider]
+    body = speaks.request(asked, model)
 
-    # We assume that a token covers at least one byte, so the bytes we send are a safe upper
-    # limit for input tokens. This holds for text only; request.py allows nothing else.
+    most_input = speaks.most_input(asked, body)
     async with needs_database():
-        found = await state.ledger.reserve(key_id, price.cost(len(body), asked.max_output))
+        found = await state.ledger.reserve(key_id, price.cost(most_input, asked.max_output))
     if not found:
         message = "This call could go over the spending cap, so it was not sent."
         raise Refusal(402, "spending_cap_reached", message)
     reserved = Reserved(state.ledger, found, price)
 
-    headers = {
-        "Authorization": f"Bearer {key.get_secret_value()}",
-        "Content-Type": "application/json",
-    }
-    url = f"{ADDRESSES[provider]}/chat/completions"
+    headers = speaks.login(key.get_secret_value()) | {"Content-Type": "application/json"}
+    url = ADDRESSES[provider] + speaks.path(model, bool(asked.stream))
     try:
         answer = await state.client.send(
             state.client.build_request("POST", url, content=body, headers=headers), stream=True
         )
         if answer.status_code == 200 and asked.stream:
-            return Relay(answer, reserved, show_usage=asked.show_usage)
+            events = speaks.events(event_data(answer), model)
+            return Relay(answer, reserved, events, show_usage=asked.show_usage)
         try:
             content = await answer.aread()
         finally:
             await answer.aclose()
+        if answer.status_code == 200:
+            content = speaks.answer(content, model)
     except httpx2.TimeoutException:
         await reserved.settle(None)
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
@@ -199,11 +199,23 @@ async def lines(answer: httpx2.Response) -> AsyncIterator[bytes]:
         yield rest
 
 
+async def event_data(answer: httpx2.Response) -> AsyncIterator[bytes]:
+    async for line in lines(answer):
+        if line.startswith(b"data:"):
+            yield line.removeprefix(b"data:").strip()
+
+
 class Relay(StreamingResponse):
     """Passes a stream on. However it ends, the provider call is closed and settled."""
 
-    def __init__(self, answer: httpx2.Response, reserved: Reserved, show_usage: bool):
-        super().__init__(self.events(), media_type="text/event-stream")
+    def __init__(
+        self,
+        answer: httpx2.Response,
+        reserved: Reserved,
+        events: AsyncIterator[bytes],  # already in OpenAI's format
+        show_usage: bool,
+    ):
+        super().__init__(self.passed_on(events), media_type="text/event-stream")
         self.answer = answer
         self.reserved = reserved
         self.show_usage = show_usage
@@ -227,12 +239,9 @@ class Relay(StreamingResponse):
             finally:
                 await self.answer.aclose()
 
-    async def events(self) -> AsyncIterator[bytes]:
+    async def passed_on(self, events: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
         try:
-            async for line in lines(self.answer):
-                if not line.startswith(b"data:"):
-                    continue
-                data = line.removeprefix(b"data:").strip()
+            async for data in events:
                 if data == b"[DONE]":
                     self.finished = True
                 elif piece := read_answer(data):

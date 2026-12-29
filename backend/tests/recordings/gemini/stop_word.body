@@ -1,0 +1,37 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "one\ntwo\nthree\nfour\n",
+            "thoughtSignature": "EsUBCsIBAVjVB3tnM3PDj076ugVaeBwjylAz6BA5PslTeyywXMLKj0Af5B0dtNAnvFpw0omNA55UvE6bG9TAteVUIW5tV6IoYBCdUEwuhMYwZPunL9bHPkUlT6DUaw2GwtB6uvqiPP1p59kNkqFmm9Px/76X8FODvTuuzEs09wdmE2ZKyKZKMibQKM297+NxyFNvcqOCziwR5xk+NMSHHsqClZpdKHNoTkZa93WIRMbjYloANbVYQZ55KnCQL9SeDPkcemQ9Sjs="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 46,
+    "candidatesTokenCount": 20,
+    "totalTokenCount": 66,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 46
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 20
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

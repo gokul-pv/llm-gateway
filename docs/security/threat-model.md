@@ -77,6 +77,15 @@ locked by a master key that never leaves the cloud's key service. This is called
 On a developer's laptop the key pair stays. The program will refuse to start in production
 without the key service.
 
+## Recording real answers
+
+A developer's command sends a real, free key to Gemini, to record answers for our tests
+([how it works](../../backend/tests/recordings/README.md)). It asks for the key without showing it
+and keeps it in memory only. It sends the key in a header to one fixed address, follows no redirect
+and uses no proxy. If the key, or 12 characters of it, comes back in an answer, nothing is written.
+**Tested** with a pretend Gemini. The tests replay these answers. **Open:** a person must still read
+each recording before it is published, because we remove only the names and numbers whose form we know.
+
 ## Attacks through the build
 
 Real gateways were attacked this way twice in 2026; see [cases 6 and 7](lessons-from-incidents.md#6-poisoned-packages-march-2026).

@@ -4,9 +4,10 @@ One OpenAI-compatible address in front of OpenAI-compatible, Anthropic and Gemin
 providers, with encrypted provider keys and **spending caps that hold**.
 
 > **Status: just started.** The gateway makes complete calls with OpenAI's own library and
-> keeps them under a spending cap. Signing in with GitHub and managing keys work too. All are
-> tested only against a pretend provider and a pretend GitHub; the gateway has not called a
-> real provider. There is no web page yet, so it is not ready to be used for real.
+> keeps them under a spending cap, to OpenAI-compatible providers and to Gemini. Signing in with
+> GitHub and managing keys work too. Gemini is tested with recorded answers of the real one, the
+> rest only with a pretend provider and a pretend GitHub. The running gateway has not called a real
+> provider yet. There is no web page yet, so it is not ready to be used for real.
 
 ## The problem
 
@@ -20,7 +21,7 @@ becomes the one place that holds every key. So it has to be safe first.
 |---|---|---|
 | Is Python fast enough? | Forwarding added about 1 ms at the median and 1 to 3 ms at p99. Reserving in Postgres added about 1 ms more, but 3 to 11 ms at p99 | The slowest database calls, encryption and real network |
 | Can the cap be broken? | No, in every scenario we tried. An existing gateway let through 3 to 5 times its cap | A real provider's bill |
-| Can OpenAI's own library read other providers' streams? | Yes, for our hand-written examples | Real providers |
+| Can OpenAI's own library read other providers' streams? | Yes, for our hand-written examples and for recorded answers of the real Gemini | Anthropic, and live calls |
 | Do our fixes stop attacks that hit a real gateway? | Yes, in 5 of 5 small demos | Build them into the product |
 
 Methods, limits and one instructive mistake: [experiments](experiments/README.md).

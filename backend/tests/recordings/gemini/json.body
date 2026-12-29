@@ -1,0 +1,40 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"name\": \"Elara"
+          },
+          {
+            "text": " Moonwhisper\",\n  \"age\": 124\n}",
+            "thoughtSignature": "EsgBCsUBAVjVB3sLW+mkYASd/D3qXLEV69oLVnp+fmzf2bbtM/+WpRXjHvguQTkwcDT/946ddeI49Mftp5scoVFa0d5fk/kQAHFJald3yjzUaFD4jkDl+a7JsPZrjmlCcUmdjddbdj5Qf7sA4FjFEccBYylHBT1CD2ENHnd51FKWSUXqmcmvWkWsP/UOdpGqtMR23muMqNp22fNATEJ1I/dIp9Q0ZdbeB+yFw7+XMcEf5X/rCDR9/wN4/8sudSR5WPvtienP2IZ9WLc="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 212,
+    "candidatesTokenCount": 34,
+    "totalTokenCount": 246,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 212
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 34
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

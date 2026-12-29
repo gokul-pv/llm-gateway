@@ -1,0 +1,37 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"order_number\": \"ORD-2023-8841\",\n  \"customer_kind\": \"private\",\n  \"items\": [\n    {\n      \"article_number\": \"LAMP-0042\",\n      \"title\": \"Modern Floor Lamp\",\n      \"quantity\": 1,\n      \"unit_price\": {\n        \"amount_cents\": 8900,\n        \"currency\": \"EUR\"\n      },\n      \"discount\": null,\n      \"category\": \"lighting\"\n    },\n    {\n      \"article_number\": \"CHR-0115\",\n      \"title\": \"Oak Dining Chair\",\n      \"quantity\": 2,\n      \"unit_price\": {\n        \"amount_cents\": 12000,\n        \"currency\": \"EUR\"\n      },\n      \"discount\": {\n        \"amount_cents\": 1000,\n        \"currency\": \"EUR\"\n      },\n      \"category\": \"furniture\"\n    }\n  ],\n  \"deliveries\": [\n    {\n      \"method\": \"standard\",\n      \"destination\": {\n        \"recipient\": \"Anna Müller\",\n        \"street\": \"Hohe Straße 12\",\n        \"postal_code\": \"50667\",\n        \"city\": \"Köln\",\n        \"country\": \"DE\"\n      },\n      \"earliest_day\": \"2023-11-10\",\n      \"latest_day\": \"2023-11-15\",\n      \"instructions\": \"Leave with neighbor if not home.\"\n    }\n  ],\n  \"payment\": {\n    \"method\": \"card\",\n    \"billing_address\": {\n      \"recipient\": \"Anna Müller\",\n      \"street\": \"Hohe Straße 12\",\n      \"postal_code\": \"50667\",\n      \"city\": \"Köln\",\n      \"country\": \"DE\"\n    },\n    \"total\": {\n      \"amount_cents\": 30900,\n      \"currency\": \"EUR\"\n    },\n    \"due_day\": null\n  },\n  \"sender\": {\n    \"recipient\": \"Living & Design GmbH\",\n    \"street\": \"Industrieweg 45\",\n    \"postal_code\": \"40210\",\n    \"city\": \"Düsseldorf\",\n    \"country\": \"DE\"\n  },\n  \"open_questions\": []\n}",
+            "thoughtSignature": "EsgBCsUBAVjVB3uMOyqiUqSideAkGRNhuZGzeVjKWB2/5JypGctIbLr74t33vijeZyMFTvJWVIcEvzCVSHt9nLuWq9d+grJbAHczrhQqDLa7jFXE7PZg8nbPJkCZ61oq+OowKzJSmKX24x7ignT3Gjx1YlP4WM4fglmIfmu11hLRuxNd5Iq1TeDcLeINA4meyXB3p49fQ5flOedW6X+Oueb0aTTqt1kG5pVe8PC9l/ur9b3QFVkHP2mFmYLbgeADqglQ+niiuN1vLks="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 2020,
+    "candidatesTokenCount": 581,
+    "totalTokenCount": 2601,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 2020
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 581
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-helium",
+  "responseId": "removed"
+}

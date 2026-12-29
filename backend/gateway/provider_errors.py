@@ -29,6 +29,7 @@ class Detail(BaseModel):
     type: object = None
     code: object = None
     param: object = None
+    details: object = None  # only Gemini
 
 
 class Problem(BaseModel):
@@ -45,7 +46,9 @@ def read_detail(content: bytes) -> Detail:
 def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> Refusal:
     status = answer.status_code
     detail = read_detail(content)
-    if status == 401:
+    # Gemini answers 400 for a wrong key, with the reason in the details:
+    # https://aistudio.google.com/docs/api-errors?generate-content=true (checked 2026-12-29)
+    if status == 401 or (status == 400 and "API_KEY_INVALID" in str(detail.details)):
         # As a 401, it would look as if the gateway key was wrong.
         message = (
             f"{provider} does not accept the provider key stored for it. "
@@ -70,5 +73,7 @@ def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> 
     field = next((name for name in ChatRequest.model_fields if name == detail.param), None)
     about = f" It is about the field {field}." if field else ""
     message = f"{provider} refused the call with status {status}.{about}"
+    if status == 404:
+        message += " It may not know this model, or the provider key may not use it."
     code = "provider_refused" if status < 500 else "provider_failed"
     return Refusal(status, code, message, param=field, headers=headers)

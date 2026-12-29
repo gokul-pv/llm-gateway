@@ -1,0 +1,316 @@
+{
+  "recorded": "2026-12-29",
+  "request": {
+    "method": "POST",
+    "path": "/v1/models/gemini-helium:generateContent",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Invent one short order for a lamp and two chairs, sent to Köln."
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 3000,
+        "thinkingConfig": {
+          "thinkingLevel": "minimal"
+        },
+        "responseMimeType": "application/json",
+        "responseJsonSchema": {
+          "$defs": {
+            "Address": {
+              "description": "Where something is picked up, delivered or billed",
+              "properties": {
+                "recipient": {
+                  "description": "Full name of the person or company",
+                  "title": "Recipient",
+                  "type": "string"
+                },
+                "street": {
+                  "description": "Street and house number",
+                  "title": "Street",
+                  "type": "string"
+                },
+                "postal_code": {
+                  "description": "Postal code, as it is written in that country",
+                  "title": "Postal Code",
+                  "type": "string"
+                },
+                "city": {
+                  "title": "City",
+                  "type": "string"
+                },
+                "country": {
+                  "description": "Two letters, for example DE",
+                  "title": "Country",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "recipient",
+                "street",
+                "postal_code",
+                "city",
+                "country"
+              ],
+              "title": "Address",
+              "type": "object"
+            },
+            "Delivery": {
+              "properties": {
+                "method": {
+                  "enum": [
+                    "standard",
+                    "express",
+                    "pickup"
+                  ],
+                  "title": "Method",
+                  "type": "string"
+                },
+                "destination": {
+                  "$ref": "#/$defs/Address"
+                },
+                "earliest_day": {
+                  "description": "First possible day, as YYYY-MM-DD",
+                  "title": "Earliest Day",
+                  "type": "string"
+                },
+                "latest_day": {
+                  "description": "Last acceptable day, as YYYY-MM-DD",
+                  "title": "Latest Day",
+                  "type": "string"
+                },
+                "instructions": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What the driver must know, or null",
+                  "title": "Instructions"
+                }
+              },
+              "required": [
+                "method",
+                "destination",
+                "earliest_day",
+                "latest_day",
+                "instructions"
+              ],
+              "title": "Delivery",
+              "type": "object"
+            },
+            "Item": {
+              "properties": {
+                "article_number": {
+                  "description": "As printed on the order, for example LAMP-0042",
+                  "title": "Article Number",
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Short name of the article",
+                  "title": "Title",
+                  "type": "string"
+                },
+                "quantity": {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "title": "Quantity",
+                  "type": "integer"
+                },
+                "unit_price": {
+                  "$ref": "#/$defs/Price"
+                },
+                "discount": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Price"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Discount for one piece, or null"
+                },
+                "category": {
+                  "enum": [
+                    "furniture",
+                    "lighting",
+                    "textiles",
+                    "kitchen",
+                    "garden",
+                    "other"
+                  ],
+                  "title": "Category",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "article_number",
+                "title",
+                "quantity",
+                "unit_price",
+                "discount",
+                "category"
+              ],
+              "title": "Item",
+              "type": "object"
+            },
+            "Payment": {
+              "properties": {
+                "method": {
+                  "enum": [
+                    "card",
+                    "invoice",
+                    "bank_transfer"
+                  ],
+                  "title": "Method",
+                  "type": "string"
+                },
+                "billing_address": {
+                  "$ref": "#/$defs/Address"
+                },
+                "total": {
+                  "$ref": "#/$defs/Price"
+                },
+                "due_day": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Only for an invoice, as YYYY-MM-DD, or null",
+                  "title": "Due Day"
+                }
+              },
+              "required": [
+                "method",
+                "billing_address",
+                "total",
+                "due_day"
+              ],
+              "title": "Payment",
+              "type": "object"
+            },
+            "Price": {
+              "properties": {
+                "amount_cents": {
+                  "description": "Whole cents, without a decimal point",
+                  "minimum": 0,
+                  "title": "Amount Cents",
+                  "type": "integer"
+                },
+                "currency": {
+                  "enum": [
+                    "EUR",
+                    "USD",
+                    "GBP",
+                    "CHF"
+                  ],
+                  "title": "Currency",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount_cents",
+                "currency"
+              ],
+              "title": "Price",
+              "type": "object"
+            }
+          },
+          "description": "One order, read from the text of a customer",
+          "properties": {
+            "order_number": {
+              "title": "Order Number",
+              "type": "string"
+            },
+            "customer_kind": {
+              "enum": [
+                "private",
+                "business"
+              ],
+              "title": "Customer Kind",
+              "type": "string"
+            },
+            "items": {
+              "description": "Every article in the order",
+              "items": {
+                "$ref": "#/$defs/Item"
+              },
+              "minItems": 1,
+              "title": "Items",
+              "type": "array"
+            },
+            "deliveries": {
+              "description": "More than one if the order is split",
+              "items": {
+                "$ref": "#/$defs/Delivery"
+              },
+              "title": "Deliveries",
+              "type": "array"
+            },
+            "payment": {
+              "$ref": "#/$defs/Payment"
+            },
+            "sender": {
+              "$ref": "#/$defs/Address"
+            },
+            "open_questions": {
+              "description": "What a person still has to ask the customer",
+              "items": {
+                "type": "string"
+              },
+              "title": "Open Questions",
+              "type": "array"
+            }
+          },
+          "required": [
+            "order_number",
+            "customer_kind",
+            "items",
+            "deliveries",
+            "payment",
+            "sender",
+            "open_questions"
+          ],
+          "title": "Order",
+          "type": "object"
+        }
+      },
+      "cacheControl": {
+        "mode": "OFF"
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "headers_left_out": [
+    "accept-ranges",
+    "alt-svc",
+    "date",
+    "server",
+    "server-timing",
+    "transfer-encoding",
+    "vary",
+    "x-content-type-options",
+    "x-frame-options",
+    "x-gemini-service-tier",
+    "x-xss-protection"
+  ],
+  "removed": {
+    "answer id": 1
+  }
+}
