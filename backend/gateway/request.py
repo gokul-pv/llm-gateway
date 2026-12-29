@@ -98,12 +98,25 @@ class UserMessage(Strict):
 class CalledFunction(Strict):
     name: Name
     arguments: str  # written by the model, so it may not even be JSON
+    # OpenAI's library adds "parsed" fields and "index" when it puts a stream together.
+    parsed_arguments: Annotated[JsonValue, Field(exclude=True)] = None
+
+
+class GoogleExtra(Strict):
+    thought_signature: str
+
+
+class ExtraContent(Strict):
+    google: GoogleExtra
 
 
 class ToolCall(Strict):
     id: str
     type: Literal["function"]
     function: CalledFunction
+    # Gemini needs this back. It has no place in OpenAI's format, so OpenAI does not get it.
+    extra_content: Annotated[ExtraContent | None, Field(exclude=True)] = None
+    index: Annotated[int | None, Field(exclude=True)] = None  # added by the library, as above
 
 
 class AssistantMessage(Strict):
@@ -116,6 +129,7 @@ class AssistantMessage(Strict):
     annotations: Annotated[list | None, Field(max_length=0, exclude=True)] = None
     audio: Annotated[None, Field(exclude=True)] = None
     function_call: Annotated[None, Field(exclude=True)] = None
+    parsed: Annotated[JsonValue, Field(exclude=True)] = None
 
     @model_validator(mode="after")
     def says_something(self) -> "AssistantMessage":
@@ -250,11 +264,15 @@ class ChatRequest(Strict):
         if self.stream:
             # Always ask for the token count. Without it we do not know the cost.
             body |= {"stream": True, "stream_options": {"include_usage": True}}
-        try:
-            return json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
-        except ValueError:  # Python reads 1e999 and NaN, but JSON has no such numbers
-            message = "A number in the request is not a proper JSON number."
-            raise Refusal(400, "invalid_request", message) from None
+        return as_json(body)
+
+
+def as_json(body: dict) -> bytes:
+    try:
+        return json.dumps(body, ensure_ascii=False, allow_nan=False).encode()
+    except ValueError:  # Python reads 1e999 and NaN, but JSON has no such numbers
+        message = "A number in the request is not a proper JSON number."
+        raise Refusal(400, "invalid_request", message) from None
 
 
 async def read_body(request: Request) -> bytes:
