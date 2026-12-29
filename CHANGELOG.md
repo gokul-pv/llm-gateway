@@ -42,11 +42,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A cap starts again each month. A call belongs to the month in which it started.
 - Calls that nobody finished are charged after 15 minutes. If a call was only slow, its real cost replaces that.
 - A call costs nothing if the provider was not reached, or if the provider says that it does not bill it.
+- A user can choose a backup from another provider for a model. It gets the call if the first provider fails before it answers.
+- The header `X-Gateway-Model` says which model answered.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
 ### Fixed
 
+- A stream that fails before its first piece is a proper error now, and not a stream that breaks.
 - Tests wait until Postgres accepts work, not only until its port is open.
 - The tests that kill a gateway no longer depend on the speed of the computer.
 - The secret scan in CI covers the whole history and fails when the scan itself fails.

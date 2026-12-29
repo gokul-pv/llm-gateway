@@ -81,6 +81,18 @@ that we know, for the providers you have a key for. You can also use models that
   right as that price.** Models that also cost something for a search or for each call stay refused, because
   a price for tokens cannot limit that.
 
+## Another provider as a backup
+
+You can choose a backup for a model, for example `groq/...` for `openai/...`
+([how](setup.md#choose-a-backup)). If the first provider cannot be reached, is overloaded or fails before
+its first piece of the answer, the same call goes to the backup. **The backup's company then gets the whole text.**
+Without your choice, no second company ever gets it.
+
+- The header `X-Gateway-Model` of each answer says which model wrote it.
+- The backup needs a stored key and, if the key is paid, a price and room under its own cap.
+- A field that the backup's provider does not support makes the switch fail. The table above shows them.
+- Both tries can cost money.
+
 ## What a refused call costs
 
 Nothing, if we could not reach the provider or if the provider does not know your key. Gemini and OpenRouter
