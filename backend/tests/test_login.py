@@ -1,6 +1,7 @@
 """Sign in, stay signed in and sign out, against a pretend GitHub."""
 
 import asyncio
+import contextlib
 import http.client
 import sys
 from collections.abc import Iterator
@@ -11,9 +12,8 @@ from urllib.parse import parse_qs, urlsplit
 import asyncpg
 import httpx2
 import pytest
-from alembic import command
 
-from backend.migrations.run import config
+from backend.tests.database import dump, prepare
 from backend.tests.pretend_github import CLIENT_ID, IDS, SECRET
 from backend.tests.test_apps import DISCONNECT
 from experiments.common.processes import (
@@ -61,6 +61,9 @@ class Browser:
     def sign_in(self, person: str) -> httpx2.Response:
         return self.get(self.at_github(person))
 
+    def post(self, path: str, **more) -> httpx2.Response:
+        return self.http.post(path, headers=SAME, **more)
+
     def me(self) -> httpx2.Response:
         return self.get("/me")
 
@@ -70,7 +73,8 @@ class Browser:
 
 @dataclass
 class World:
-    database: str
+    database: str  # for the test itself; the program uses "ours", with fewer rights
+    ours: str
     github: str
     url: str
 
@@ -94,14 +98,20 @@ def github() -> Iterator[str]:
         yield url
 
 
+@contextlib.contextmanager
+def running_control(database: str, user: str, github: str) -> Iterator[World]:
+    ours = prepare(database, user)
+    with running_app("backend.tests.pretend_control:app", 1, **settings(ours, github)) as url:
+        yield World(database, ours, github, url)
+
+
 @pytest.fixture(scope="module")
-def world(postgres_server, github) -> Iterator[World]:
-    with new_database(postgres_server) as database:
-        command.upgrade(config(database), "head")
-        with running_app(
-            "backend.tests.pretend_control:app", 1, **settings(database, github)
-        ) as url:
-            yield World(database, github, url)
+def world(postgres_server, app_user, github) -> Iterator[World]:
+    with (
+        new_database(postgres_server) as database,
+        running_control(database, app_user, github) as found,
+    ):
+        yield found
 
 
 def test_first_login_makes_one_workspace_and_the_next_one_finds_it_again(world):
@@ -296,7 +306,7 @@ HTTPS = "https://gateway.example.com"
 @pytest.fixture(scope="module")
 def https_url(world) -> Iterator[str]:
     """The control API as it runs behind HTTPS, where the cookies have their strict names."""
-    values = settings(world.database, world.github, HTTPS)
+    values = settings(world.ours, world.github, HTTPS)
     with running_app("backend.tests.pretend_control:app", 1, **values) as url:
         yield url
 
@@ -352,19 +362,19 @@ def test_another_subdomain_cannot_plant_a_cookie(https_url, odd):
     assert get(way_back, attempt) == 303  # the same without the odd byte works
 
 
-def test_no_secret_in_logs_errors_or_the_database(database_url, github, capfd):
+def test_no_secret_in_logs_errors_or_the_database(database_url, app_user, github, capfd):
     """The server's own logs are on. Only its "trace" level, which prints whole requests, is not."""
-    command.upgrade(config(database_url), "head")
+    ours = prepare(database_url, app_user)
     port = free_port()
     program = [sys.executable, "-m", "uvicorn", "backend.tests.pretend_control:app"]
     process = start(
         [*program, "--port", str(port), "--log-level", "debug"],
         port,
-        clean_env(**settings(database_url, github)),
+        clean_env(**settings(ours, github)),
     )
     secrets, answers = [SECRET], []
     try:
-        world = World(database_url, github, f"http://127.0.0.1:{port}")
+        world = World(database_url, ours, github, f"http://127.0.0.1:{port}")
         for person in ("ann", "unknown-error", "not-json", "token-refused", "strange-id"):
             browser = world.browser()
             way_back = browser.at_github(person)
@@ -374,13 +384,7 @@ def test_no_secret_in_logs_errors_or_the_database(database_url, github, capfd):
             if person == "ann":
                 assert browser.me().status_code == 200
                 secrets.append(browser.token())
-        tables = world.fetch(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
-        )
-        stored = "".join(
-            str(world.fetch(f"SELECT t::text FROM {table} t"))  # noqa: S608  names from Postgres
-            for (table,) in tables
-        )
+        stored = dump(database_url)
     finally:
         stop(process)
     logged = "".join(capfd.readouterr())
@@ -392,7 +396,7 @@ def test_no_secret_in_logs_errors_or_the_database(database_url, github, capfd):
 
 
 def test_wrong_settings_at_github_are_logged_for_us(world, capfd):
-    wrong = settings(world.database, world.github)
+    wrong = settings(world.ours, world.github)
     wrong["LLM_GATEWAY_GITHUB_CLIENT_SECRET"] = "planted-wrong"
     with running_app("backend.tests.pretend_control:app", 1, **wrong) as url:
         browser = Browser(url)
@@ -402,11 +406,9 @@ def test_wrong_settings_at_github_are_logged_for_us(world, capfd):
     assert "planted" not in logged
 
 
-def test_without_the_database_nobody_is_signed_in(postgres_server, database_url, github):
-    command.upgrade(config(database_url), "head")
-    with running_app(
-        "backend.tests.pretend_control:app", 1, **settings(database_url, github)
-    ) as url:
+def test_without_the_database_nobody_is_signed_in(postgres_server, database_url, app_user, github):
+    ours = prepare(database_url, app_user)
+    with running_app("backend.tests.pretend_control:app", 1, **settings(ours, github)) as url:
         browser = Browser(url)
         browser.sign_in("ann")
         assert browser.me().status_code == 200

@@ -5,7 +5,7 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 5 and 7 without the network rule, the encryption of step 4, and signing in (with a pretend GitHub).
+steps 5 and 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys and their audit log.
 
 ## Step by step
 
@@ -31,13 +31,13 @@ This uses STRIDE, a common checklist of six kinds of attack.
 
 | Type | Example here | Answer |
 |---|---|---|
-| Pretending to be someone | Guessing or stealing a gateway key | 256 random bits; stored as a hash; can be cancelled at once |
+| Pretending to be someone | Guessing or stealing a gateway key | **Tested:** 256 random bits; shown once and stored as a hash; a cancelled key is refused at the next call. The prefix `llmgw_` helps to find a leaked one |
 | | Tricking someone during GitHub login | **Tested:** `state` and PKCE, which [GitHub strongly recommends](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps). Both are tied to the browser that started |
 | | Stealing a session | **Tested:** scripts cannot read the cookie; the database has only a hash; a session ends after one day, or at once with a logout |
 | | Sending someone to a false page after login | **Tested:** the address after login is fixed |
 | Changing data | Another website acting as the user | **Tested:** `SameSite` cookies and an origin check |
-| Denying an action | "I did not raise that cap" | Audit log that the app's database user can add to but not change (task 1.9) |
-| Leaking data | One customer seeing another's data | `workspace_id` in every query, tests with two customers (task 1.8), database row rules as a second barrier (task 1.13) |
+| Denying an action | "I did not raise that cap" | **Tested** for gateway keys: an audit log that the programs' database user can add to but not change ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)). Someone who controls the control API can add false entries, but not remove any |
+| Leaking data | One customer seeing another's data | **Tested:** `workspace_id` in every query of the control API. A test finds all routes, and one customer gets the same "not found" for another's things as for things that do not exist. **Planned:** database row rules as a second barrier (task 1.13) |
 | | Prompts in our database | We do not store them |
 | | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
 | Getting past a cap | Removing a provider key and adding it again, to start from zero | **Not solved yet:** today the budget is deleted with the key (task 1.12) |
@@ -50,7 +50,8 @@ A stolen GitHub token from us could not touch anyone's code. We drop the token r
 We store GitHub's number for the account, not the name or email.
 
 **Still open:** nothing limits how often a stranger can start a login. Each finished attempt makes us
-ask GitHub once.
+ask GitHub once. Nothing limits how many gateway keys one user makes (task 1.10). The gateway does not
+check that its database user cannot change the audit log; only the control API does.
 
 ## Encryption in simple words
 

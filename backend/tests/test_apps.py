@@ -7,6 +7,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from backend.shared.keys import private_key_text
+from backend.tests.database import prepare
 from experiments.common.processes import get_json, on_postgres, running_app
 
 DISCONNECT = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'"
@@ -34,8 +35,9 @@ def test_a_wrong_setting_stops_startup(app, extra, settings):
 
 
 @pytest.mark.parametrize(("app", "extra"), APPS)
-def test_health_follows_the_database(app, extra, postgres_server, database_url):
-    with running_app(app, LLM_GATEWAY_DATABASE_URL=database_url, **extra) as url:
+def test_health_follows_the_database(app, extra, postgres_server, database_url, app_user):
+    ours = prepare(database_url, app_user)
+    with running_app(app, LLM_GATEWAY_DATABASE_URL=ours, **extra) as url:
         assert get_json(f"{url}/health") == {"status": "ok"}
 
         # Cut this test's own database off, as if it had gone down.

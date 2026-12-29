@@ -1,14 +1,17 @@
 # Everything is pinned to an exact version, so without this nothing would ever be updated.
-# One pull request a week for each group. Security fixes come at once, without the waiting time.
+# One pull request a week for each group. Nothing merges by itself; the owner decides.
+# The waiting time does not apply to security fixes: they are proposed at once, if the owner has
+# turned on Dependabot security updates on GitHub.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
-    # Poisoned releases are usually caught within days. The same 7 days as in pyproject.toml.
+    # Poisoned releases are usually caught within days, so two weeks leave some room. This is longer
+    # than the 7 days in pyproject.toml, which hold whenever uv chooses versions.
     cooldown:
-      default-days: 7
+      default-days: 14
     commit-message:
       prefix: "build"
     groups:
@@ -19,7 +22,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 7
+      default-days: 14
     commit-message:
       prefix: "ci"
     groups:

@@ -1,7 +1,8 @@
 # Architecture
 
 **Status: the gateway makes a complete call to an OpenAI-compatible provider, tested with a
-pretend one. Login, the web page and the other providers are still a design.**
+pretend one. Login, gateway keys and their audit log work in the control API. The web page and the
+other providers are still a design.**
 
 ```mermaid
 flowchart LR
@@ -72,15 +73,19 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `users`, `sessions` | GitHub user id; hash of the session token |
 | `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
 | `provider_keys` | One per provider: encrypted key, last four characters, free or paid |
-| `gateway_keys` | One per app: its name and a hash. The key is shown once |
+| `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |
 | `fallbacks` | The backup a user chose for a model |
 | `budgets`, `reservations` | Cap, spent, reserved; one row per open call |
 | `calls` | App, provider, each try, time, model, tokens, cost, delay. **Never the prompt or the answer** |
 | `prices` | Price for a million tokens; later also the date from which it applies |
-| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change; the app can add entries but not change them |
+| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for gateway keys |
 
 Every table except `prices` has a `workspace_id` from the first day. Adding it later would mean
 changing every query.
+
+The programs use a database user of their own, with only the rights in
+[`rights.py`](../../backend/migrations/rights.py). It can add entries to the audit log, but not change or
+delete them ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)).
 
 ## Libraries
 

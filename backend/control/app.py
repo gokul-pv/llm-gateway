@@ -6,11 +6,13 @@ import os
 from collections.abc import AsyncIterator
 
 import httpx2
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
-from backend.control.login import router
+from backend.control import gateway_keys, login
 from backend.control.sessions import LoginNeeded
-from backend.shared.service import health, open_pool
+from backend.shared.service import health, open_pool, refuse_powerful_user
 from backend.shared.settings import ControlSettings, load_settings
 
 
@@ -22,15 +24,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # A redirect could carry our secret or GitHub's token elsewhere, so we never follow one.
     github = httpx2.AsyncClient(timeout=10, follow_redirects=False)
     async with open_pool(app.state.settings) as app.state.pool, github as app.state.github:
+        await refuse_powerful_user(app.state.pool)
         yield
+
+
+async def wrong_request(request: Request, problem: Exception) -> JSONResponse:
+    """FastAPI's own answer repeats what was sent, and that can be a key in the wrong place."""
+    return JSONResponse({"detail": "This request is not valid."}, status_code=422)
 
 
 app = FastAPI(
     title="LLM gateway control API",
     lifespan=lifespan,
     openapi_url=None,  # nobody needs the built-in documentation pages
+    exception_handlers={RequestValidationError: wrong_request},
     redirect_slashes=False,  # such a redirect uses the host name that the caller sent
 )
 app.add_middleware(LoginNeeded)
-app.include_router(router)
+app.include_router(login.router)
+app.include_router(gateway_keys.router)
 app.add_route("/health", health)

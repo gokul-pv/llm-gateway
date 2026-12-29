@@ -5,6 +5,7 @@ from collections.abc import Iterator
 
 import pytest
 
+from backend.tests.database import new_user
 from experiments.common.processes import (
     PostgresUnavailable,
     new_database,
@@ -30,3 +31,10 @@ def postgres_server() -> Iterator[str]:
 def database_url(postgres_server: str) -> Iterator[str]:
     with new_database(postgres_server) as url:
         yield url
+
+
+@pytest.fixture(scope="session")
+def app_user(postgres_server: str) -> Iterator[str]:
+    """The user of the running programs. Databases are gone before it is removed."""
+    with new_user(postgres_server) as name:
+        yield name

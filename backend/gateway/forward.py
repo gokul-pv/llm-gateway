@@ -88,7 +88,9 @@ async def find_workspace(pool: asyncpg.Pool, request: Request) -> UUID:
     if scheme.lower() == "bearer" and key:
         async with needs_database():
             found = await pool.fetchval(
-                "SELECT workspace_id FROM gateway_keys WHERE key_hash = $1", hash_gateway_key(key)
+                "SELECT workspace_id FROM gateway_keys "
+                "WHERE key_hash = $1 AND cancelled_at IS NULL",
+                hash_gateway_key(key),
             )
     if not found:
         raise Refusal(401, "invalid_api_key", "This gateway key is missing or not valid.")

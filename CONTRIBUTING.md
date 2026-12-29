@@ -32,14 +32,18 @@ If CI fails on `main`, repairing it comes before any new work.
 ## Who reviews
 
 Agents write most of the code, and agents review it: the coordinating session reads what the other
-sessions wrote and runs the checks again. Its own changes get only its own review. The owner reads
-only the places named in the pull request, those about keys, money and login, and writes a comment
-there. **So no person has read every line.** Pull requests 1 to 7 have no recorded review at all.
+sessions wrote and runs the checks again. Its own changes get only its own review. The owner reads the
+places named in the pull request, those about keys, money and login, when there is time, and then
+writes a comment there. **A pull request without a comment from the owner was not reviewed by a person.**
+Pull requests 1 to 8 have none. No person has read every line.
 
 ## Rules
 
 - Never commit a real key. Tests use values such as `fake-key`.
 - Explain a big decision in [docs/decisions](docs/decisions/README.md), and say whether a person or an agent made it.
+- Dependabot, GitHub's update tool, only proposes package updates. Nothing merges by itself: the owner
+  decides. A normal update waits until the version is two weeks old, and needs green checks. A security
+  fix may come earlier, after reading its release notes.
 - Write in simple English. Explain a technical term the first time you use it.
 - Record changes that users notice in [CHANGELOG.md](CHANGELOG.md).
 
