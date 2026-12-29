@@ -9,7 +9,7 @@ updates:
     schedule:
       interval: weekly
     # Poisoned releases are usually caught within days, so two weeks leave some room. This is longer
-    # than the 7 days in pyproject.toml, which hold for every install.
+    # than the 7 days in pyproject.toml, which hold whenever uv chooses versions.
     cooldown:
       default-days: 14
     commit-message:
