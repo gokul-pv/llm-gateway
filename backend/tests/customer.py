@@ -23,22 +23,24 @@ class Customer:
     gateway_key: str
 
 
-async def _add(url: str, cap: int, models: tuple[str, ...]) -> Customer:
+async def _add(url: str, cap: int, models: tuple[str, ...], provider: str) -> Customer:
     connection = await asyncpg.connect(url)
     try:
         for model in models:
             await connection.execute(
-                "INSERT INTO prices VALUES ('openai', $1, $2, $3) ON CONFLICT DO NOTHING",
+                "INSERT INTO prices VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+                provider,
                 model,
                 INPUT_PRICE,
                 OUTPUT_PRICE,
             )
         workspace = await connection.fetchval("INSERT INTO workspaces DEFAULT VALUES RETURNING id")
-        sealed = seal_provider_key(PRIVATE_KEY.public_key(), workspace, "openai", PROVIDER_KEY)
+        sealed = seal_provider_key(PRIVATE_KEY.public_key(), workspace, provider, PROVIDER_KEY)
         provider_key = await connection.fetchval(
             "INSERT INTO provider_keys (workspace_id, provider, encrypted_key) "
-            "VALUES ($1, 'openai', $2) RETURNING id",
+            "VALUES ($1, $2, $3) RETURNING id",
             workspace,
+            provider,
             sealed,
         )
         await connection.execute(
@@ -58,8 +60,10 @@ async def _add(url: str, cap: int, models: tuple[str, ...]) -> Customer:
         await connection.close()
 
 
-def add_customer(url: str, cap: int, models: tuple[str, ...] = ("m",)) -> Customer:
-    return asyncio.run(_add(url, cap, models))
+def add_customer(
+    url: str, cap: int, models: tuple[str, ...] = ("m",), provider: str = "openai"
+) -> Customer:
+    return asyncio.run(_add(url, cap, models, provider))
 
 
 def query(url: str, sql: str, *values) -> dict:

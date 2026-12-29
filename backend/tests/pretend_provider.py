@@ -13,6 +13,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from backend.tests.record_gemini import files_of
 from experiments.common import fake_provider
 
 seen: list[dict] = []
@@ -85,6 +86,24 @@ async def completions(request: Request) -> Response:
     return await fake_provider.completions(request)
 
 
+async def gemini(request: Request) -> Response:
+    """Replays a recorded answer. The model's name says which one."""
+    address = f"{request.url.path}?{request.url.query}"
+    seen.append(
+        {"address": address, "headers": dict(request.headers), "body": await request.json()}
+    )
+    model = request.path_params["call"].partition(":")[0]
+    if model == "says":
+        # An answer that we could not record. The message holds it, as JSON.
+        wanted = json.loads(seen[-1]["body"]["contents"][0]["parts"][0]["text"])
+        return Response(wanted["body"], wanted["status"])
+    info, body = files_of(model)
+    about, data = json.loads(info.read_bytes()), body.read_bytes()
+    # In small parts, which also cut through the middle of letters and lines.
+    parts = iter([data[at : at + 50] for at in range(0, len(data), 50)])
+    return StreamingResponse(parts, about["status"], about["headers"])
+
+
 async def elsewhere(request: Request) -> Response:
     seen.append({"path": "elsewhere"})
     return JSONResponse({})
@@ -97,6 +116,7 @@ async def show_seen(_: Request) -> Response:
 app = Starlette(
     routes=[
         Route("/v1/chat/completions", completions, methods=["POST"]),
+        Route("/gemini/v1/models/{call}", gemini, methods=["POST"]),
         Route("/elsewhere", elsewhere, methods=["POST"]),
         Route("/bill", fake_provider.show_bill),
         Route("/seen", show_seen),

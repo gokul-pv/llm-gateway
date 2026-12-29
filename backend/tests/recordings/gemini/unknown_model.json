@@ -1,0 +1,42 @@
+{
+  "recorded": "2026-12-29",
+  "request": {
+    "method": "POST",
+    "path": "/v1/models/gemini-does-not-exist:generateContent",
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Hello"
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 2000,
+        "thinkingConfig": {
+          "thinkingLevel": "minimal"
+        }
+      }
+    }
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "headers_left_out": [
+    "accept-ranges",
+    "alt-svc",
+    "date",
+    "server",
+    "server-timing",
+    "transfer-encoding",
+    "vary",
+    "x-content-type-options",
+    "x-frame-options",
+    "x-xss-protection"
+  ],
+  "removed": {}
+}

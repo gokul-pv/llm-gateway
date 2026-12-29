@@ -2,11 +2,16 @@
 
 from collections.abc import AsyncIterator
 from typing import Protocol
+from urllib.parse import quote
 
+from backend.gateway.gemini import from_gemini, from_gemini_stream, to_gemini
 from backend.gateway.request import ChatRequest
 
 # The only addresses a key is ever sent to. They never come from a caller or a setting.
-ADDRESSES = {"openai": "https://api.openai.com/v1"}
+ADDRESSES = {
+    "openai": "https://api.openai.com/v1",
+    "gemini": "https://generativelanguage.googleapis.com/v1",
+}
 
 
 class Provider(Protocol):
@@ -41,4 +46,23 @@ class OpenAICompatible:
         return data
 
 
-PROVIDERS: dict[str, Provider] = {"openai": OpenAICompatible()}
+class Gemini:
+    def path(self, model: str, stream: bool) -> str:
+        way = "streamGenerateContent?alt=sse" if stream else "generateContent"
+        # The name comes from the caller, so it must not change the rest of the address.
+        return f"/models/{quote(model, safe='')}:{way}"
+
+    def login(self, key: str) -> dict[str, str]:
+        return {"x-goog-api-key": key}
+
+    def request(self, asked: ChatRequest, model: str) -> bytes:
+        return to_gemini(asked, model)
+
+    def answer(self, content: bytes, model: str) -> bytes:
+        return from_gemini(content, model)
+
+    def events(self, data: AsyncIterator[bytes], model: str) -> AsyncIterator[bytes]:
+        return from_gemini_stream(data, model)
+
+
+PROVIDERS: dict[str, Provider] = {"openai": OpenAICompatible(), "gemini": Gemini()}

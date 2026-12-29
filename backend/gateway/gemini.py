@@ -5,7 +5,12 @@ why the thought signature travels with the tool call, are in
 docs/decisions/0015-gemini-translation.md.
 """
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+import json
+import time
+from collections.abc import AsyncIterator
+from uuid import uuid4
+
+from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 
 from backend.gateway.errors import Refusal
 from backend.gateway.request import (
@@ -28,6 +33,21 @@ from backend.gateway.request import (
 # (checked 2026-12-29)
 NO_SIGNATURE = "skip_thought_signature_validator"
 MODES = {"none": "NONE", "auto": "AUTO", "required": "ANY"}
+FILTERED = "content_filter"
+# A reason that is not here, such as MALFORMED_FUNCTION_CALL, means that something went wrong.
+# Then the app gets an error, because the answer would only look complete.
+FINISH = {
+    "STOP": "stop",
+    "MAX_TOKENS": "length",
+    "CONTINUATION": "length",  # the most that Google writes for one request
+    "SAFETY": FILTERED,
+    "RECITATION": FILTERED,
+    "LANGUAGE": FILTERED,
+    "BLOCKLIST": FILTERED,
+    "PROHIBITED_CONTENT": FILTERED,
+    "SPII": FILTERED,
+    "ESCALATION": FILTERED,
+}
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 
 
@@ -154,3 +174,156 @@ def to_gemini(asked: ChatRequest, model: str) -> bytes:
         if asked.tool_choice:
             body["toolConfig"] = {"functionCallingConfig": calling_mode(asked.tool_choice)}
     return as_json(body)
+
+
+class FunctionCall(BaseModel):
+    id: str | None = None
+    name: str
+    args: dict[str, JsonValue] = {}
+
+
+class Part(BaseModel):
+    text: str = ""
+    thought: bool = False
+    functionCall: FunctionCall | None = None
+    thoughtSignature: str | None = None
+
+
+class Content(BaseModel):
+    parts: list[Part] = []
+
+
+class Candidate(BaseModel):
+    content: Content = Content()
+    finishReason: str | None = None
+
+
+class Feedback(BaseModel):
+    blockReason: str | None = None
+
+
+class Counts(BaseModel):
+    promptTokenCount: int | None = None
+    toolUsePromptTokenCount: int = 0
+    cachedContentTokenCount: int = 0
+    candidatesTokenCount: int = 0
+    thoughtsTokenCount: int = 0
+    totalTokenCount: int | None = None
+
+
+class GeminiAnswer(BaseModel):
+    """The parts we read from an answer, or from one event of a stream."""
+
+    candidates: list[Candidate] = []
+    promptFeedback: Feedback = Feedback()
+    usageMetadata: Counts | None = None
+    error: object = None
+
+    @property
+    def parts(self) -> list[Part]:
+        return self.candidates[0].content.parts if self.candidates else []
+
+    @property
+    def text(self) -> str:
+        return "".join(part.text for part in self.parts if not part.thought)
+
+    @property
+    def tool_calls(self) -> list[dict]:
+        return [tool_call(p.functionCall, p.thoughtSignature) for p in self.parts if p.functionCall]
+
+    @property
+    def finish(self) -> str | None:
+        if self.promptFeedback.blockReason:
+            return "PROHIBITED_CONTENT"  # the question was blocked, so there is no answer
+        return self.candidates[0].finishReason if self.candidates else None
+
+
+def tool_call(call: FunctionCall, signature: str | None) -> dict:
+    arguments = json.dumps(call.args, ensure_ascii=False)
+    found: dict = {
+        "id": call.id or f"call_{uuid4().hex}",
+        "type": "function",
+        "function": {"name": call.name, "arguments": arguments},
+    }
+    if signature:
+        # The place that Google's own OpenAI-compatible address uses.
+        found["extra_content"] = {"google": {"thought_signature": signature}}
+    return found
+
+
+def finish_reason(finish: str | None, called: bool) -> str | None:
+    """OpenAI's word for it, or None if the answer is not complete."""
+    reason = FINISH.get(finish or "")
+    # Gemini says STOP for a tool call too. OpenAI's clients look for "tool_calls".
+    return "tool_calls" if reason == "stop" and called else reason
+
+
+def usage_of(counts: Counts | None) -> dict | None:
+    """None if a number is missing. Then the call is charged in full."""
+    if not counts or counts.promptTokenCount is None or counts.totalTokenCount is None:
+        return None
+    prompt = counts.promptTokenCount + counts.toolUsePromptTokenCount
+    # Thinking is billed as output, but counted apart. The total also shows a kind of token
+    # that Google may add later.
+    output = max(
+        counts.candidatesTokenCount + counts.thoughtsTokenCount, counts.totalTokenCount - prompt
+    )
+    return {
+        "prompt_tokens": prompt,
+        "completion_tokens": output,
+        "total_tokens": prompt + output,
+        "prompt_tokens_details": {"cached_tokens": counts.cachedContentTokenCount},
+        "completion_tokens_details": {"reasoning_tokens": counts.thoughtsTokenCount},
+    }
+
+
+def new_answer(kind: str, model: str) -> dict:
+    name = f"chatcmpl-{uuid4().hex}"
+    return {"id": name, "object": kind, "created": int(time.time()), "model": model}
+
+
+def from_gemini(content: bytes, model: str) -> bytes:
+    try:
+        found = GeminiAnswer.model_validate_json(content)
+    except ValidationError:
+        return b'{"error": "not an answer from Gemini"}'
+    usage = usage_of(found.usageMetadata)
+    calls = found.tool_calls
+    reason = finish_reason(found.finish, bool(calls))
+    if found.error or not reason:
+        return as_json({"error": "Gemini did not finish the answer", "usage": usage})
+    message: dict = {"role": "assistant", "content": found.text or None, "refusal": None}
+    if calls:
+        message["tool_calls"] = calls
+    choice = {"index": 0, "message": message, "logprobs": None, "finish_reason": reason}
+    whole = new_answer("chat.completion", model) | {"choices": [choice], "usage": usage}
+    return json.dumps(whole, ensure_ascii=False).encode()
+
+
+async def from_gemini_stream(data: AsyncIterator[bytes], model: str) -> AsyncIterator[bytes]:
+    base = new_answer("chat.completion.chunk", model)
+
+    def chunk(delta: dict, reason: str | None = None) -> bytes:
+        choice = {"index": 0, "delta": delta, "finish_reason": reason}
+        return json.dumps(base | {"choices": [choice]}, ensure_ascii=False).encode()
+
+    called = 0
+    finish = counts = None
+    yield chunk({"role": "assistant", "content": ""})
+    async for event in data:
+        found = GeminiAnswer.model_validate_json(event)
+        if found.error:
+            return  # without [DONE], so the app gets an error
+        if text := found.text:
+            yield chunk({"content": text})
+        for call in found.tool_calls:
+            yield chunk({"tool_calls": [{"index": called} | call]})
+            called += 1
+        finish = found.finish or finish
+        counts = found.usageMetadata or counts  # running totals, so the last one counts
+    if not (reason := finish_reason(finish, bool(called))):
+        return
+    yield chunk({}, reason)
+    if usage := usage_of(counts):
+        yield json.dumps(base | {"choices": [], "usage": usage}).encode()
+    yield b"[DONE]"

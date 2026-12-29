@@ -1,8 +1,8 @@
 # Recorded answers
 
 Real answers from providers, for tests to replay. The text in them is invented. The
-owner made them with the command below on 2026-12-29. **Three are still missing:** `json`,
-`stop_word` and `unknown_model`. Gemini was overloaded, and its real 503 is saved as `error_503`.
+owner made them with the command below on 2026-12-29. Gemini was overloaded once, and its real 503
+is saved as `error_503`.
 
 ## Record Gemini
 
@@ -65,6 +65,8 @@ Two values are encrypted by Google, so **we cannot read what is in them**:
 - The counts in a stream are running totals. The last ones are the right ones.
 - Text can have a signature too, often in a last event with an empty text.
 - An error of a streaming call says `text/event-stream`, but its body is plain JSON.
+- With a JSON schema, Google adds hidden text: 212 input tokens, where similar questions had about 50.
+  That is 62% of the bytes we sent, and about 25% or less in all other recordings.
 - There were no headers about rate limits, and the 503 did not say when to try again.
 
 Each of these was seen in one or a few answers. It does not prove that Gemini always does so.
