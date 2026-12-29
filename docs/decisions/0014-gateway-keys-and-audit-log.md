@@ -18,7 +18,7 @@ changed what, so that a break-in at the control API cannot erase its traces?
 | Cancelling again | **Succeeds, without a second entry** | An error: a repeated click would look like a failure |
 | Where an entry is written | **In the same transaction**, by the code that makes the change | A database trigger: it does not know who is signed in |
 | What an entry holds | **Only ids, the action and the time** | The name too: people can paste a key into a name |
-| Who protects the log | **Postgres.** The programs' user may add entries, and nothing else | A rule in our code: a break-in goes around it |
+| Who protects the log | **Postgres.** The programs' user may add entries, and nothing else. Postgres sets the time | A rule in our code: a break-in goes around it |
 | Who makes that user | **A person**, once. Our `rights` command then gives it the rights | A database change: see below |
 
 ## Decision and evidence
@@ -34,7 +34,8 @@ does this with the rights of the table's owner. We tried it: a user without any 
 emptied it by deleting the workspace. So the programs may not delete workspaces or users today.
 
 **A mistake must not remove the protection without a word.** The `rights` command refuses a user who can
-change the log in another way, and the control API does not start with one, for example the owner.
+change the log in another way, and the control API does not start with one: for example the owner, or
+someone who may delete workspaces.
 
 We removed each protection in turn, and a test failed each time. The two-customer test finds the routes
 itself, and fails when a route is not described in it.
@@ -57,5 +58,5 @@ itself, and fails when a route is not described in it.
 ## What would change our mind
 
 Task 1.11 needs a way to delete an account. The right to delete workspaces would let a broken-in control
-API empty logs, one whole account at a time. Another way is a separate user that only does this. Decide it
+API empty logs, one whole account at a time, and today's check at startup refuses it. Another way is a separate user that only does this. Decide it
 there.

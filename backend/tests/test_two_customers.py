@@ -21,7 +21,7 @@ from backend.tests.test_routes import all_paths
 from experiments.common.processes import new_database, running_app
 
 # Every route that needs a login, with what Ann sends to it. If a new route takes the id of a
-# thing in its body, put Ben's id there and check the answer in a test of its own.
+# thing in its body or after a "?", put Ben's id there and check the answer in a test of its own.
 ROUTES: dict[tuple[str, str], dict | None] = {
     ("GET", "/me"): None,
     ("POST", "/logout"): None,
@@ -37,8 +37,9 @@ def private_routes(found_in: Starlette) -> set[tuple[str, str]]:
         (method, str(found.path))
         for found in iter_route_contexts(found_in.routes)
         for method in found.methods or {"any method"}
-        # HEAD is GET without the answer's text; Starlette adds it by itself.
-        if (method, found.path) not in PUBLIC and method != "HEAD"
+        # HEAD beside GET is the same without the answer's text; Starlette adds it by itself.
+        if (method, found.path) not in PUBLIC
+        and not (method == "HEAD" and "GET" in (found.methods or ()))
     }
 
 

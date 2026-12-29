@@ -188,7 +188,6 @@ def test_cancelling_an_unknown_key_changes_nothing(world, ann, key_id):
         b'{"name": "   "}',
         b'{"name": "planted\\u0000"}',
         b'{"name": "planted\\nline"}',
-        b'{"name": "planted\\u202e"}',  # turns the direction of the text
         b'{"name": "planted\\ud800"}',
         b'{"name": "%s"}' % (b"planted" * 15),
         b'{"name": "planted", "workspace_id": "planted"}',
@@ -212,5 +211,13 @@ def test_the_size_of_a_request_is_limited(ann):
     assert ann.http.post("/gateway-keys", headers=SAME, content=too_large).status_code == 413
 
 
-def test_a_name_may_use_any_language(ann):
-    assert create(ann, " Büro 東京 🚀 ")["name"] == "Büro 東京 🚀"
+# The Persian word and the joined emoji need a character without a width inside them.
+@pytest.mark.parametrize("name", ["Büro 1", "東京\u3000支店", "می\u200cخواهم", "👩\u200d💻"])
+def test_a_name_may_use_any_language(ann, name):
+    assert create(ann, f" {name} ")["name"] == name
+
+
+def test_a_key_in_the_wrong_place_is_not_repeated(ann):
+    answer = ann.post("/gateway-keys/llmgw_planted/cancel")
+    assert answer.status_code == 422
+    assert "planted" not in answer.text

@@ -84,7 +84,8 @@ LLM_GATEWAY_DECRYPTION_KEY="$(uv run python -m backend.shared.keys)" \
 This makes a new key at every start, which is enough for a look. Stored provider keys open only
 with the key they were locked for. Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
-deletes the data in the tables it removes.
+deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
+because without that change they would work again.
 
 ## Sign in with GitHub
 

@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 from starlette.requests import ClientDisconnect
 
 from backend.control.audit import record
@@ -16,20 +16,15 @@ router = APIRouter()
 BODY_LIMIT = 10_000  # bytes; anyone with a GitHub account can send us something
 
 
-def is_readable(name: str) -> str:
-    """Postgres cannot store a zero byte, and hidden signs can make two names look the same."""
-    if not name.isprintable():
-        raise ValueError("no line breaks or hidden signs")
-    return name
-
-
 class NewKey(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     name: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
-        AfterValidator(is_readable),
+        # No control characters: Postgres cannot store a zero byte, and a name is one line.
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=100, pattern=r"^[^\p{Cc}]+$"
+        ),
     ]
 
 
@@ -57,7 +52,7 @@ async def read_new_key(request: Request) -> NewKey:
     try:
         return NewKey.model_validate_json(body)
     except ValidationError:
-        message = 'Send {"name": "..."} with 1 to 100 visible characters.'
+        message = 'Send {"name": "..."} with 1 to 100 characters on one line.'
         raise HTTPException(422, message) from None
 
 

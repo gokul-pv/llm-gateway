@@ -35,6 +35,9 @@ SELECT workspace_id, id, 'gateway_key_created', gen_random_uuid() FROM u
         "DELETE FROM workspaces",
         "TRUNCATE workspaces CASCADE",
         "DELETE FROM users",
+        # An entry with a false time.
+        "INSERT INTO audit_log (workspace_id, user_id, action, subject_id, created_at) "
+        "SELECT workspace_id, id, 'gateway_key_created', id, '2020-01-01' FROM users",
         # What a cancelled key was called, and whose it was, is history as well.
         "DELETE FROM gateway_keys",
         "UPDATE gateway_keys SET name = 'other'",
@@ -81,6 +84,13 @@ def test_a_user_who_can_act_as_the_owner_gets_no_rights(postgres_server, databas
             query(database_url, "ALTER TABLE audit_log OWNER TO CURRENT_USER")
 
 
+def test_a_right_that_everyone_has_is_noticed(database_url, app_user):
+    prepare(database_url, app_user)
+    query(database_url, "GRANT DELETE ON workspaces TO PUBLIC")
+    with pytest.raises(ValueError, match="can change the audit log"):
+        asyncio.run(give_rights(database_url, app_user))
+
+
 def test_a_strange_user_name_is_only_a_name(database_url, app_user):
     prepare(database_url, app_user)
     with pytest.raises(asyncpg.UndefinedObjectError):
@@ -99,14 +109,23 @@ def test_the_command_gives_the_rights(database_url, app_user):
 
 
 @pytest.mark.parametrize(
-    "right", [None, "UPDATE", "UPDATE (action)", "DELETE", "TRUNCATE", "owner"]
+    "right",
+    [
+        None,
+        "UPDATE ON audit_log",
+        "UPDATE (action) ON audit_log",
+        "DELETE ON audit_log",
+        "TRUNCATE ON audit_log",
+        "DELETE ON workspaces",
+        "owner",
+    ],
 )
 def test_the_control_api_does_not_start_if_it_could_change_the_log(database_url, app_user, right):
     ours = prepare(database_url, app_user)
     if right == "owner":
         ours = database_url
     elif right:
-        query(database_url, f"GRANT {right} ON audit_log TO {app_user}")
+        query(database_url, f"GRANT {right} TO {app_user}")
     settings = {"LLM_GATEWAY_DATABASE_URL": ours, **GITHUB}
     if right:
         with (
