@@ -31,7 +31,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 1.2 | Tables and migrations | Backend | M | **Built and tested** for the first tables: up, down and up again works on an empty and on a filled database. Each later change must pass the same test |
 | 1.3 | GitHub login and sessions, open to anyone with a GitHub account | Backend | M | **Built and tested** with a pretend GitHub ([decision 13](../decisions/0013-login-details.md)): a wrong `state`, a reused code and a change sent from another website are refused; an ended session stops working at once. **Open:** one login with the real GitHub |
 | 1.4 | Encrypt provider keys with a key pair: the control API has only the half that encrypts | Security | L | **Built and tested** ([decision 12](../decisions/0012-key-pair.md)): the standard's own test values pass, a key moved to another owner does not decrypt, and the control API does not start if it is given the half that decrypts |
-| 1.5 | Gateway keys: one per app, with a name; shown once and stored as a hash | Backend | S | **Built and tested** ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)): the key is not in a database dump. A cancelled key stops working at once, but its row and name stay. Costs per app come with 3.8 |
+| 1.5 | Gateway keys: one per app, with a name; shown once and stored as a hash | Backend | S | **Built and tested** ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)): the key is not in a database dump. A cancelled key stops working at once, but its row and name stay. Its past costs stay too (3.8) |
 | 1.6 | Login needed on every route by default | Security | S | **Built and tested:** a test finds all routes itself, calls them without a login, and fails if a new one is public |
 | 1.7 | Planted-key search | Security | S | A fake key goes through every route, including errors; a search of logs, traces and a database dump finds nothing. **Built and tested** for the control API's answers, log and database. **Open:** the gateway, and traces |
 | 1.8 | Two customers kept apart | Security | M | **Built and tested** for the control API: for every route, customer A gets "not found" for B's data. The test finds the routes itself and fails for one that nobody described. Each later route must be added to it |
@@ -55,7 +55,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 2.8 | Guide: which fields are supported or lost | Docs | S | A test compares the page with the code's list |
 | 2.9 | A comment line every 15 seconds while a provider is silent | Backend | S | A provider that pauses for longer does not break the stream, and OpenAI's library ignores the line |
 | 2.10 | `GET /v1/models` | Backend | S | OpenAI's library lists exactly the models that the user has a key and a price for |
-| 2.11 | A key marked free works without a price and a cap | Backend | S | Such a call succeeds and is recorded. The page and the guide say that the gateway cannot protect a key wrongly marked free |
+| 2.11 | A key marked free works without a price and a cap | Backend | S | **Built and tested** with a pretend provider: such a call succeeds and is recorded, and a key that becomes paid cannot start one. The control API and the guide say that the gateway cannot protect a key wrongly marked free. **Open:** the page says it too (4.1) |
 
 ## M3. Spending caps
 
@@ -68,7 +68,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 3.5 | Safe input limit for each provider | Backend | M | 1,000 varied texts: the real token count is never above our limit. The texts include tools and output schemas, because a provider can add hidden text for them |
 | 3.6 | Compare with the real bill | QA | S | Our total and the provider's usage page differ by less than 1% for one day |
 | 3.7 | Failover to a backup provider, by the rules of [decision 11](../decisions/0011-failover.md) | Backend | L | Against pretend providers: one test for each rule. The bill of both providers together stays under their caps |
-| 3.8 | One record for every call: app, provider, model, status, delay, tokens and cost. Never the text | Backend | M | A deleted app keeps its name and its past costs. Refused and failed calls are recorded too. A planted text is not in a database dump |
+| 3.8 | One record for every call: app, provider, model, status, delay, tokens and cost. Never the text | Backend | M | **Built and tested** with a pretend provider ([decision 17](../decisions/0017-one-row-per-call.md)): a cancelled app keeps its name and its past costs. Refused and failed calls are recorded too. A planted text is not in a database dump. For every key, the costs in the records equal the spending in its budget |
 | 3.9 | Caps start again each calendar month (UTC) | Backend | S | With a clock set by the test: a full cap accepts calls again on the first of the month. A call that runs over midnight counts in the month in which it started. Calls at the same moment as the change cannot pass either cap |
 
 ## M4. Web page and dashboard

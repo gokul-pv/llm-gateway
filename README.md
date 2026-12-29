@@ -4,10 +4,12 @@ One OpenAI-compatible address in front of OpenAI-compatible, Anthropic and Gemin
 providers, with encrypted provider keys and **spending caps that hold**.
 
 > **Status: just started.** The gateway makes complete calls with OpenAI's own library and
-> keeps them under a spending cap, to OpenAI-compatible providers and to Gemini. Signing in with
-> GitHub and managing keys work too. Gemini is tested with recorded answers of the real one, the
-> rest only with a pretend provider and a pretend GitHub. The running gateway has not called a real
-> provider yet. There is no web page yet, so it is not ready to be used for real.
+> keeps them under a spending cap, unless the provider key is marked free. It speaks to
+> OpenAI-compatible providers and to Gemini, and records each call with its cost, but never the
+> text. Signing in with GitHub and managing keys work too. Gemini is tested with recorded answers
+> of the real one, the rest only with a pretend provider and a pretend GitHub. The running gateway
+> has not called a real provider yet. There is no web page yet, so it is not ready to be used for
+> real.
 
 ## The problem
 
