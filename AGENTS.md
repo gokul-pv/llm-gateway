@@ -1,9 +1,9 @@
 # Rules for coding agents
 
 An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spending caps
-that hold. The product is in `backend/`: complete calls to an OpenAI-compatible provider, and
-sign-in with GitHub. Both are tested only against pretend services. There is no web page and no
-way to add a key yet. `experiments/` holds the tests behind the design, not product code.
+that hold. The product is in `backend/`: complete calls to an OpenAI-compatible provider, sign-in
+with GitHub, and an API to manage keys. All are tested only against pretend services. There is no
+web page yet. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first
 

@@ -4,9 +4,9 @@ One OpenAI-compatible address in front of OpenAI-compatible, Anthropic and Gemin
 providers, with encrypted provider keys and **spending caps that hold**.
 
 > **Status: just started.** The gateway makes complete calls with OpenAI's own library and
-> keeps them under a spending cap. Signing in with GitHub works too. Both are tested only
-> against a pretend provider and a pretend GitHub; no real provider has been called. There is
-> no web page and no way to add a key yet, so it cannot be used for real.
+> keeps them under a spending cap. Signing in with GitHub and managing keys work too. All are
+> tested only against a pretend provider and a pretend GitHub; the gateway has not called a
+> real provider. There is no web page yet, so it is not ready to be used for real.
 
 ## The problem
 
