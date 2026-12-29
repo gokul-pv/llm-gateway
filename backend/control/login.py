@@ -2,7 +2,10 @@
 
 import hmac
 import secrets
+import time
+from collections import Counter
 from datetime import timedelta
+from ipaddress import IPv4Address, ip_address, ip_network
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -24,6 +27,39 @@ ATTEMPT = "login"
 ATTEMPT_TIME = timedelta(minutes=10)  # GitHub's code is valid for as long
 # Where people land. Always the same, so a link cannot send them to another website.
 AFTER_LOGIN = "/me"
+
+
+class Attempts:
+    """Each finished sign-in makes us ask GitHub, so one address may not do that without end.
+
+    Behind a proxy, the server must know it (uvicorn: --forwarded-allow-ips). Otherwise everybody
+    has the proxy's address.
+    """
+
+    MOST, SECONDS = 10, 60
+
+    def __init__(self) -> None:
+        self.began = 0.0
+        self.found: Counter[str] = Counter()
+
+    def one_more(self, address: str) -> None:
+        if time.monotonic() - self.began >= self.SECONDS:
+            self.began = time.monotonic()
+            self.found.clear()  # so it cannot grow without end either
+        if self.found[address] >= self.MOST:
+            raise HTTPException(429, "Too many sign-ins from your address. Please wait a minute.")
+        self.found[address] += 1
+
+
+def network(address: str) -> str:
+    """One customer of an internet provider usually has a whole /64 of IPv6 addresses."""
+    try:
+        ip = ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, IPv4Address):
+        return str(ip)
+    return str(ip.ipv4_mapped or ip_network((ip, 64), strict=False))
 
 
 @router.get("/login/github")
@@ -48,6 +84,7 @@ async def callback(request: Request) -> Response:
     if not asked.get("code"):
         raise HTTPException(400, "GitHub did not complete the sign-in. Please start again.")
 
+    request.app.state.attempts.one_more(network(request.client.host if request.client else ""))
     github_id = await find_github_id(request.app.state.github, settings, asked["code"], verifier)
     async with database(request) as connection:
         token = await start_session(connection, github_id, read_cookie(request, SESSION))
