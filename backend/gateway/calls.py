@@ -1,0 +1,88 @@
+"""One call and its record: which app, provider, model, status, delay, tokens and cost.
+
+Never the text of a question or an answer. A model's name comes from the caller, so it is kept only
+when we have a price for it or when the provider answered it. Anything else could be such a text.
+"""
+
+import time
+from dataclasses import dataclass
+from typing import Annotated, Any
+from uuid import UUID
+
+from pydantic import BaseModel, Field, ValidationError, WrapValidator
+
+from backend.gateway.ledger import App, Ledger, Price, Result
+
+CALLER_LEFT = 499  # not an official status, but nginx also uses it for this
+
+# A larger number is a mistake, and the database could not store it.
+Count = Annotated[int, Field(ge=0, le=10**9)]
+
+
+def or_nothing(value: Any, check: Any) -> Any:
+    """Only the dashboard needs these. A strange value must not hide the numbers we charge for."""
+    try:
+        return check(value)
+    except ValidationError:
+        return None
+
+
+class InputDetails(BaseModel):
+    cached_tokens: Count | None = None
+
+
+class OutputDetails(BaseModel):
+    reasoning_tokens: Count | None = None
+
+
+class Usage(BaseModel):
+    prompt_tokens: Count
+    completion_tokens: Count
+    prompt_tokens_details: Annotated[InputDetails | None, WrapValidator(or_nothing)] = None
+    completion_tokens_details: Annotated[OutputDetails | None, WrapValidator(or_nothing)] = None
+
+
+@dataclass
+class Call:
+    ledger: Ledger
+    app: App
+    began: float
+    provider: str | None = None
+    model: str | None = None
+    price: Price | None = None
+    id: UUID | None = None
+    answered: float | None = None  # when the first piece of a stream was ready
+
+    def delay_ms(self) -> int:
+        """Until the app could get the answer, or the first piece of a stream."""
+        return round(((self.answered or time.monotonic()) - self.began) * 1000)
+
+    async def reserve(self, provider_key: UUID, price: Price, most: int) -> bool:
+        """False if it does not fit under the cap. Without this, nothing may be sent."""
+        assert self.provider and self.model  # noqa: S101  for the type checker
+        self.price = price
+        self.id = await self.ledger.reserve(self.app, provider_key, self.provider, self.model, most)
+        return self.id is not None
+
+    async def settle(self, status: int, usage: Usage | None) -> None:
+        """Without a count of tokens, the whole reservation is charged."""
+        assert self.id  # noqa: S101  for the type checker
+        cost = None
+        if usage and self.price:
+            cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens)
+        result = Result(status, self.delay_ms(), cost)
+        if status in (200, CALLER_LEFT):
+            result.model = self.model
+        if usage:
+            result.input_tokens = usage.prompt_tokens
+            result.output_tokens = usage.completion_tokens
+            if usage.prompt_tokens_details:
+                result.cached_tokens = usage.prompt_tokens_details.cached_tokens
+            if usage.completion_tokens_details:
+                result.thinking_tokens = usage.completion_tokens_details.reasoning_tokens
+        await self.ledger.settle(self.id, result)
+
+    async def refused(self, status: int) -> None:
+        """Nothing was sent, so there is no cost. A call that was sent has its record already."""
+        if not self.id:
+            await self.ledger.refused(self.app, self.provider, status, self.delay_ms())

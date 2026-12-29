@@ -27,15 +27,28 @@ WITH allowed AS (
     WHERE provider_key_id = $1 AND spent_nanos + reserved_nanos + $2 <= cap_nanos
     RETURNING provider_key_id, workspace_id
 )
-INSERT INTO calls (provider_key_id, workspace_id, amount_nanos)
-SELECT provider_key_id, workspace_id, $2 FROM allowed
+INSERT INTO calls (
+    provider_key_id, workspace_id, amount_nanos, gateway_key_id, provider, model
+)
+SELECT provider_key_id, workspace_id, $2, $3, $4, $5 FROM allowed
 RETURNING id
 """
 
-# Only an open reservation can be settled, so settling twice changes nothing.
+# Nothing was sent, so there is nothing to settle.
+REFUSED = """
+INSERT INTO calls (
+    workspace_id, gateway_key_id, provider, status, delay_ms, amount_nanos, charged_nanos
+)
+VALUES ($1, $2, $3, $4, $5, 0, 0)
+"""
+
+# Only an open call can be settled, so settling twice changes nothing. The record and the budget
+# change together. The real cost counts in full, also when it is higher than the reservation.
 SETTLE = """
 WITH done AS (
-    UPDATE calls SET charged_nanos = coalesce($2::bigint, amount_nanos)
+    UPDATE calls SET charged_nanos = coalesce($2::bigint, amount_nanos),
+        status = $3, delay_ms = $4, model = coalesce(model, $5),
+        input_tokens = $6, output_tokens = $7, cached_tokens = $8, thinking_tokens = $9
     WHERE id = $1 AND charged_nanos IS NULL
     RETURNING provider_key_id, amount_nanos, charged_nanos
 )
@@ -44,6 +57,28 @@ SET reserved_nanos = b.reserved_nanos - done.amount_nanos,
     spent_nanos = b.spent_nanos + done.charged_nanos
 FROM done WHERE b.provider_key_id = done.provider_key_id
 """
+
+
+@dataclass(frozen=True)
+class App:
+    """Who calls: a gateway key, and the workspace it belongs to."""
+
+    id: UUID
+    workspace: UUID
+
+
+@dataclass
+class Result:
+    """How a call ended. Only numbers and the model's name, never a text."""
+
+    status: int
+    delay_ms: int
+    cost: int | None  # None: unknown, so the whole reservation is charged
+    model: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cached_tokens: int | None = None
+    thinking_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -63,23 +98,46 @@ class Ledger:
         self.pool = pool
         self.settling: set[asyncio.Task] = set()
 
-    async def reserve(self, provider_key: UUID, amount: int) -> UUID | None:
-        return await self.pool.fetchval(RESERVE, provider_key, amount)
+    async def reserve(
+        self, app: App, provider_key: UUID, provider: str, model: str, amount: int
+    ) -> UUID | None:
+        return await self.pool.fetchval(RESERVE, provider_key, amount, app.id, provider, model)
 
-    async def settle(self, reservation: UUID, cost: int | None) -> None:
-        """Charge the real cost, or the whole reservation when it is None."""
-        task = asyncio.create_task(self._settle(reservation, cost))
+    async def refused(self, app: App, provider: str | None, status: int, delay_ms: int) -> None:
+        try:
+            async with asyncio.timeout(DATABASE_LIMIT):
+                await self.pool.execute(REFUSED, app.workspace, app.id, provider, status, delay_ms)
+        except Exception as problem:
+            # It cost nothing. The app still gets the real reason for the refusal.
+            log.error("could not record a refused call: %s", type(problem).__name__)
+
+    async def settle(self, call: UUID, result: Result) -> None:
+        """Charge the cost and complete the record."""
+        task = asyncio.create_task(self._settle(call, result))
         # Python can drop a running task that nothing refers to.
         self.settling.add(task)
         task.add_done_callback(self.settling.discard)
         # shield: finish the bookkeeping even if the caller has left.
         await asyncio.shield(task)
 
-    async def _settle(self, reservation: UUID, cost: int | None) -> None:
+    async def _settle(self, call: UUID, result: Result) -> None:
+        r = result
         try:
             # With a limit, or a hanging database would hold back an answer already paid for.
             async with asyncio.timeout(DATABASE_LIMIT):
-                await self.pool.execute(SETTLE, reservation, cost)
+                await self.pool.execute(
+                    SETTLE,
+                    call,
+                    r.cost,
+                    r.status,
+                    r.delay_ms,
+                    r.model,
+                    r.input_tokens,
+                    r.output_tokens,
+                    r.cached_tokens,
+                    r.thinking_tokens,
+                )
         except Exception as problem:
-            # The reservation stays and still counts against the cap, so nothing is lost.
-            log.error("could not settle %s: %s", reservation, type(problem).__name__)
+            # The row stays open and its reservation still counts against the cap. With the cost
+            # in the log, a person can correct it, also when it was higher than the reservation.
+            log.error("could not settle %s, cost %s: %s", call, r.cost, type(problem).__name__)

@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 from backend.gateway import forward
 from backend.gateway.app import app
-from backend.gateway.ledger import Price
+from backend.gateway.ledger import App, Price
 from backend.tests.customer import PROVIDER_KEY
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
 from experiments.common.processes import new_database
@@ -168,7 +168,7 @@ def broken(*_: object, **__: object):
 
 async def test_a_mistake_in_the_gateway_itself(monkeypatch):
     monkeypatch.setattr(app.state, "pool", None, raising=False)
-    monkeypatch.setattr(forward, "find_workspace", broken)
+    monkeypatch.setattr(forward, "find_app", broken)
     answer = await send_inside()
     assert answer.status_code == 500
     assert answer.json()["error"]["code"] == "internal_error"
@@ -184,11 +184,11 @@ async def test_a_mistake_after_the_reservation_is_charged_and_does_not_show_the_
         async def reserve(self, *_):
             return uuid4()
 
-        async def settle(self, _, cost):
-            charged.append(cost)
+        async def settle(self, _, result):
+            charged.append((result.status, result.cost))
 
-    async def workspace(*_):
-        return uuid4()
+    async def known(*_):
+        return App(uuid4(), uuid4())
 
     async def route(*_):
         return uuid4(), SecretStr(PROVIDER_KEY), Price(DOLLAR, DOLLAR)
@@ -196,11 +196,11 @@ async def test_a_mistake_after_the_reservation_is_charged_and_does_not_show_the_
     client = SimpleNamespace(send=broken, build_request=broken)
     for name, value in {"pool": None, "ledger": PretendLedger(), "client": client}.items():
         monkeypatch.setattr(app.state, name, value, raising=False)
-    monkeypatch.setattr(forward, "find_workspace", workspace)
+    monkeypatch.setattr(forward, "find_app", known)
     monkeypatch.setattr(forward, "find_route", route)
     answer = await send_inside()
     assert answer.status_code == 500
     assert answer.json()["error"]["code"] == "internal_error"
-    assert charged == [None]
+    assert charged == [(500, None)]
     assert "RuntimeError" in caplog.text
     assert PROVIDER_KEY not in answer.text + caplog.text

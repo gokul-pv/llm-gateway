@@ -9,22 +9,22 @@ import asyncio
 import contextlib
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
-from typing import Annotated
 from uuid import UUID
 
 import asyncpg
 import httpx2
 from cryptography.exceptions import InvalidTag
-from pydantic import BaseModel, Field, SecretStr, ValidationError
+from pydantic import BaseModel, SecretStr, ValidationError
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from backend.gateway import limits
+from backend.gateway.calls import CALLER_LEFT, Call, Usage
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
-from backend.gateway.ledger import DATABASE_LIMIT, Ledger, Price
+from backend.gateway.ledger import DATABASE_LIMIT, App, Price
 from backend.gateway.provider_errors import provider_refusal
 from backend.gateway.providers import ADDRESSES, PROVIDERS
 from backend.gateway.request import read_body, read_request
@@ -37,11 +37,6 @@ SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_
 FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
 WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
 """
-
-
-class Usage(BaseModel):
-    prompt_tokens: Annotated[int, Field(ge=0)]
-    completion_tokens: Annotated[int, Field(ge=0)]
 
 
 class Answer(BaseModel):
@@ -59,17 +54,6 @@ def read_answer(data: bytes) -> Answer | None:
         return None  # the cost stays unknown, so the call is charged in full
 
 
-@dataclass(frozen=True)
-class Reserved:
-    ledger: Ledger
-    id: UUID
-    price: Price
-
-    async def settle(self, usage: Usage | None) -> None:
-        cost = self.price.cost(usage.prompt_tokens, usage.completion_tokens) if usage else None
-        await self.ledger.settle(self.id, cost)
-
-
 @contextlib.asynccontextmanager
 async def needs_database() -> AsyncIterator[None]:
     """If the database does not answer we cannot check the cap, so we refuse."""
@@ -82,19 +66,19 @@ async def needs_database() -> AsyncIterator[None]:
         raise Refusal(503, "database_unavailable", message) from None
 
 
-async def find_workspace(pool: asyncpg.Pool, request: Request) -> UUID:
+async def find_app(pool: asyncpg.Pool, request: Request) -> App:
     scheme, _, key = request.headers.get("authorization", "").partition(" ")
     found = None
     if scheme.lower() == "bearer" and key:
         async with needs_database():
-            found = await pool.fetchval(
-                "SELECT workspace_id FROM gateway_keys "
+            found = await pool.fetchrow(
+                "SELECT id, workspace_id FROM gateway_keys "
                 "WHERE key_hash = $1 AND cancelled_at IS NULL",
                 hash_gateway_key(key),
             )
     if not found:
         raise Refusal(401, "invalid_api_key", "This gateway key is missing or not valid.")
-    return found
+    return App(found["id"], found["workspace_id"])
 
 
 async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID, SecretStr, Price]:
@@ -126,24 +110,40 @@ async def find_route(request: Request, workspace: UUID, name: str) -> tuple[UUID
 
 
 async def completions(request: Request) -> Response:
+    """Every call of a known app gets a record, however it ends."""
+    began = time.monotonic()
+    app = await find_app(request.app.state.pool, request)
+    call = Call(request.app.state.ledger, app, began)
+    try:
+        return await forward(request, call)
+    except Refusal as refusal:
+        if refusal.code != "database_unavailable":  # then we cannot write this down either
+            await call.refused(refusal.status)
+        raise
+    except Exception:
+        await call.refused(500)
+        raise
+
+
+async def forward(request: Request, call: Call) -> Response:
     state = request.app.state
-    workspace = await find_workspace(state.pool, request)
     kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if kind != "application/json":
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
     asked = read_request(await read_body(request))
-    key_id, key, price = await find_route(request, workspace, asked.model)
     provider, _, model = asked.model.partition("/")
+    call.provider = provider if provider in ADDRESSES else None
+    key_id, key, price = await find_route(request, call.app.workspace, asked.model)
+    call.model = model
     speaks = PROVIDERS[provider]
     body = speaks.request(asked, model)
 
     most_input = speaks.most_input(asked, body)
     async with needs_database():
-        found = await state.ledger.reserve(key_id, price.cost(most_input, asked.max_output))
+        found = await call.reserve(key_id, price, price.cost(most_input, asked.max_output))
     if not found:
         message = "This call could go over the spending cap, so it was not sent."
         raise Refusal(402, "spending_cap_reached", message)
-    reserved = Reserved(state.ledger, found, price)
 
     headers = speaks.login(key.get_secret_value()) | {"Content-Type": "application/json"}
     url = ADDRESSES[provider] + speaks.path(model, bool(asked.stream))
@@ -153,7 +153,7 @@ async def completions(request: Request) -> Response:
         )
         if answer.status_code == 200 and asked.stream:
             events = speaks.events(event_data(answer), model)
-            return Relay(answer, reserved, events, show_usage=asked.show_usage)
+            return Relay(answer, call, events, show_usage=asked.show_usage)
         try:
             content = await answer.aread()
         finally:
@@ -161,26 +161,29 @@ async def completions(request: Request) -> Response:
         if answer.status_code == 200:
             content = speaks.answer(content, model)
     except httpx2.TimeoutException:
-        await reserved.settle(None)
+        await call.settle(504, None)
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
     except httpx2.HTTPError as problem:
         # Only the type: the text of some errors contains the header with the key.
         log.warning("%s failed: %s", provider, type(problem).__name__)
-        await reserved.settle(None)
+        await call.settle(502, None)
         raise Refusal(502, "provider_failed", f"The connection to {provider} failed.") from None
     except BaseException as problem:
-        await reserved.settle(None)
+        await call.settle(500, None)
         if not isinstance(problem, Exception):
             raise  # the program is stopping
         log_without_text(problem)
         raise our_mistake() from None
 
     read = read_answer(content) if answer.status_code == 200 else None
-    await reserved.settle(read.usage if read else None)
+    refusal = None
     if read and read.error:
-        raise Refusal(502, "provider_failed", f"{provider} reported an error.")
+        refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
-        raise provider_refusal(provider, answer, content)
+        refusal = provider_refusal(provider, answer, content)
+    await call.settle(refusal.status if refusal else 200, read.usage if read else None)
+    if refusal:
+        raise refusal
     return Response(content, media_type="application/json")
 
 
@@ -211,16 +214,17 @@ class Relay(StreamingResponse):
     def __init__(
         self,
         answer: httpx2.Response,
-        reserved: Reserved,
+        call: Call,
         events: AsyncIterator[bytes],  # already in OpenAI's format
         show_usage: bool,
     ):
         super().__init__(self.passed_on(events), media_type="text/event-stream")
         self.answer = answer
-        self.reserved = reserved
+        self.call = call
         self.show_usage = show_usage
         self.usage: Usage | None = None
         self.finished = False
+        self.status = CALLER_LEFT  # unless the stream comes to an end
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         async def send_in_time(message: Message) -> None:
@@ -235,7 +239,7 @@ class Relay(StreamingResponse):
         finally:
             # A count from an unfinished stream can be too low, so we do not trust it.
             try:
-                await self.reserved.settle(self.usage if self.finished else None)
+                await self.call.settle(self.status, self.usage if self.finished else None)
             finally:
                 await self.answer.aclose()
 
@@ -244,18 +248,21 @@ class Relay(StreamingResponse):
             async for data in events:
                 if data == b"[DONE]":
                     self.finished = True
+                    self.status = 200
                 elif piece := read_answer(data):
                     if piece.error:
                         break  # our own error follows; the provider's can contain the key
                     self.usage = piece.usage or self.usage
                     if piece.usage and not piece.choices and not self.show_usage:
                         continue  # the app did not ask for it and may not expect it
+                self.call.answered = self.call.answered or time.monotonic()
                 yield b"data: " + data + b"\n\n"
         except httpx2.HTTPError as problem:
             log.warning("a stream broke: %s", type(problem).__name__)
         except Exception as problem:
             log_without_text(problem)
         if not self.finished:
+            self.status = 502
             # No [DONE]: a cut answer must not look complete.
             message = "The provider stopped before the answer was complete."
             error = error_body("api_error", "provider_failed", message)

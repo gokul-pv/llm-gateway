@@ -62,3 +62,27 @@ def dump(url: str) -> str:
             await connection.close()
 
     return asyncio.run(read())
+
+
+UNEQUAL = """
+SELECT b.*, c.* FROM budgets b LEFT JOIN LATERAL (
+    SELECT coalesce(sum(charged_nanos), 0) AS charged,
+        coalesce(sum(amount_nanos) FILTER (WHERE charged_nanos IS NULL), 0) AS still_open
+    FROM calls WHERE calls.provider_key_id = b.provider_key_id
+) c ON true
+WHERE (b.spent_nanos, b.reserved_nanos) <> (c.charged, c.still_open)
+"""
+
+
+def check_books(url: str) -> None:
+    """For each key, the records and the budget agree to the last nano-dollar, at any moment."""
+
+    async def read() -> None:
+        connection = await asyncpg.connect(url)
+        try:
+            assert [dict(row) for row in await connection.fetch(UNEQUAL)] == []
+            assert await connection.fetchval("SELECT count(*) FROM calls"), "nothing to compare"
+        finally:
+            await connection.close()
+
+    asyncio.run(read())
