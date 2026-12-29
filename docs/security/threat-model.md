@@ -83,8 +83,8 @@ A developer's command sends a real, free key to Gemini, to record answers for ou
 ([how it works](../../backend/tests/recordings/README.md)). It asks for the key without showing it
 and keeps it in memory only. It sends the key in a header to one fixed address, follows no redirect
 and uses no proxy. If the key, or 12 characters of it, comes back in an answer, nothing is written.
-**Tested** with a pretend Gemini. The tests replay these answers. **Open:** a person must still read each recording before it is
-published, because we remove only the names and numbers whose form we know.
+**Tested** with a pretend Gemini. The tests replay these answers. **Open:** a person must still read
+each recording before it is published, because we remove only the names and numbers whose form we know.
 
 ## Attacks through the build
 

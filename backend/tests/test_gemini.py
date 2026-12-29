@@ -133,6 +133,19 @@ def test_two_tools_at_once_in_a_stream(world, customer):
     assert "thoughtSignature" not in second
 
 
+@pytest.mark.parametrize("name", REQUESTS)
+def test_our_own_requests_and_their_real_answers(world, customer, name):
+    """The answers to requests that the gateway itself translated."""
+    counts = json.loads(files_of(name)[1].read_bytes())["usageMetadata"]
+    more = {k: v for k, v in REQUESTS[name].items() if k != "model"}
+    answer = ask(world, customer, name, **more)
+    prompt = counts["promptTokenCount"]
+    assert tokens(answer) == (prompt, counts["totalTokenCount"] - prompt, counts["totalTokenCount"])
+    assert world.settled(customer) == cost(prompt, counts["totalTokenCount"] - prompt)
+    called = name == "sent_many_tools"
+    assert answer.choices[0].finish_reason == ("tool_calls" if called else "stop")
+
+
 def test_a_cut_off_answer_says_so(world, customer):
     answer = ask(world, customer, "cut_off_stream", max_tokens=60)
     assert answer.choices[0].finish_reason == "length"

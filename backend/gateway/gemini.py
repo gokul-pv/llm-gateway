@@ -50,7 +50,7 @@ FINISH = {
     "ESCALATION": FILTERED,
 }
 # Input tokens that we reserve for the hidden text that Google adds when it must answer in JSON.
-# In the four answers that we recorded, it was less than 170.
+# In the two answers where it can be told apart from a schema, it was less than 170.
 HIDDEN_FOR_JSON = 500
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 
@@ -65,6 +65,8 @@ def check_supported(asked: ChatRequest) -> None:
             raise refuse(field, "Gemini has no such setting.")
     if asked.parallel_tool_calls is False:
         raise refuse("parallel_tool_calls", "Gemini cannot be limited to one tool call.")
+    if asked.tool_choice not in (None, "none", "auto") and not asked.tools:
+        raise refuse("tool_choice", "There are no tools to choose from.")
     if asked.reasoning_effort in ("none", "max"):
         raise refuse("reasoning_effort", "Gemini knows minimal, low, medium, high and xhigh.")
     if asked.seed is not None and not -(2**31) <= asked.seed < 2**31:

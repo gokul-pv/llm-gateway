@@ -228,6 +228,7 @@ def test_choosing_a_tool(choice, mode):
         ("top_logprobs", 3),
         ("verbosity", "low"),
         ("parallel_tool_calls", False),
+        ("tool_choice", "required"),
         ("reasoning_effort", "none"),
         ("reasoning_effort", "max"),
         ("seed", 2**31),
