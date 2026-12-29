@@ -9,10 +9,10 @@ from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Self
 
 import asyncpg
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 FILE = Path(__file__).with_name("prices.csv")
 
@@ -41,13 +41,20 @@ class PriceLine(BaseModel):
     model: str
     starts_on: date
     above_tokens: Annotated[int, Field(ge=0)]  # counts for a request with more input than this
-    input: Dollars
-    output: Dollars
+    # Both empty: the price ends on this day. We have none from then on.
+    input: Annotated[Dollars | None, OrEmpty]
+    output: Annotated[Dollars | None, OrEmpty]
     # Empty: the provider names no such price, so it is the price of any other input.
     cached: Annotated[Dollars | None, OrEmpty]  # input read from the provider's cache
     written: Annotated[Dollars | None, OrEmpty]  # input that the provider also keeps in its cache
     source: str
     checked_on: date
+
+    @model_validator(mode="after")
+    def both_or_neither(self) -> Self:
+        if (self.input is None) != (self.output is None):
+            raise ValueError("a price needs both input and output")
+        return self
 
 
 def nanos(dollars: Decimal | None) -> int | None:

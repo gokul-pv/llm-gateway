@@ -1,7 +1,8 @@
 """Add OpenRouter's current prices to prices.csv: python -m backend.migrations.openrouter_prices
 
 OpenRouter has hundreds of models and publishes their prices for programs, without a key. Only a
-model whose price has changed gets new lines, from today on. Read them before you commit them.
+model whose price has changed gets new lines, from today on. A model that is gone, or that
+costs more than its tokens now, gets a line that ends its price. Read them before you commit them.
 """
 
 import csv
@@ -9,6 +10,7 @@ import sys
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import ROUND_UP, Decimal
+from pathlib import Path
 
 import httpx2
 
@@ -71,26 +73,43 @@ def changed(known: list[PriceLine], models: list[dict], today: date) -> list[Pri
             latest[line.model] = [*old, line] if same_day else [line]
 
     def numbers(lines: list[PriceLine]) -> list[tuple]:
-        return [(x.above_tokens, x.input, x.output, x.cached, x.written) for x in lines]
+        return [
+            (x.above_tokens, x.input, x.output, x.cached, x.written)
+            for x in lines
+            if x.input is not None
+        ]
 
+    offered = {model["id"]: model for model in models}
     found = []
-    for model in sorted(models, key=lambda model: model["id"]):
-        now = list(lines_for(model, today))
-        if numbers(now) != numbers(latest.get(model["id"], [])):
-            found += now
+    for name in sorted(offered.keys() | latest.keys()):
+        old = latest.get(name, [])
+        if old and old[0].starts_on == today:
+            continue  # a price counts from a day, so there cannot be two for the same day
+        now = list(lines_for(offered[name], today)) if name in offered else []
+        if numbers(now) != numbers(old):
+            found += now or [old[0].model_copy(update=ended(today))]
     return found
+
+
+def ended(today: date) -> dict:
+    nothing = dict.fromkeys(("input", "output", "cached", "written"))
+    return nothing | {"starts_on": today, "above_tokens": 0, "checked_on": today}
+
+
+def write(lines: list[PriceLine], file: Path = FILE) -> None:
+    with file.open("a", newline="") as text:
+        writer = csv.writer(text, lineterminator="\n")
+        for line in lines:
+            values = line.model_dump().values()
+            writer.writerow(
+                format(v.normalize(), "f") if isinstance(v, Decimal) else v for v in values
+            )
 
 
 def main() -> None:
     answer = httpx2.get(SOURCE, timeout=30).raise_for_status()
     new = changed(list(read_prices()), answer.json()["data"], datetime.now(UTC).date())
-    with FILE.open("a", newline="") as text:
-        writer = csv.writer(text, lineterminator="\n")
-        for line in new:
-            values = line.model_dump().values()
-            writer.writerow(
-                format(v.normalize(), "f") if isinstance(v, Decimal) else v for v in values
-            )
+    write(new)
     sys.stdout.write(f"{len(new)} new lines in {FILE.name}\n")
 
 

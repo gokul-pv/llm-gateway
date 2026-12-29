@@ -163,6 +163,8 @@ def test_undoing_the_dates_of_prices_never_makes_a_model_too_cheap(database_url)
             "VALUES ('openai', $1, $2::text::date, $3, '', $4, 0)"
         )
         query(database_url, sql, model, start, above, nanos)
+    ended = "INSERT INTO prices (provider, model, starts_on, above_tokens, source) VALUES "
+    query(database_url, ended + "('openai', 'ended', '2026-01-02', 0, '')")
     command.downgrade(settings, "0008")
     # A model that costs more for long requests has no price any more, so it is refused.
     sql = "SELECT array_agg(model || input_nanos_per_million) AS all FROM prices"

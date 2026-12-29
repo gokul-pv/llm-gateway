@@ -8,7 +8,8 @@ down_revision = "0008"
 
 def upgrade() -> None:
     # A row is never changed: a new price is a new row with a later date. A model with a higher
-    # price for long requests has one row for each step, all with the same date.
+    # price for long requests has one row for each step, all with the same date. A row without
+    # numbers ends the price: from then on we have none.
     op.execute("""
         ALTER TABLE prices
             ADD starts_on date NOT NULL DEFAULT '2026-01-01',
@@ -16,6 +17,10 @@ def upgrade() -> None:
             ADD cached_nanos_per_million bigint CHECK (cached_nanos_per_million >= 0),
             ADD written_nanos_per_million bigint CHECK (written_nanos_per_million >= 0),
             ADD source text NOT NULL DEFAULT '',
+            ALTER input_nanos_per_million DROP NOT NULL,
+            ALTER output_nanos_per_million DROP NOT NULL,
+            ADD CONSTRAINT both_or_ended
+                CHECK ((input_nanos_per_million IS NULL) = (output_nanos_per_million IS NULL)),
             DROP CONSTRAINT prices_pkey,
             ADD PRIMARY KEY (provider, model, starts_on, above_tokens)
     """)
@@ -29,7 +34,7 @@ def upgrade() -> None:
             SELECT max(starts_on) FROM prices
             WHERE provider = p.provider AND model = p.model
                 AND starts_on <= (now() AT TIME ZONE 'UTC')::date
-        )
+        ) AND input_nanos_per_million IS NOT NULL
     """)
 
 
@@ -44,7 +49,9 @@ def downgrade() -> None:
     op.execute("DROP VIEW current_prices")
     op.execute("DELETE FROM prices")
     op.execute("""
-        ALTER TABLE prices DROP CONSTRAINT prices_pkey, DROP starts_on, DROP above_tokens,
+        ALTER TABLE prices DROP CONSTRAINT both_or_ended,
+            ALTER input_nanos_per_million SET NOT NULL, ALTER output_nanos_per_million SET NOT NULL,
+            DROP CONSTRAINT prices_pkey, DROP starts_on, DROP above_tokens,
             DROP cached_nanos_per_million, DROP written_nanos_per_million, DROP source,
             ADD PRIMARY KEY (provider, model)
     """)

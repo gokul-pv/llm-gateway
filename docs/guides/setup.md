@@ -154,7 +154,7 @@ The routes are for the future page. Until then, a program can use them with your
 - If we learn a price for the model later, ours counts.
 
 **For the operator:** check the prices again from time to time. A new price is a new line in `prices.csv` with
-the date from which it counts; never change a line. For OpenRouter,
+the date from which it counts; never change a line. A line with empty prices ends a price. For OpenRouter,
 `uv run python -m backend.migrations.openrouter_prices` adds the changed ones. Read them before you commit.
 
 ## Before your first commit

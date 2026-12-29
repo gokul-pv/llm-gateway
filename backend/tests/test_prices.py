@@ -13,7 +13,7 @@ from alembic import command
 
 from backend.gateway.ledger import Price, Rates
 from backend.gateway.providers import PROVIDERS
-from backend.migrations.openrouter_prices import changed, lines_for
+from backend.migrations.openrouter_prices import changed, lines_for, write
 from backend.migrations.prices import FILE, load_prices, read_prices
 from backend.migrations.run import config
 from backend.tests.customer import INPUT_PRICE, OUTPUT_PRICE, Customer, query
@@ -144,6 +144,16 @@ def test_the_latest_price_that_has_begun_counts(world):
     assert record(world, customer, count=2)["charged_nanos"] == new
 
 
+def test_a_price_that_has_ended_is_no_price(world):
+    customer = world.customer()
+    today = datetime.now(UTC).date()
+    set_price(world, "ended", today - timedelta(days=1), 1, 1)
+    set_price(world, "ended", today, None, None)
+    body = {"model": "openai/ended", "messages": [{"role": "user", "content": "x"}]}
+    answer = post(world, customer.gateway_key, body)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (400, "model_without_price")
+
+
 def test_a_price_that_has_not_begun_is_no_price(world):
     customer = world.customer()
     set_price(world, "later", datetime.now(UTC).date() + timedelta(days=1), 1, 1)
@@ -169,6 +179,8 @@ def test_every_line_of_the_file_can_be_used():
         assert above == sorted(set(above)) and above[0] == 0, f"{name} from {starts_on}"
         for step in steps:
             assert step.source.startswith("https://")
+            if step.input is None:
+                continue  # the price has ended
             assert step.cached is None or step.cached <= step.input, name
             assert step.written is None or step.written >= step.input, name
     keys = [(x.provider, x.model, x.starts_on, x.above_tokens) for x in lines]
@@ -179,7 +191,7 @@ def test_every_line_of_the_file_can_be_used():
 
 def test_a_change_that_is_already_announced_is_in_the_file():
     flash = [x for x in read_prices() if x.model == "gemini-3.8-flash"]
-    assert [(x.starts_on, float(x.input)) for x in flash] == [
+    assert [(x.starts_on, float(x.input or 0)) for x in flash] == [
         (date(2026, 12, 29), 0.75),
         (date(2027, 1, 1), 1.5),
     ]
@@ -267,7 +279,41 @@ def test_only_changed_prices_get_new_lines():
     later = TODAY + timedelta(days=30)
     now = [offered("a/b", overrides=[LONG]), offered("c/d", prompt="0.000009")]
     second = changed(first, now, later)
-    assert [(line.model, line.starts_on, float(line.input)) for line in second] == [
+    assert [(line.model, line.starts_on, float(line.input or 0)) for line in second] == [
         ("c/d", later, 9)
     ]
     assert changed(first + second, now, later) == []
+    # Once more on the same day, and the price has changed again: that has to wait for tomorrow.
+    again = [now[0], offered("c/d", prompt="0.000008")]
+    assert changed(first + second, again, later) == []
+    third = changed(first + second, again, later + timedelta(days=1))
+    assert [float(line.input or 0) for line in third] == [8]
+
+
+def test_a_model_that_is_gone_or_costs_more_than_tokens_now_loses_its_price(database_url, tmp_path):
+    first = changed([], [offered("a/b", overrides=[LONG]), offered("c/d"), offered("e/f")], TODAY)
+    later = TODAY + timedelta(days=30)
+    now = [offered("a/b", request="0.1"), offered("e/f")]
+    ends = changed(first, now, later)
+    assert [(x.model, x.starts_on, x.above_tokens, x.input, x.output) for x in ends] == [
+        ("a/b", later, 0, None, None),
+        ("c/d", later, 0, None, None),
+    ]
+    assert changed(first + ends, now, later + timedelta(days=1)) == []
+    back = changed(first + ends, [offered("c/d"), offered("e/f")], later + timedelta(days=1))
+    assert [x.model for x in back] == ["c/d"]
+    # The file holds such a line, and the database takes it.
+    file = tmp_path / "prices.csv"
+    file.write_text(FILE.read_text().splitlines()[0] + "\n")
+    write(ends, file)
+    assert list(read_prices(file)) == ends
+    command.upgrade(config(database_url), "head")
+    assert asyncio.run(load_prices(database_url, file)) == 2
+
+
+def test_half_a_price_is_refused(tmp_path):
+    file = tmp_path / "prices.csv"
+    head = FILE.read_text().splitlines()[0]
+    file.write_text(f"{head}\nopenai,m,2026-01-01,0,1,,,,https://x,2026-01-01\n")
+    with pytest.raises(ValueError, match="both input and output"):
+        list(read_prices(file))
