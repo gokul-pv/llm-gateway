@@ -11,7 +11,14 @@ from backend.control.sessions import Login
 async def record(
     connection: asyncpg.Connection,
     login: Login,
-    action: Literal["gateway_key_created", "gateway_key_cancelled"],
+    action: Literal[
+        "gateway_key_created",
+        "gateway_key_cancelled",
+        "provider_key_added",
+        "provider_key_replaced",
+        "provider_key_removed",
+        "provider_key_cap_changed",  # also between free and paid
+    ],
     subject: UUID,
 ) -> None:
     """Use the transaction of the change itself, so there is never one without the other.

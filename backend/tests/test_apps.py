@@ -6,13 +6,15 @@ from urllib.parse import urlsplit
 import pytest
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
-from backend.shared.keys import private_key_text
+from backend.shared.keys import private_key_text, public_key_text
 from backend.tests.database import prepare
 from experiments.common.processes import get_json, on_postgres, running_app
 
 DISCONNECT = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{name}'"
-KEY = {"LLM_GATEWAY_DECRYPTION_KEY": private_key_text(X25519PrivateKey.generate())}
+PRIVATE_KEY = X25519PrivateKey.generate()
+KEY = {"LLM_GATEWAY_DECRYPTION_KEY": private_key_text(PRIVATE_KEY)}
 GITHUB = {
+    "LLM_GATEWAY_ENCRYPTION_KEY": public_key_text(PRIVATE_KEY.public_key()),
     "LLM_GATEWAY_PUBLIC_URL": "https://gateway.example.com",
     "LLM_GATEWAY_GITHUB_CLIENT_ID": "fake-id",
     "LLM_GATEWAY_GITHUB_CLIENT_SECRET": "fake-secret",

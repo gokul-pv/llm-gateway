@@ -11,7 +11,7 @@ A refused call is annoying. An uncapped one can cost real money.
 | Provider rejects the request | Does not switch, because that would hide the problem. Charges the full reservation until task 3.4 | The provider's status and our own words, never the provider's text | Tested |
 | Provider rejects the stored key, or the account has no credit left | The same | 424 or 402. [Why not the provider's status](#which-status-an-app-sees) | Tested |
 | Something unexpected goes wrong inside the gateway | Charges the full reservation if there is one. Logs where it happened, without the error's text once a provider key is open | 500 | Tested |
-| The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Tested for gateway keys |
+| The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Tested for gateway keys, provider keys and caps |
 | Provider fails **in the middle** of a stream | Does not retry: the caller already has part of an answer | An error event and no `[DONE]`; OpenAI's library raises an error | Tested |
 | Caller leaves mid-stream | Closes the provider call and charges the full reservation | - | Tested |
 | Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested, except the charge after 15 minutes (experiment) |
@@ -21,6 +21,8 @@ A refused call is annoying. An uncapped one can cost real money.
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
+| A provider key is removed, replaced or marked free while a call uses it | Finishes the call with the old key and charges it to the same budget | Nothing | Tested |
+| The stored key is marked free | Refuses, until task 2.11 | 400 `free_key_not_supported` | Tested |
 | A model has no known price | Refuses it on a paid key | An error naming the model | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 

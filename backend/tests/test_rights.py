@@ -42,8 +42,13 @@ SELECT workspace_id, id, 'gateway_key_created', gen_random_uuid() FROM u
         # What a cancelled key was called, and whose it was, is history as well.
         "DELETE FROM gateway_keys",
         "UPDATE gateway_keys SET name = 'other'",
-        # Raising a cap comes with task 1.12, and then with an entry.
-        "UPDATE budgets SET cap_nanos = 1",
+        # A new cap from zero, or a key and its costs moved to somebody else.
+        "DELETE FROM provider_keys",
+        "DELETE FROM budgets",
+        "DELETE FROM reservations",
+        "UPDATE provider_keys SET workspace_id = gen_random_uuid()",
+        "UPDATE provider_keys SET provider = 'other'",
+        "UPDATE budgets SET provider_key_id = gen_random_uuid()",
     ],
 )
 def test_the_programs_cannot_change_history(database_url, app_user, attack):

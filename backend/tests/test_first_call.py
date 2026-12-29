@@ -242,6 +242,25 @@ def test_a_key_moved_to_another_customer_is_not_used(world):
     assert len(world.seen()) == before
 
 
+@pytest.mark.parametrize(
+    ("change", "status", "code"),
+    [
+        ("encrypted_key = NULL", 404, "provider_key_missing"),
+        ("free = true", 400, "free_key_not_supported"),  # even with a budget from before
+    ],
+)
+def test_a_removed_or_free_key_is_not_used(world, change, status, code):
+    customer = world.customer()
+    before = len(world.seen())
+    sql = f"UPDATE provider_keys SET {change} WHERE id = $1"  # noqa: S608  from the list above
+    query(world.database, sql, customer.provider_key)
+    answer = post(world, customer.gateway_key)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (status, code)
+    assert len(world.seen()) == before
+    found = budget(world.database, customer)
+    assert (found["spent_nanos"], found["reserved_nanos"]) == (0, 0)
+
+
 def test_nothing_is_sent_while_the_database_is_down(postgres_server):
     with new_database(postgres_server) as database, running(database) as world:
         customer = world.customer()

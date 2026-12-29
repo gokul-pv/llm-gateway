@@ -98,3 +98,17 @@ def test_a_cancelled_key_does_not_come_back_when_a_change_is_undone(database_url
     asyncio.run(run(database_url, FILL))
     command.downgrade(settings, "0003")
     assert query(database_url, "SELECT array_agg(name) AS n FROM gateway_keys") == {"n": ["in use"]}
+
+
+def test_undoing_a_change_keeps_the_costs_of_a_removed_key_and_not_the_key(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    asyncio.run(run(database_url, FILL))
+    asyncio.run(run(database_url, "UPDATE provider_keys SET encrypted_key = NULL"))
+    asyncio.run(run(database_url, "UPDATE budgets SET spent_nanos = 7"))
+    command.downgrade(settings, "0004")
+    sql = (
+        "SELECT encrypted_key, spent_nanos "
+        "FROM provider_keys k JOIN budgets b ON b.provider_key_id = k.id"
+    )
+    assert query(database_url, sql) == {"encrypted_key": b"", "spent_nanos": 7}

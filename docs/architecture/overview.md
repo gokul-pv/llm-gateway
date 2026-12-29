@@ -72,13 +72,13 @@ page must say this. A cap set at the provider as well is a good second barrier.
 |---|---|
 | `users`, `sessions` | GitHub user id; hash of the session token |
 | `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
-| `provider_keys` | One per provider: encrypted key, last four characters, free or paid |
+| `provider_keys` | One per provider: encrypted key, last four characters, free or paid. A removed key keeps its row without the key, so its budget stays ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)) |
 | `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |
 | `fallbacks` | The backup a user chose for a model |
 | `budgets`, `reservations` | Cap, spent, reserved; one row per open call |
 | `calls` | App, provider, each try, time, model, tokens, cost, delay. **Never the prompt or the answer** |
 | `prices` | Price for a million tokens; later also the date from which it applies |
-| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for gateway keys |
+| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for gateway keys, provider keys and caps |
 
 Every table except `prices` has a `workspace_id` from the first day. Adding it later would mean
 changing every query.

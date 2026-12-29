@@ -17,6 +17,7 @@ from backend.control.sessions import PUBLIC
 from backend.tests.database import dump
 from backend.tests.test_gateway_keys import create
 from backend.tests.test_login import SAME, Browser, World, running_control
+from backend.tests.test_provider_keys import PAID, fresh_key
 from backend.tests.test_routes import all_paths
 from experiments.common.processes import new_database, running_app
 
@@ -28,6 +29,11 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("GET", "/gateway-keys"): None,
     ("POST", "/gateway-keys"): {"name": "ann's app"},
     ("POST", "/gateway-keys/{key_id}/cancel"): None,
+    ("GET", "/provider-keys"): None,
+    ("POST", "/provider-keys"): PAID,
+    ("POST", "/provider-keys/{key_id}/replace"): {"key": "fake-key-of-ann"},
+    ("POST", "/provider-keys/{key_id}/cap"): {"free": False, "cap_nanos": 5},
+    ("POST", "/provider-keys/{key_id}/remove"): None,
 }
 
 
@@ -67,8 +73,10 @@ def ben(world) -> Browser:
     return browser
 
 
-def things(browser: Browser) -> dict[str, str]:
+def things(browser: Browser, path: str) -> dict[str, str]:
     """One thing of this customer for every {name} in a path."""
+    if path.startswith("/provider-keys"):
+        return {"key_id": fresh_key(browser, key="fake-key-of-ben-9x7z")["id"]}
     return {"key_id": create(browser, "planted app")["id"]}
 
 
@@ -92,7 +100,7 @@ def test_ann_gets_nothing_of_bens(world, ann, ben, method, path):
     def send(ids: dict[str, str]) -> httpx2.Response:
         return ann.http.request(method, path.format(**ids), headers=SAME, json=ROUTES[method, path])
 
-    his = things(ben)
+    his = things(ben, path)
     before = bens_rows(world, ben)
     assert any(his["key_id"] in row for row in before)  # we really look at his rows
 
@@ -102,9 +110,9 @@ def test_ann_gets_nothing_of_bens(world, ann, ben, method, path):
         # Exactly the same answer, or Ann learns that Ben has such a thing.
         assert answer.status_code == unknown.status_code == 404
         assert answer.content == unknown.content
-        assert send(things(ann)).is_success  # with her own thing the same request works
+        assert send(things(ann, path)).is_success  # with her own thing the same request works
     else:
         assert answer.is_success
-        for secret in (ben.me().json()["workspace"], his["key_id"], "planted app"):
+        for secret in (ben.me().json()["workspace"], his["key_id"], "planted app", "9x7z"):
             assert secret not in answer.text
     assert bens_rows(world, ben) == before

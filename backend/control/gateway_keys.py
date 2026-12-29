@@ -5,15 +5,15 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
-from starlette.requests import ClientDisconnect
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from backend.control.audit import record
+from backend.control.body import read
 from backend.control.sessions import Login, database
 from backend.shared.keys import hash_gateway_key, new_gateway_key
 
 router = APIRouter()
-BODY_LIMIT = 10_000  # bytes; anyone with a GitHub account can send us something
+NEW = 'Send {"name": "..."} with 1 to 100 characters on one line.'
 
 
 class NewKey(BaseModel):
@@ -39,27 +39,10 @@ class CreatedKey(GatewayKey):
     key: str
 
 
-async def read_new_key(request: Request) -> NewKey:
-    """Read it ourselves: FastAPI has no size limit, and repeats what was sent in its errors."""
-    body = b""
-    try:
-        async for part in request.stream():
-            body += part
-            if len(body) > BODY_LIMIT:
-                raise HTTPException(413, "This request is too large.")
-    except ClientDisconnect:
-        raise HTTPException(400, "The request ended too early.") from None
-    try:
-        return NewKey.model_validate_json(body)
-    except ValidationError:
-        message = 'Send {"name": "..."} with 1 to 100 characters on one line.'
-        raise HTTPException(422, message) from None
-
-
 @router.post("/gateway-keys", status_code=201)
 async def create(request: Request) -> CreatedKey:
     login: Login = request.state.login
-    asked = await read_new_key(request)
+    asked = await read(request, NewKey, NEW)
     key = new_gateway_key()
     async with database(request) as connection:
         row = await connection.fetchrow(

@@ -27,6 +27,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Gateway keys: make one for each app, list them and cancel them.
 - An audit log for gateway keys, which the running programs cannot change or delete.
 - The programs use a database user of their own; the control API does not start as the owner of the tables.
+- Provider keys: add, replace and remove them, free or paid with a cap. Removing a key does not reset its spending. Free keys cannot make calls yet.
 - Weekly pull requests for package and CI updates. A new version must be two weeks old first.
 
 ### Fixed
