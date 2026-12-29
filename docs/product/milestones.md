@@ -48,7 +48,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 2.1 | Strict request object | Backend | M | **Built and tested:** unknown fields give a clear error that names the field; the incident-2 check passes on the product |
 | 2.2 | OpenAI-compatible provider | Backend | S | **Built and tested** with a pretend provider: the unmodified OpenAI library works, streaming or not. An address that is not on our list is never called, and a redirect is not followed |
 | 2.3 | Anthropic, both directions | Backend | L | Same, including a full tool-call conversation |
-| 2.4 | Gemini, both directions. Before Anthropic, because the owner can record real answers with a free key | Backend | L | Same, on answers recorded from the real Gemini, with invented text only |
+| 2.4 | Gemini, both directions. Before Anthropic, because the owner can record real answers with a free key | Backend | L | **Built and tested** with 18 answers recorded from the real Gemini, with invented text only: the unmodified OpenAI library reads them, including a full tool-call conversation, and thinking is charged |
 | 2.5 | Errors in OpenAI's shape | Backend | M | **Built and tested** with a pretend provider: the library raises the right exception for 400, 401, 402, 429 and 5xx, and does not repeat a call that can never succeed |
 | 2.6 | Read rate limits from response headers | Backend | S | Test with saved headers; "not known yet" before the first call |
 | 2.7 | **Daily check with real providers.** Needs keys with a small limit set at the provider | QA | M | Real, recorded streams pass the tests from the experiment |
