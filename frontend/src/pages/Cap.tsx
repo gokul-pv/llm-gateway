@@ -10,7 +10,16 @@ export function Cap({ keyInfo: key }: { keyInfo: ProviderKey }) {
       ) : (
         <Meter cap={key.cap_nanos} spent={key.spent_nanos} reserved={key.reserved_nanos} />
       )}
-      <Limits limits={key.provider_limits} />
+      {key.provider === "gemini" ? (
+        <p className="help">
+          Rate limits: Google shows them only{" "}
+          <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noreferrer">
+            in AI Studio
+          </a>
+        </p>
+      ) : (
+        <Limits limits={key.provider_limits} />
+      )}
     </>
   );
 }
