@@ -303,7 +303,10 @@ def from_gemini(content: bytes, model: str) -> bytes:
     reason = finish_reason(found.finish, bool(calls))
     if found.error or not reason:
         return as_json({"error": "Gemini did not finish the answer", "usage": usage})
-    message: dict = {"role": "assistant", "content": found.text or None, "refusal": None}
+    # Thinking can use up the whole limit, so there may be no text at all. OpenAI has null only
+    # next to tool calls.
+    text = found.text or (None if calls else "")
+    message: dict = {"role": "assistant", "content": text, "refusal": None}
     if calls:
         message["tool_calls"] = calls
     choice = {"index": 0, "message": message, "logprobs": None, "finish_reason": reason}

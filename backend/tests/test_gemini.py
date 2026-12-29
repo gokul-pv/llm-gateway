@@ -244,6 +244,22 @@ def test_an_error_inside_a_successful_answer(world, customer, stream, broken):
     assert world.settled(customer) > cost(0, 4096)
 
 
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("candidate", [{}, {"content": {"role": "model"}}])
+def test_a_limit_that_thinking_used_up_is_not_an_error(world, customer, candidate, stream):
+    """Even at the level "minimal", the real Gemini thought for 75 tokens before one sentence."""
+    counts = {"promptTokenCount": 46, "thoughtsTokenCount": 20, "totalTokenCount": 66}
+    cut_off = {"candidates": [candidate | {"finishReason": "MAX_TOKENS"}], "usageMetadata": counts}
+    found = says(world, customer, cut_off, stream=stream)
+    if stream:
+        reasons = [c.choices[0].finish_reason for c in found if c.choices]
+        assert reasons[-1] == "length"
+    else:
+        choice = found.choices[0]
+        assert (choice.message.content, choice.finish_reason) == ("", "length")
+    assert world.settled(customer) == cost(46, 20)
+
+
 def test_a_blocked_question_and_a_blocked_answer(world, customer):
     blocked = {"promptFeedback": {"blockReason": "SAFETY"}, "usageMetadata": COUNTS}
     for answer in (blocked, event("SAFETY", **COUNTS)):
