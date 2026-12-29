@@ -31,14 +31,15 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 1.2 | Tables and migrations | Backend | M | **Built and tested** for the first tables: up, down and up again works on an empty and on a filled database. Each later change must pass the same test |
 | 1.3 | GitHub login and sessions, open to anyone with a GitHub account | Backend | M | **Built and tested** with a pretend GitHub ([decision 13](../decisions/0013-login-details.md)): a wrong `state`, a reused code and a change sent from another website are refused; an ended session stops working at once. **Open:** one login with the real GitHub |
 | 1.4 | Encrypt provider keys with a key pair: the control API has only the half that encrypts | Security | L | **Built and tested** ([decision 12](../decisions/0012-key-pair.md)): the standard's own test values pass, a key moved to another owner does not decrypt, and the control API does not start if it is given the half that decrypts |
-| 1.5 | Gateway keys: one per app, with a name; shown once and stored as a hash | Backend | S | Test: the key is not in a database dump |
+| 1.5 | Gateway keys: one per app, with a name; shown once and stored as a hash | Backend | S | Test: the key is not in a database dump. A cancelled key stops working at once, but its name and past costs stay |
 | 1.6 | Login needed on every route by default | Security | S | **Built and tested:** a test finds all routes itself, calls them without a login, and fails if a new one is public |
 | 1.7 | Planted-key search | Security | S | A fake key goes through every route, including errors; a search of logs, traces and a database dump finds nothing |
-| 1.8 | Two customers kept apart | Security | M | For every route: customer A gets "not found" for B's data |
-| 1.9 | Audit log: who added, changed or removed a key, cap or backup list | Security | M | Each such change adds exactly one entry, or fails together with it. The app's database user cannot change or delete an entry. No entry contains a key |
+| 1.8 | Two customers kept apart | Security | M | For every route: customer A gets "not found" for B's data. The test finds the routes itself |
+| 1.9 | Audit log: who added, changed or removed a key, cap or backup list | Security | M | Each such change adds exactly one entry, or fails together with it. The app gets its own database user, and Postgres refuses when it tries to change or delete an entry. No entry contains a key |
 | 1.10 | Limits, because strangers can sign up: size and time of a request, open calls per gateway key, stored keys per user, login attempts | Security | S | One test per limit: just below passes, just above gets a clear error. **Built and tested** for the size and time of a request. **Open:** open calls per gateway key, stored keys per user, login attempts |
 | 1.11 | Delete my account | Backend | S | Afterwards no table holds the user's keys, apps, calls or GitHub id, and their sessions and gateway keys stop working |
-| 1.12 | Add, replace and remove a provider key; free, or paid with a cap | Backend | S | A paid key without a cap is refused. No answer ever contains the key, only its last four characters. An error about a wrong request does not repeat what was sent, as FastAPI does by default |
+| 1.12 | Add, replace and remove a provider key; free, or paid with a cap | Backend | S | A paid key without a cap is refused. **Removing a key and adding it again in the same month does not start a new cap**, and past costs stay. Today the tables delete both with the key. No answer ever contains the key, only its last four characters. An error about a wrong request does not repeat what was sent, as FastAPI does by default |
+| 1.13 | Database row rules as a second barrier between customers | Security | M | With the workspace condition removed from a query, Postgres still returns no other customer's rows |
 
 ## M2. Forwarding to three providers
 
@@ -47,13 +48,14 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 2.1 | Strict request object | Backend | M | **Built and tested:** unknown fields give a clear error that names the field; the incident-2 check passes on the product |
 | 2.2 | OpenAI-compatible provider | Backend | S | **Built and tested** with a pretend provider: the unmodified OpenAI library works, streaming or not. An address that is not on our list is never called, and a redirect is not followed |
 | 2.3 | Anthropic, both directions | Backend | L | Same, including a full tool-call conversation |
-| 2.4 | Gemini, both directions | Backend | L | Same |
+| 2.4 | Gemini, both directions. Before Anthropic, because the owner can record real answers with a free key | Backend | L | Same, on answers recorded from the real Gemini, with invented text only |
 | 2.5 | Errors in OpenAI's shape | Backend | M | **Built and tested** with a pretend provider: the library raises the right exception for 400, 401, 402, 429 and 5xx, and does not repeat a call that can never succeed |
 | 2.6 | Read rate limits from response headers | Backend | S | Test with saved headers; "not known yet" before the first call |
 | 2.7 | **Daily check with real providers.** Needs keys with a small limit set at the provider | QA | M | Real, recorded streams pass the tests from the experiment |
 | 2.8 | Guide: which fields are supported or lost | Docs | S | A test compares the page with the code's list |
 | 2.9 | A comment line every 15 seconds while a provider is silent | Backend | S | A provider that pauses for longer does not break the stream, and OpenAI's library ignores the line |
 | 2.10 | `GET /v1/models` | Backend | S | OpenAI's library lists exactly the models that the user has a key and a price for |
+| 2.11 | A key marked free works without a price and a cap | Backend | S | Such a call succeeds and is recorded. The page and the guide say that the gateway cannot protect a key wrongly marked free |
 
 ## M3. Spending caps
 
@@ -66,7 +68,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 3.5 | Safe input limit for each provider | Backend | M | 1,000 varied texts: the real token count is never above our limit. The texts include tools and output schemas, because a provider can add hidden text for them |
 | 3.6 | Compare with the real bill | QA | S | Our total and the provider's usage page differ by less than 1% for one day |
 | 3.7 | Failover to a backup provider, by the rules of [decision 11](../decisions/0011-failover.md) | Backend | L | Against pretend providers: one test for each rule. The bill of both providers together stays under their caps |
-| 3.8 | Save the app with every call | Backend | S | A deleted app keeps its name and its past costs |
+| 3.8 | One record for every call: app, provider, model, status, delay, tokens and cost. Never the text | Backend | M | A deleted app keeps its name and its past costs. Refused and failed calls are recorded too. A planted text is not in a database dump |
 | 3.9 | Caps start again each calendar month (UTC) | Backend | S | With a clock set by the test: a full cap accepts calls again on the first of the month. A call that runs over midnight counts in the month in which it started. Calls at the same moment as the change cannot pass either cap |
 
 ## M4. Web page and dashboard
@@ -120,14 +122,15 @@ The [rules for parallel sessions](../../AGENTS.md#parallel-sessions) apply.
 | Stage | One session | Another session |
 |---|---|---|
 | **0. Foundation**, one session alone | Backend base: 1.1, 1.2. Then one thin call through the whole system: 2.2, 3.1 | - |
-| **1** | *Keys and accounts:* 1.4; then 1.3 and 1.6; then 1.5, 1.8, 1.9, 1.12; then 1.11 | *Providers:* 2.1, 2.5; then 2.3; then 2.4; then 2.6, 2.8, 2.9, 2.10 |
-| **Checkpoint 1** | A user added through the control API calls each pretend provider through the gateway. The planted-key search (1.7) finds nothing | |
-| **2** | *Web page:* design direction; then 4.1, 4.2, 4.4; then 4.3, 4.7; then 4.8, 4.9 | *Money and failover:* 3.2, 3.8, 3.9; then 3.3, 3.4, 3.5; then 3.7 |
+| **1** | *Keys and accounts:* 1.4; 1.3 and 1.6; 1.5, 1.8, 1.9; 1.12; 3.8 and 2.11; rest of 1.10 and 1.11; 1.13 | *Providers:* 2.1, 2.5; 2.4; 2.3; 2.9 and 2.10; 2.6 and 2.8 |
+| **Checkpoint 1** | A user added through the control API adds a free and a paid key and calls each pretend provider through the gateway. The planted-key search (1.7) finds nothing | |
+| **2** | *Web page:* design direction; then 4.1, 4.2, 4.4; then 4.3, 4.7; then 4.8, 4.9 | *Money and failover:* 3.2, 3.9; then 3.3, 3.4, 3.5; then 3.7 |
 | **Checkpoint 2** | The whole path in a browser, 4.5 | |
 | **3. Outside proof** | 2.7, 3.6, 4.6. Needs the owner's provider keys and a person who has not seen the project | |
 
 Task 1.10 is split: limits on calls belong to *Providers*, limits on stored keys to *Keys
-and accounts*. The thin call comes first because working code shows how the parts connect.
+and accounts*. In stage 1, a semicolon separates pull requests, and only *Keys and accounts*
+changes the database. The thin call comes first because working code shows how the parts connect.
 
 ## Later
 

@@ -24,8 +24,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Requests with tools, sampling settings, text parts and output formats.
 - Errors in OpenAI's shape for everything the gateway answers.
 - Limits on the size and time of a request.
+- Weekly pull requests for package and CI updates, with a waiting time of 7 days.
 
 ### Fixed
 
 - Tests wait until Postgres accepts work, not only until its port is open.
+- The tests that kill a gateway no longer depend on the speed of the computer.
 - The secret scan in CI covers the whole history and fails when the scan itself fails.
