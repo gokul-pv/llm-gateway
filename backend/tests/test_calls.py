@@ -1,6 +1,7 @@
 """Each call leaves one record with numbers and names, and never a text or a key."""
 
 import json
+import socketserver
 import threading
 import time
 from collections.abc import Iterator
@@ -173,6 +174,33 @@ def test_a_call_that_never_reached_the_provider_costs_nothing(postgres_server):
                 assert (found["status"], found["charged_nanos"]) == (502, 0)
                 assert world.settled(customer) == 0
         check_books(database)
+
+
+def test_a_call_whose_connection_breaks_after_sending_is_charged_in_full(postgres_server):
+    """The provider got it, so it may bill it."""
+    arrived = []
+
+    class HangUp(socketserver.StreamRequestHandler):
+        def handle(self) -> None:
+            arrived.append(self.rfile.readline())
+
+    with (
+        new_database(postgres_server) as database,
+        socketserver.TCPServer(("127.0.0.1", 0), HangUp) as provider,
+    ):
+        threading.Thread(target=provider.serve_forever, daemon=True).start()
+        command.upgrade(config(database), "head")
+        address = f"http://127.0.0.1:{provider.server_address[1]}"
+        settings = gateway_settings(database, address)
+        with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
+            world = World(database, address, url)
+            customer = world.customer()
+            answer = post(world, customer.gateway_key, {"model": "openai/m", "messages": HELLO})
+            found = record(world, customer)
+        provider.shutdown()
+    assert arrived[0].startswith(b"POST ")
+    assert (answer.status_code, found["status"]) == (502, 502)
+    assert found["charged_nanos"] == found["amount_nanos"] > 0
 
 
 def test_a_caller_who_leaves(world):
