@@ -13,7 +13,7 @@ from openai.types.chat import ChatCompletion
 
 from backend.gateway.providers import ADDRESSES, PROVIDERS
 from backend.tests.customer import PROVIDER_KEY, Customer, add_customer, budget
-from backend.tests.record_gemini import CALLS, files_of, is_recorded
+from backend.tests.record_gemini import CALLS, files_of
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
 from backend.tests.test_gemini_request import WEATHER, words
 from experiments.common.processes import new_database
@@ -23,18 +23,12 @@ MODELS = (*NAMES, "error_503", "says")
 INPUT, OUTPUT = 150, 750  # nano-dollars for one token
 
 
-def missing(name: str):
-    """The test runs as soon as the recording exists. Until then pytest shows it as "xfailed"."""
-    reason = f"{name} is not recorded yet"
-    return pytest.param(name, marks=pytest.mark.xfail(not is_recorded(name), reason=reason))
-
-
 def about(name: str) -> dict:
     return json.loads(files_of(name)[0].read_bytes())
 
 
 def answered() -> list[str]:
-    return [name for name in NAMES if is_recorded(name) and about(name)["status"] == 200]
+    return [name for name in NAMES if about(name)["status"] == 200]
 
 
 @pytest.fixture(scope="module")
@@ -167,10 +161,7 @@ def test_thinking_is_charged_as_output(world, customer):
         ("tool_result_without_signature", True, openai.BadRequestError),
         ("tool_result_without_signature", False, openai.BadRequestError),
         ("error_503", False, openai.InternalServerError),
-        pytest.param(
-            *("unknown_model", False, openai.NotFoundError),
-            marks=pytest.mark.xfail(not is_recorded("unknown_model"), reason="not recorded yet"),
-        ),
+        ("unknown_model", False, openai.NotFoundError),
     ],
 )
 def test_a_recorded_error(world, customer, name, stream, exception):
@@ -183,18 +174,16 @@ def test_a_recorded_error(world, customer, name, stream, exception):
     assert world.settled(customer) > cost(0, 4096)  # in full, until task 3.4
 
 
-@pytest.mark.parametrize("name", [missing("json")])
-def test_json(world, customer, name):
-    answer = ask(world, customer, name)
-    assert json.loads(answer.choices[0].message.content or "").keys() == {"name", "age"}
-
-
-@pytest.mark.parametrize("name", [missing("stop_word")])
-def test_a_stop_word(world, customer, name):
-    answer = ask(world, customer, name)
+def test_json(world, customer):
+    """The text comes in two parts, which only together are JSON."""
+    answer = ask(world, customer, "json")
     text = answer.choices[0].message.content or ""
-    assert "four" in text and "five" not in text
-    assert answer.choices[0].finish_reason == "stop"
+    assert json.loads(text) == {"name": "Elara Moonwhisper", "age": 124}
+
+
+def test_a_stop_word(world, customer):
+    choice = ask(world, customer, "stop_word").choices[0]
+    assert (choice.message.content, choice.finish_reason) == ("one\ntwo\nthree\nfour\n", "stop")
 
 
 @pytest.mark.parametrize("name", answered())

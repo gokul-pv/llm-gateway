@@ -7,7 +7,7 @@ import pytest
 from backend.gateway.errors import Refusal
 from backend.gateway.gemini import NO_SIGNATURE, to_gemini
 from backend.gateway.request import ChatRequest, read_request
-from backend.tests.record_gemini import files_of
+from backend.tests.record_gemini import PERSON, files_of
 
 SCHEMA = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
 WEATHER = {
@@ -18,6 +18,7 @@ WEATHER = {
         "parameters": SCHEMA,
     },
 }
+PERSON_FORMAT = {"type": "json_schema", "json_schema": {"name": "person", "schema": PERSON}}
 USER = {"role": "user", "content": "Hello"}
 
 
@@ -61,6 +62,8 @@ def result(call: str = "c1", content: object = "rain") -> dict:
         ("two_tools_stream", {"tools": [WEATHER]}),
         ("cut_off_stream", {"max_tokens": 60}),
         ("thinking_stream", {"reasoning_effort": "low"}),
+        ("stop_word", {"stop": ["five"]}),
+        ("json", {"response_format": PERSON_FORMAT}),
     ],
 )
 def test_we_send_what_the_real_gemini_accepted(name, more):
