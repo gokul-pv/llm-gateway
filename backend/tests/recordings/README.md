@@ -21,16 +21,23 @@ Then run this in a normal terminal, from the top folder of the repository:
 uv run python -m backend.tests.record_gemini
 ```
 
-It shows each call, asks for a "yes", and asks for the key without showing it. It sends 11 small
-calls, one every 13 seconds. A new key can take a minute to work.
+It shows each call that is missing, asks for a "yes", and asks for the key without showing it. It sends
+one call every 13 seconds. A new key can take a minute to work.
 
 - **A limit is reached:** it saves what it has and stops. Run it again later: it asks only for what
   is missing.
+- **Google refuses one request with status 400:** it saves the refusal under the name of the call and
+  goes on. It stops if the key is wrong, because then no call can work.
 - **Record something again:** delete its two files first. The command never replaces a file.
 - **The key comes back in an answer:** it stops, and nothing of that run is written.
 
 It ignores proxy and certificate settings of the environment, so that only Google sees the key. On a
 network that replaces certificates it fails; use another network.
+
+The calls that begin with `sent_` are translated by the gateway itself, from the requests in
+[openai_requests.py](../openai_requests.py). For each, the command prints how many input tokens Google
+counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.** These
+five are **not recorded yet**.
 
 ## The files
 
