@@ -1,13 +1,15 @@
 """From OpenAI's format to Gemini's. The judge is what the real Gemini accepted."""
 
 import json
+import re
 
 import pytest
 
 from backend.gateway.errors import Refusal
 from backend.gateway.gemini import NO_SIGNATURE, to_gemini
+from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_request
-from backend.tests.record_gemini import PERSON, files_of
+from backend.tests.record_gemini import CALLS, PERSON, files_of
 
 SCHEMA = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
 WEATHER = {
@@ -53,48 +55,87 @@ def result(call: str = "c1", content: object = "rain") -> dict:
     return {"role": "tool", "tool_call_id": call, "content": content}
 
 
-@pytest.mark.parametrize(
-    ("name", "more"),
-    [
-        ("plain", {}),
-        ("stream_other_languages", {}),
-        ("one_tool", {"tools": [WEATHER]}),
-        ("two_tools_stream", {"tools": [WEATHER]}),
-        ("cut_off_stream", {"max_tokens": 60}),
-        ("thinking_stream", {"reasoning_effort": "low"}),
-        ("stop_word", {"stop": ["five"]}),
-        ("json", {"response_format": PERSON_FORMAT}),
-    ],
-)
-def test_we_send_what_the_real_gemini_accepted(name, more):
+def tool_result_again() -> dict:
+    """The recorded conversation, as an app sends it."""
+    said = recorded("tool_result")["contents"][1]["parts"][0]
+    call = step(said["functionCall"]["id"], **signed(said["thoughtSignature"]))
+    user = {"role": "user", "content": words("tool_result")}
+    text = json.dumps({"temperature_celsius": 18})
+    messages = [user, {"role": "assistant", "tool_calls": [call]}, result(call["id"], text)]
+    return {"messages": messages, "tools": [WEATHER]}
+
+
+# What an app sends for each recorded answer with status 200.
+SHORT = [{"role": "system", "content": "Answer in one short sentence."}]
+ASKED: dict[str, dict] = {
+    "plain": {"messages": [*SHORT, {"role": "user", "content": words("plain")}]},
+    "stream_other_languages": {},
+    "one_tool": {"tools": [WEATHER]},
+    "two_tools_stream": {"tools": [WEATHER]},
+    "cut_off_stream": {"max_tokens": 60},
+    "thinking_stream": {"reasoning_effort": "low"},
+    "stop_word": {"stop": ["five"]},
+    "json": {"response_format": PERSON_FORMAT},
+    "tool_result": tool_result_again(),
+}
+
+
+def asked_again(name: str) -> ChatRequest:
     messages = [{"role": "user", "content": words(name)}]
-    if name == "plain":
-        messages.insert(0, {"role": "system", "content": "Answer in one short sentence."})
     usual = {"messages": messages, "max_tokens": 2000, "reasoning_effort": "minimal"}
+    return ask(**usual | ASKED[name])
+
+
+@pytest.mark.parametrize("name", ASKED)
+def test_we_send_what_the_real_gemini_accepted(name):
     expected = recorded(name)
     # We do not ask for the thoughts. Google bills them, but OpenAI's format has no place for them.
     expected["generationConfig"]["thinkingConfig"].pop("includeThoughts", None)
+    if name == "tool_result":
+        # The app gives a text, which we do not take apart. The command gave an object.
+        answer = expected["contents"][2]["parts"][0]["functionResponse"]
+        answer["response"] = {"result": json.dumps({"temperature_celsius": 18})}
 
-    found = sent(**usual | more)
+    found = json.loads(to_gemini(asked_again(name), "gemini-helium"))
 
     assert found.pop("cacheControl") == {"mode": "OFF"}  # newer than the recordings
     assert found == expected
 
 
-def test_a_tool_conversation_is_the_one_that_the_real_gemini_accepted():
-    accepted = recorded("tool_result")
-    said = accepted["contents"][1]["parts"][0]
-    call = step(said["functionCall"]["id"], **signed(said["thoughtSignature"]))
-    text = json.dumps({"temperature_celsius": 18})
-    user = {"role": "user", "content": words("tool_result")}
-    messages = [user, {"role": "assistant", "tool_calls": [call]}, result(call["id"], text)]
+def real_input(name: str) -> int:
+    """The tokens that Google counted."""
+    return int(re.findall(r'"promptTokenCount": ([0-9]+)', files_of(name)[1].read_text())[-1])
 
-    found = sent(messages=messages, tools=[WEATHER])["contents"]
 
-    # The app gives a text, which we do not take apart. The command gave an object.
-    theirs = accepted["contents"][2]["parts"][0]["functionResponse"]
-    theirs["response"] = {"result": text}
-    assert found == accepted["contents"]
+def limit(asked: ChatRequest) -> int:
+    return PROVIDERS["gemini"].most_input(asked, to_gemini(asked, "gemini-helium"))
+
+
+def test_every_real_token_count_is_below_our_limit():
+    """The cap depends on it. Only small schemas and one small tool were recorded."""
+    answered = {
+        c.name for c in CALLS if json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
+    }
+    assert answered == set(ASKED)  # a new recording must be measured too
+    for name in ASKED:
+        assert real_input(name) * 2 < limit(asked_again(name)), name
+
+
+def test_the_limit_grows_faster_than_the_cost_of_a_schema():
+    """Google adds hidden text for a schema. We assume the worst, that it grows with the schema."""
+    size = len(json.dumps(PERSON))
+    # Both questions are short and have no other settings. The rest of the count is the schema.
+    tokens_per_byte = (real_input("json") - real_input("stop_word")) / size
+    assert 1 < tokens_per_byte < 1.5  # so one token for each byte would not be enough
+
+    def with_schema(fields: int) -> tuple[int, int]:
+        schema = {"type": "object", "properties": {f"f{n}": PERSON for n in range(fields)}}
+        form = {"type": "json_schema", "json_schema": {"name": "large", "schema": schema}}
+        return len(json.dumps(schema)), limit(ask(response_format=form))
+
+    small, small_limit = with_schema(1)
+    large, large_limit = with_schema(200)
+    assert large_limit - small_limit >= 2 * tokens_per_byte * (large - small)
 
 
 def test_results_of_calls_at_the_same_time_stay_together():

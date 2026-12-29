@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from typing import Protocol
 from urllib.parse import quote
 
-from backend.gateway.gemini import from_gemini, from_gemini_stream, to_gemini
+from backend.gateway.gemini import from_gemini, from_gemini_stream, most_input, to_gemini
 from backend.gateway.request import ChatRequest
 
 # The only addresses a key is ever sent to. They never come from a caller or a setting.
@@ -22,6 +22,9 @@ class Provider(Protocol):
 
     def request(self, asked: ChatRequest, model: str) -> bytes: ...
 
+    def most_input(self, asked: ChatRequest, body: bytes) -> int:
+        """The most input tokens that we expect the provider to bill, for the reservation."""
+
     def answer(self, content: bytes, model: str) -> bytes:
         """A whole answer with status 200, in OpenAI's format."""
 
@@ -38,6 +41,11 @@ class OpenAICompatible:
 
     def request(self, asked: ChatRequest, model: str) -> bytes:
         return asked.for_provider(model)
+
+    def most_input(self, asked: ChatRequest, body: bytes) -> int:
+        # We assume that a token covers at least one byte. This holds for text only; request.py
+        # allows nothing else.
+        return len(body)
 
     def answer(self, content: bytes, model: str) -> bytes:
         return content
@@ -57,6 +65,9 @@ class Gemini:
 
     def request(self, asked: ChatRequest, model: str) -> bytes:
         return to_gemini(asked, model)
+
+    def most_input(self, asked: ChatRequest, body: bytes) -> int:
+        return most_input(asked, body)
 
     def answer(self, content: bytes, model: str) -> bytes:
         return from_gemini(content, model)

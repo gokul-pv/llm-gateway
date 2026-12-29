@@ -48,6 +48,9 @@ FINISH = {
     "SPII": FILTERED,
     "ESCALATION": FILTERED,
 }
+# How often the bytes of a JSON schema count in the reservation. Google adds hidden text for a
+# schema: the one we recorded cost about 1.4 tokens for each byte. Larger ones are not measured.
+SCHEMA_COUNTS = 3
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 
 
@@ -174,6 +177,14 @@ def to_gemini(asked: ChatRequest, model: str) -> bytes:
         if asked.tool_choice:
             body["toolConfig"] = {"functionCallingConfig": calling_mode(asked.tool_choice)}
     return as_json(body)
+
+
+def most_input(asked: ChatRequest, body: bytes) -> int:
+    """One token for each byte. For text and tools, Google counted a quarter of that or less."""
+    if not isinstance(asked.response_format, SchemaFormat):
+        return len(body)
+    schema = as_json(asked.response_format.json_schema.schema_ or {})
+    return len(body) + (SCHEMA_COUNTS - 1) * len(schema)
 
 
 class FunctionCall(BaseModel):

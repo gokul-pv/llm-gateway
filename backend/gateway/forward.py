@@ -137,10 +137,9 @@ async def completions(request: Request) -> Response:
     speaks = PROVIDERS[provider]
     body = speaks.request(asked, model)
 
-    # We assume that a token covers at least one byte, so the bytes we send are a safe upper
-    # limit for input tokens. This holds for text only; request.py allows nothing else.
+    most_input = speaks.most_input(asked, body)
     async with needs_database():
-        found = await state.ledger.reserve(key_id, price.cost(len(body), asked.max_output))
+        found = await state.ledger.reserve(key_id, price.cost(most_input, asked.max_output))
     if not found:
         message = "This call could go over the spending cap, so it was not sent."
         raise Refusal(402, "spending_cap_reached", message)

@@ -60,6 +60,10 @@ we do not know is treated the same way, and never as a complete answer.
 - We switch off *cache writes*, copies that Google keeps of the beginning of a request. From
   [12 January 2027](https://aistudio.google.com/docs/caching?generate-content=true) they cost 1.25 times
   the input price, and we reserve only the simple price. Reading from the cache stays possible.
+- For input we reserve one token for each byte we send. All nine recorded answers stay far below that.
+  But Google adds hidden text for a JSON schema: about 1.4 tokens for each byte of the recorded one. So
+  the bytes of a schema count three times. **Large schemas, `json_object` and many tools are not
+  measured.** The tool we recorded cost about a quarter of a token for each byte, so tools get no margin.
 - A kind of token that we do not know counts as output, the more expensive kind.
 
 *Outside facts checked on 2026-12-29.*

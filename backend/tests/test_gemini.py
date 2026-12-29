@@ -11,11 +11,13 @@ import pytest
 from openai.lib.streaming.chat import ChatCompletionStreamState
 from openai.types.chat import ChatCompletion
 
+from backend.gateway.gemini import to_gemini
 from backend.gateway.providers import ADDRESSES, PROVIDERS
+from backend.gateway.request import read_request
 from backend.tests.customer import PROVIDER_KEY, Customer, add_customer, budget
-from backend.tests.record_gemini import CALLS, files_of
+from backend.tests.record_gemini import CALLS, PERSON, files_of
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
-from backend.tests.test_gemini_request import WEATHER, words
+from backend.tests.test_gemini_request import PERSON_FORMAT, WEATHER, words
 from experiments.common.processes import new_database
 
 NAMES = tuple(call.name for call in CALLS)
@@ -25,10 +27,6 @@ INPUT, OUTPUT = 150, 750  # nano-dollars for one token
 
 def about(name: str) -> dict:
     return json.loads(files_of(name)[0].read_bytes())
-
-
-def answered() -> list[str]:
-    return [name for name in NAMES if about(name)["status"] == 200]
 
 
 @pytest.fixture(scope="module")
@@ -171,6 +169,8 @@ def test_a_recorded_error(world, customer, name, stream, exception):
         )
     assert "thought_signature" not in str(problem.value)
     assert "gemini refused the call" in str(problem.value)
+    assert ("may not know this model" in str(problem.value)) == (name == "unknown_model")
+    assert "ListModels" not in str(problem.value)  # Google's own text
     assert world.settled(customer) > cost(0, 4096)  # in full, until task 3.4
 
 
@@ -184,15 +184,6 @@ def test_json(world, customer):
 def test_a_stop_word(world, customer):
     choice = ask(world, customer, "stop_word").choices[0]
     assert (choice.message.content, choice.finish_reason) == ("one\ntwo\nthree\nfour\n", "stop")
-
-
-@pytest.mark.parametrize("name", answered())
-def test_the_real_token_count_is_below_our_limit(world, customer, name):
-    """The reservation counts each byte we send as one token. Google adds hidden tokens."""
-    found = ask(world, customer, name).usage
-    assert found
-    asked = json.dumps(about(name)["request"]["body"], ensure_ascii=False).encode()
-    assert found.prompt_tokens < len(asked)
 
 
 # From here on: answers that Google's reference describes, but that we could not record.
@@ -230,6 +221,17 @@ def test_an_answer_that_went_wrong_is_an_error(world, customer, finish, stream):
     assert problem.value.code == "provider_failed"
     spent = world.settled(customer)
     assert spent > cost(0, 4096) if stream else spent == cost(10, 5)
+
+
+def test_a_schema_is_reserved_with_its_margin(world, customer):
+    """Without a count, the whole reservation is charged, so here we can see it."""
+    more = {"max_tokens": 1, "response_format": PERSON_FORMAT}
+    asked = {"model": "gemini/m", "messages": HELLO} | more
+    with pytest.raises(openai.InternalServerError):
+        ask(world, customer, "error_503", **more)
+    found = read_request(json.dumps(asked).encode())
+    size = len(to_gemini(found, "m"))
+    assert world.settled(customer) == cost(size + 2 * len(json.dumps(PERSON)), 1)
 
 
 @pytest.mark.parametrize("stream", [False, True])

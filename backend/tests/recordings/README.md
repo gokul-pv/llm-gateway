@@ -66,7 +66,7 @@ Two values are encrypted by Google, so **we cannot read what is in them**:
 - Text can have a signature too, often in a last event with an empty text.
 - An error of a streaming call says `text/event-stream`, but its body is plain JSON.
 - With a JSON schema, Google adds hidden text: 212 input tokens, where similar questions had about 50.
-  That is 62% of the bytes we sent, and about 25% or less in all other recordings.
+  That is about 1.4 tokens for each byte of the schema, so the gateway reserves three for each.
 - There were no headers about rate limits, and the 503 did not say when to try again.
 
 Each of these was seen in one or a few answers. It does not prove that Gemini always does so.
