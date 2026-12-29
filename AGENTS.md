@@ -50,7 +50,7 @@ test, security control, clear error or audit entry.
 1. One session, one worktree, one branch, one task. Start from the latest `main`.
 2. Change only the files your task names. These belong to the coordinating session: `pyproject.toml`, `uv.lock`, `.github/`, `AGENTS.md`, `CHANGELOG.md` and `docs/product/`. Need a change there? Say so instead of making it.
 3. Only one open branch at a time may add a database change.
-4. No load or speed test while another session is working.
+4. No load or speed test while another session is working. On a named Postgres server, run the cap tests only once at a time: together, two runs use up its connections, also for the owner's other programs.
 5. Start no new task while two branches wait for the owner's review, or while CI fails on `main`. A failure on `main` is repaired first, also when the next run passes by itself: an unreliable test hides real mistakes.
 6. One pull request holds one task, with its small fixes, documents and test evidence. More than about 400 lines of product code, without tests: split it, or say why not.
 7. Inside that pull request, make small commits. Each holds one logical step with its tests, and the checks pass after each one.
