@@ -13,7 +13,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from backend.tests.record_gemini import files_of
+from backend.tests.record import files_of
 from experiments.common import fake_provider
 
 seen: list[dict] = []

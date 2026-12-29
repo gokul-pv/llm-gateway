@@ -10,7 +10,7 @@ from backend.gateway.gemini import NO_SIGNATURE, to_gemini
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_request
 from backend.tests.openai_requests import REQUESTS
-from backend.tests.record_gemini import CALLS, PERSON, files_of
+from backend.tests.record import GEMINI, PERSON, files_of
 
 SCHEMA = {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}
 WEATHER = {
@@ -118,7 +118,7 @@ def test_the_real_token_count_is_below_our_limit(name):
     assert real_input(name) * 2 < limit(asked_again(name))
 
 
-@pytest.mark.parametrize("call", [c for c in CALLS if c.limit], ids=lambda call: call.name)
+@pytest.mark.parametrize("call", [c for c in GEMINI if c.limit], ids=lambda call: call.name)
 def test_the_real_gemini_accepts_what_the_gateway_sends(call):
     about = json.loads(files_of(call.name)[0].read_bytes())
     assert about["request"]["body"] == call.body  # otherwise record it again
@@ -128,7 +128,7 @@ def test_the_real_gemini_accepts_what_the_gateway_sends(call):
 
 def test_every_recorded_answer_is_measured():
     answered = {
-        c.name for c in CALLS if json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
+        c.name for c in GEMINI if json.loads(files_of(c.name)[0].read_bytes())["status"] == 200
     }
     assert answered == set(ASKED) | set(REQUESTS)
 

@@ -1,4 +1,4 @@
-"""A pretend Gemini, only for the command that records the real one.
+"""Pretend providers, only for the command that records the real ones.
 
 The first part of the address picks the behaviour. Real answers replace this one for all other
 tests.
@@ -86,6 +86,36 @@ async def answer(request: Request) -> Response:
     return Response(json.dumps(said, ensure_ascii=False), 200, headers, "application/json")
 
 
+# As the real ones look, but invented. None of them may end up in a file.
+IDS = ("chatcmpl-0a1b2c3d4e", "org_01jx2y3z4a5b", "req_01ab2cd3ef", "gen-1700000000-AbCdEf")
+
+
+async def like_openai(request: Request) -> Response:
+    key = request.headers.get("authorization", "")
+    body = await request.json()
+    seen.append({"address": str(request.url), "key": key, "body": body})
+    if body["model"] == "does-not-exist":
+        error = {"message": f"No such model for {IDS[1]}", "code": "model_not_found"}
+        return JSONResponse({"error": error}, 404)
+    text = body["messages"][-1]["content"]
+    message: dict = {"role": "assistant", "content": "Köln ☔", "reasoning": "I think."}
+    reason = "length" if 60 in (body.get("max_tokens"), body.get("max_completion_tokens")) else ""
+    if "Use the tool" in text:
+        function = {"name": "get_weather", "arguments": '{"city": "Köln"}'}
+        message["content"] = None
+        message["tool_calls"] = [{"id": "call_1", "type": "function", "function": function}]
+    said = {
+        "id": IDS[0],
+        "x_groq": {"id": IDS[2], "other": IDS[3]},
+        "choices": [{"index": 0, "message": message, "finish_reason": reason or "stop"}],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 2},
+    }
+    if body.get("stream"):
+        event = f"data: {json.dumps(said, ensure_ascii=False)}\n\ndata: [DONE]\n\n"
+        return Response(event, 200, media_type="text/event-stream")
+    return Response(json.dumps(said, ensure_ascii=False), 200, media_type="application/json")
+
+
 async def elsewhere(request: Request) -> Response:
     seen.append({"address": str(request.url), "key": request.headers.get("x-goog-api-key", "")})
     return JSONResponse({})
@@ -100,5 +130,6 @@ app = Starlette(
         Route("/seen", show_seen),
         Route("/elsewhere", elsewhere, methods=["POST"]),
         Route("/{way}/v1/models/{call}", answer, methods=["POST"]),
+        Route("/{way}/v1/chat/completions", like_openai, methods=["POST"]),
     ]
 )

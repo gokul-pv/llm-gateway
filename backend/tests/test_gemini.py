@@ -15,12 +15,12 @@ from openai.types.chat import ChatCompletion
 from backend.gateway.providers import PROVIDERS
 from backend.tests.customer import PROVIDER_KEY, Customer, add_customer, budget
 from backend.tests.openai_requests import REQUESTS
-from backend.tests.record_gemini import CALLS, files_of
+from backend.tests.record import GEMINI, files_of
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
 from backend.tests.test_gemini_request import WEATHER, words
 from experiments.common.processes import new_database
 
-NAMES = tuple(call.name for call in CALLS)
+NAMES = tuple(call.name for call in GEMINI)
 MODELS = (*NAMES, "error_503", "says")
 INPUT, OUTPUT = 150, 750  # nano-dollars for one token
 
