@@ -57,12 +57,15 @@ def private_routes(found_in: Starlette) -> set[tuple[str, str]]:
     }
 
 
-@pytest.fixture(scope="module")
-def world(postgres_server, app_user) -> Iterator[World]:
+@pytest.fixture(scope="module", params=["as it is", "without any condition"])
+def world(postgres_server, app_user, request) -> Iterator[World]:
+    """The second time, each query forgets to ask for one customer. Then the row rules of Postgres
+    alone keep Ann and Ben apart."""
+    forgets = {} if request.param == "as it is" else {"PRETEND_FORGETS": "1"}
     with (
         running_app("backend.tests.pretend_github:app") as github,
         new_database(postgres_server) as database,
-        running_control(database, app_user, github) as found,
+        running_control(database, app_user, github, **forgets) as found,
     ):
         yield found
 

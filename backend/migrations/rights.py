@@ -7,7 +7,7 @@ docs/decisions/0014-gateway-keys-and-audit-log.md.
 
 import asyncpg
 
-from backend.shared.service import CAN_CHANGE_LOG
+from backend.shared.service import TOO_POWERFUL
 
 # Only what the programs do today. A new table, or a new kind of access, needs a line here.
 # Nobody gets DELETE on workspaces or users: Postgres deletes what belongs to them with the
@@ -38,7 +38,10 @@ async def give_rights(url: str, user: str) -> None:
             # GRANT takes no separate values, so Postgres itself puts the name in safely.
             grants = await connection.fetchval("SELECT format($1, $2::text)", RIGHTS, user)
             await connection.execute(grants)
-            if await connection.fetchval(CAN_CHANGE_LOG, user):
-                raise ValueError("this user can change the audit log anyway; make a separate one")
+            if await connection.fetchval(TOO_POWERFUL, user):
+                raise ValueError(
+                    "this user can change the audit log or see around the rules for rows anyway; "
+                    "make a separate one"
+                )
     finally:
         await connection.close()

@@ -35,7 +35,7 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
         limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100),
         follow_redirects=False,
     )
-    async with open_pool(settings) as app.state.pool, client as app.state.client:
+    async with open_pool(settings, "*") as app.state.pool, client as app.state.client:
         app.state.ledger = Ledger(app.state.pool)
         giving_up = asyncio.create_task(app.state.ledger.give_up_forever())
         yield

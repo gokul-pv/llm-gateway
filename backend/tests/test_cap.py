@@ -12,11 +12,9 @@ from contextlib import contextmanager
 
 import httpx2
 import pytest
-from alembic import command
 
-from backend.migrations.run import config
 from backend.tests.customer import Customer, add_customer, budget, gateway_settings, query
-from backend.tests.database import check_books
+from backend.tests.database import check_books, prepare
 from experiments.cap.targets import MAX_OUTPUT, PROMPT, Target
 from experiments.cap.test_cap import CAP, check, many, results
 from experiments.common.processes import free_port, get_json, running_app, start_app, stop
@@ -27,6 +25,7 @@ LEAVE = {"stream": True, "leave_early": True}
 
 class Product(Target):
     customer: Customer
+    ours: str  # the database for the gateway, with fewer rights
 
     async def call(self, client: httpx2.AsyncClient, stream=False, leave_early=False) -> int:
         body = {
@@ -44,12 +43,12 @@ class Product(Target):
 
 
 @contextmanager
-def provider_for(database_url: str, **env: str) -> Iterator[Product]:
+def provider_for(database_url: str, user: str, **env: str) -> Iterator[Product]:
     """A pretend provider and a customer with a cap worth ten calls. No gateway yet."""
-    command.upgrade(config(database_url), "head")
+    ours = prepare(database_url, user)
     with running_app("backend.tests.pretend_provider:app", 1, **env) as provider:
         target = Product("product", "", provider, "/v1/chat/completions", database_url)
-        target.customer = add_customer(database_url, CAP)
+        target.customer, target.ours = add_customer(database_url, CAP), ours
         yield target
 
 
@@ -68,9 +67,9 @@ def mix(seed: int) -> list[dict]:
         *[pytest.param(mix(seed), 30, id=f"random mix {seed}") for seed in (1, 2, 3)],
     ],
 )
-def test_the_bill_never_passes_the_cap(database_url, plan, together):
-    with provider_for(database_url) as target:
-        settings = gateway_settings(database_url, target.provider_url)
+def test_the_bill_never_passes_the_cap(database_url, app_user, plan, together):
+    with provider_for(database_url, app_user) as target:
+        settings = gateway_settings(target.ours, target.provider_url)
         # Four processes, because a lock inside one process would prove nothing.
         with running_app(GATEWAY, workers=4, **settings) as target.url:
             found = results(
@@ -85,12 +84,12 @@ def test_the_bill_never_passes_the_cap(database_url, plan, together):
             check_books(database_url)
 
 
-def test_reservations_survive_a_killed_gateway(database_url):
+def test_reservations_survive_a_killed_gateway(database_url, app_user):
     # Streams of about 10 seconds, so no call can finish before the gateway is killed.
-    with provider_for(database_url, FAKE_CHUNK_GAP_MS="500") as target:
+    with provider_for(database_url, app_user, FAKE_CHUNK_GAP_MS="500") as target:
         port = free_port()
         target.url = f"http://127.0.0.1:{port}"
-        settings = gateway_settings(database_url, target.provider_url)
+        settings = gateway_settings(target.ours, target.provider_url)
         first = start_app(GATEWAY, port, 1, **settings)
 
         async def kill_during_calls() -> list:

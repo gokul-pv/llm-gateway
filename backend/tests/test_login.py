@@ -102,9 +102,10 @@ def github() -> Iterator[str]:
 
 
 @contextlib.contextmanager
-def running_control(database: str, user: str, github: str) -> Iterator[World]:
+def running_control(database: str, user: str, github: str, **more: str) -> Iterator[World]:
     ours = prepare(database, user)
-    with running_app("backend.tests.pretend_control:app", 1, **settings(ours, github)) as url:
+    env = settings(ours, github) | more
+    with running_app("backend.tests.pretend_control:app", 1, **env) as url:
         yield World(database, ours, github, url)
 
 

@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocketClose
 
+from backend.shared.service import WORKSPACE
 from backend.shared.settings import ControlSettings
 
 log = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ log = logging.getLogger(__name__)
 PUBLIC = {("GET", "/health"), ("GET", "/login/github"), ("GET", "/login/github/callback")}
 ONLY_READS = {"GET", "HEAD", "OPTIONS"}
 SESSION = "session"
+ONLY_FOR = "SELECT set_config($1, $2, true)"  # true: until the end of the transaction
 SESSION_TIME = timedelta(days=1)
 
 
@@ -78,13 +80,19 @@ def hash_token(token: str) -> bytes:
 
 @contextlib.asynccontextmanager
 async def database(request: HTTPConnection) -> AsyncIterator[asyncpg.Connection]:
-    """One transaction. Without the database nobody can be signed in, so we refuse."""
+    """One transaction, in which Postgres shows only the rows of whoever is signed in.
+
+    Without the database nobody can be signed in, so we refuse.
+    """
+    login = getattr(request.state, "login", None)
     try:
         async with (
             asyncio.timeout(5),
             request.app.state.pool.acquire() as connection,
             connection.transaction(),
         ):
+            if login:
+                await connection.execute(ONLY_FOR, WORKSPACE, str(login.workspace))
             yield connection
     except Exception as problem:
         log.error("database unavailable: %s", type(problem).__name__)

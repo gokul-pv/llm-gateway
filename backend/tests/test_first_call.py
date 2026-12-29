@@ -10,9 +10,7 @@ from urllib.parse import urlsplit
 import httpx2
 import openai
 import pytest
-from alembic import command
 
-from backend.migrations.run import config
 from backend.tests.customer import (
     PROVIDER_KEY,
     Customer,
@@ -21,7 +19,7 @@ from backend.tests.customer import (
     gateway_settings,
     query,
 )
-from backend.tests.database import check_books
+from backend.tests.database import check_books, prepare
 from backend.tests.pretend_provider import TEXT
 from backend.tests.test_apps import DISCONNECT
 from experiments.common.processes import get_json, new_database, on_postgres, running_app
@@ -76,10 +74,10 @@ class World:
 
 
 @contextlib.contextmanager
-def running(database: str, limits: dict | None = None) -> Iterator[World]:
-    command.upgrade(config(database), "head")
+def running(database: str, user: str, limits: dict | None = None) -> Iterator[World]:
+    ours = prepare(database, user)
     with running_app("backend.tests.pretend_provider:app") as provider:
-        settings = gateway_settings(database, provider)
+        settings = gateway_settings(ours, provider)
         settings["PRETEND_LIMITS"] = json.dumps(limits or {})
         with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
             yield World(database, provider, url)
@@ -87,8 +85,8 @@ def running(database: str, limits: dict | None = None) -> Iterator[World]:
 
 
 @pytest.fixture(scope="module")
-def world(postgres_server) -> Iterator[World]:
-    with new_database(postgres_server) as database, running(database) as found:
+def world(postgres_server, app_user) -> Iterator[World]:
+    with new_database(postgres_server) as database, running(database, app_user) as found:
         yield found
 
 
@@ -284,8 +282,8 @@ def test_a_removed_key_is_not_used(world):
     assert (found["spent_nanos"], found["reserved_nanos"]) == (0, 0)
 
 
-def test_nothing_is_sent_while_the_database_is_down(postgres_server):
-    with new_database(postgres_server) as database, running(database) as world:
+def test_nothing_is_sent_while_the_database_is_down(postgres_server, app_user):
+    with new_database(postgres_server) as database, running(database, app_user) as world:
         customer = world.customer()
         assert post(world, customer.gateway_key).status_code == 200
         name = urlsplit(database).path[1:]

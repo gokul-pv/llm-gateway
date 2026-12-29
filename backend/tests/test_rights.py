@@ -11,8 +11,8 @@ import pytest
 
 from backend.migrations.rights import give_rights
 from backend.tests.customer import query
-from backend.tests.database import as_user, dump, new_user, prepare
-from backend.tests.test_apps import GITHUB
+from backend.tests.database import as_user, dump, naming, new_user, prepare
+from backend.tests.test_apps import APPS
 from experiments.common.processes import ROOT, clean_env, on_postgres, running_app
 
 ENTRY = """
@@ -54,7 +54,8 @@ SELECT workspace_id, id, 'gateway_key_created', gen_random_uuid() FROM u
     ],
 )
 def test_the_programs_cannot_change_history(database_url, app_user, attack):
-    ours = prepare(database_url, app_user)
+    # For all customers, so that only the missing right can stop an attack.
+    ours = naming(prepare(database_url, app_user), "*")
     query(ours, ENTRY)  # adding is allowed
     before = dump(database_url)
     assert "gateway_key_created" in before
@@ -65,7 +66,7 @@ def test_the_programs_cannot_change_history(database_url, app_user, attack):
 
 def test_an_account_can_still_be_deleted_by_the_owner_of_the_tables(database_url, app_user):
     """For task 1.11: the log does not stand in the way."""
-    query(prepare(database_url, app_user), ENTRY)
+    query(naming(prepare(database_url, app_user), "*"), ENTRY)
     query(database_url, "DELETE FROM workspaces")
     assert "gateway_key_created" not in dump(database_url)
 
@@ -121,7 +122,7 @@ def test_the_command_gives_the_rights(database_url, app_user):
     subprocess.run(  # noqa: S603  our own program
         program, cwd=ROOT, env=clean_env(LLM_GATEWAY_DATABASE_URL=database_url), check=True
     )
-    query(as_user(database_url, app_user), ENTRY)
+    query(naming(as_user(database_url, app_user), "*"), ENTRY)
 
 
 @pytest.mark.parametrize(
@@ -136,26 +137,27 @@ def test_the_command_gives_the_rights(database_url, app_user):
         "owner",
     ],
 )
-def test_the_control_api_does_not_start_if_it_could_change_the_log(database_url, app_user, right):
+@pytest.mark.parametrize(("app", "extra"), APPS)
+def test_no_program_starts_if_it_could_change_the_log(database_url, app_user, right, app, extra):
     ours = prepare(database_url, app_user)
     if right == "owner":
         ours = database_url
     elif right:
         query(database_url, f"GRANT {right} TO {app_user}")
-    settings = {"LLM_GATEWAY_DATABASE_URL": ours, **GITHUB}
+    settings = {"LLM_GATEWAY_DATABASE_URL": ours, **extra}
     if right:
         with (
             pytest.raises(RuntimeError, match="stopped early"),
-            running_app("backend.control.app:app", 1, **settings),
+            running_app(app, 1, **settings),
         ):
             pass
     else:
-        with running_app("backend.control.app:app", 1, **settings):
+        with running_app(app, 1, **settings):
             pass
 
 
 def test_an_entry_needs_a_real_user(database_url, app_user):
-    ours = prepare(database_url, app_user)
+    ours = naming(prepare(database_url, app_user), "*")
     sql = (
         "WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id) "
         "INSERT INTO audit_log (workspace_id, user_id, action, subject_id) "

@@ -23,8 +23,8 @@ SHORT = {"BODY_SECONDS": 1.5, "PROVIDER_SILENCE_SECONDS": 1, "CALLER_SECONDS": 1
 
 
 @pytest.fixture(scope="module")
-def world(postgres_server) -> Iterator[World]:
-    with new_database(postgres_server) as database, running(database, SHORT) as found:
+def world(postgres_server, app_user) -> Iterator[World]:
+    with new_database(postgres_server) as database, running(database, app_user, SHORT) as found:
         yield found
 
 
