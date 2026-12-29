@@ -22,6 +22,7 @@ called an ADR (architecture decision record).
 | [14](0014-gateway-keys-and-audit-log.md) | Gateway keys, and an audit log that the programs cannot change | Agent (Claude) | Accepted; built and tested |
 | [15](0015-gemini-translation.md) | Gemini's thought signature travels with the tool call | Agent (Claude) | Accepted; built, tested with recorded answers |
 | [16](0016-provider-keys-keep-their-budget.md) | A removed provider key keeps its row, its cap and its costs | Agent (Claude) | Accepted; built and tested |
+| [17](0017-one-row-per-call.md) | The reservation and the record of a call are one row | Agent (Claude) | Accepted; built and tested |
 
 ## Add one
 
