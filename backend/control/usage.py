@@ -29,8 +29,10 @@ WITH period AS (
     END AS first, CASE $2 WHEN 'last-month' THEN this_month() - 1 ELSE today END AS last
     FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) t
 ), found AS (
-    SELECT (created_at AT TIME ZONE 'UTC')::date AS day, c.*,
-        status >= 400 AND status <> 499 OR status IS NULL AND charged_nanos IS NOT NULL AS failed
+    SELECT id, (created_at AT TIME ZONE 'UTC')::date AS day, gateway_key_id, provider, model,
+        status, delay_ms, charged_nanos, input_tokens, output_tokens,
+        status >= 400 AND status <> 499
+            OR status IS NULL AND charged_nanos IS NOT NULL AS failed
     FROM calls c, period
     WHERE workspace_id = $1 AND created_at >= first::timestamp AT TIME ZONE 'UTC'
         AND created_at < (last + 1)::timestamp AT TIME ZONE 'UTC'
@@ -41,16 +43,21 @@ WITH period AS (
         count(id) FILTER (WHERE failed) AS errors,
         coalesce(sum(charged_nanos), 0)::bigint AS cost_nanos,
         coalesce(sum(input_tokens), 0) AS input_tokens,
-        coalesce(sum(output_tokens), 0) AS output_tokens,
-        percentile_disc(0.5) WITHIN GROUP (ORDER BY delay_ms) FILTER (WHERE status = 200)
-            AS median_ms,
-        percentile_disc(0.95) WITHIN GROUP (ORDER BY delay_ms) FILTER (WHERE status = 200)
-            AS p95_ms
+        coalesce(sum(output_tokens), 0) AS output_tokens
     FROM found
     GROUP BY GROUPING SETS ((), (day), (gateway_key_id), (provider, model), (status))
+), delays AS (
+    -- Apart from the sums, because each grouping here sorts all calls again.
+    SELECT grouping(provider) = 1 AS of_all, provider, model,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY delay_ms) AS median_ms,
+        percentile_disc(0.95) WITHIN GROUP (ORDER BY delay_ms) AS p95_ms
+    FROM found WHERE status = 200
+    GROUP BY GROUPING SETS ((), (provider, model))
 )
-SELECT s.*, g.name, g.cancelled_at IS NOT NULL AS cancelled, first, last
+SELECT s.*, d.median_ms, d.p95_ms, g.name, g.cancelled_at IS NOT NULL AS cancelled, first, last
 FROM period CROSS JOIN sums s
+    LEFT JOIN delays d ON CASE s.kind WHEN 15 THEN d.of_all
+        WHEN 13 THEN NOT d.of_all AND d.provider = s.provider AND d.model = s.model END
     LEFT JOIN gateway_keys g ON g.id = s.gateway_key_id AND g.workspace_id = $1
 ORDER BY cost_nanos DESC, calls DESC, day, name, provider, model, status
 """
@@ -125,6 +132,7 @@ def read_usage(rows: list[asyncpg.Record]) -> Usage:
 
 @router.get("/usage")
 async def show(request: Request, period: Period = "month") -> Usage:
-    async with database(request) as connection:
+    # Longer than usual: a million calls take about 2 seconds, measured on a laptop on 2026-12-29.
+    async with database(request, seconds=15) as connection:
         rows = await connection.fetch(USAGE, request.state.login.workspace, period)
     return read_usage(rows)

@@ -33,10 +33,13 @@ People type provider keys into this page. How do we keep a planted script from t
 ## What it costs us
 
 - After a new build, the control API must start again.
+- The dashboard reads every call of its period. A million calls take about 2 seconds on a laptop, and after 15 seconds the page shows an error. A table with daily sums would be faster, but nobody needs it yet.
 - An automatic check finds only a part of all accessibility problems. Nobody has used the page with a screen reader yet.
 - Trusted types work only in browsers that know them. The rest of the policy works in all current ones.
 - Google does not send its rate limits with an answer, so the page links to AI Studio instead.
 
 ## What would change our mind
+
+A customer with several million calls in a month: then we need the table with daily sums.
 
 Many people open the page at once, so that sending files slows down the API. Then a CDN with the same policy.
