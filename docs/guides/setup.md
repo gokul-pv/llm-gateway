@@ -165,7 +165,7 @@ cookie and an `Origin` header with the public address. All bodies are JSON:
 
 | Request | Body | What happens |
 |---|---|---|
-| `GET /models` | | Lists the models that we know, with their prices and sources, and your own |
+| `GET /models` | | Lists the models that we know, with their prices and sources, and your own. Without prices if the provider publishes none |
 | `POST /own-prices` | `{"provider": "nvidia", "model": "...", "input_nanos_per_million": 200000000, "output_nanos_per_million": 800000000}` | Your price for a model that we do not know: here $0.20 and $0.80 for a million tokens |
 | `POST /own-prices/{id}/remove` | | The model is refused again on a paid key |
 
@@ -173,7 +173,8 @@ cookie and an `Origin` header with the public address. All bodies are JSON:
 - If the provider has several prices for input, for example for long requests, enter the highest.
 - If we learn a price for the model later, ours counts.
 
-**For the operator:** check the prices again from time to time. A new price is a new line in `prices.csv` with
+**For the operator:** the models of NVIDIA, which publishes no prices, are a list in `backend/gateway/providers.py`.
+Compare it with [NVIDIA's own](https://integrate.api.nvidia.com/v1/models) from time to time. Also check the prices again. A new price is a new line in `prices.csv` with
 the date from which it counts; never change a line. A line with empty prices ends a price. For OpenRouter,
 `uv run python -m backend.migrations.openrouter_prices` adds the changed ones. Read them before you commit.
 

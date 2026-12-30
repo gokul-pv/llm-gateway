@@ -1,4 +1,4 @@
-"""The models we know with their prices, and a user's own price for any other model.
+"""The models we know, with prices if there are any, and a user's own price for any other model.
 
 Our price always wins: a wrong price of the user's would let more through than the cap allows.
 """
@@ -92,8 +92,8 @@ class Step(BaseModel):
 class Model(BaseModel):
     provider: str
     model: str
-    prices: list[Step]
-    source: str | None  # None: the user's own price
+    prices: list[Step]  # empty: the provider publishes none
+    source: str | None  # None: the user's own price, or none
     own_price: UUID | None
 
 
@@ -107,7 +107,14 @@ async def show(request: Request) -> list[Model]:
         if row["above_tokens"] == 0:
             found.append(Model(**row, prices=[]))
         found[-1].prices.append(Step(**row))
-    return found
+    priced = {(each.provider, each.model) for each in found}
+    for id, provider in PROVIDERS.items():
+        for model in provider.without_price:
+            if (id, model) not in priced:
+                found.append(
+                    Model(provider=id, model=model, prices=[], source=None, own_price=None)
+                )
+    return sorted(found, key=lambda each: (each.provider, each.model))
 
 
 @router.post("/own-prices", status_code=201)

@@ -32,6 +32,10 @@ class Provider(Protocol):
     def refusals_are_free(self) -> bool:
         """Only if the provider says that it bills nothing for an answer with status 4xx or 5xx."""
 
+    @property
+    def without_price(self) -> tuple[str, ...]:
+        """Models to show although we know no price. Any other model works too."""
+
     def only_tokens(self, model: str) -> bool:
         """Do tokens alone decide what this model costs? If not, a cap cannot hold."""
 
@@ -60,6 +64,7 @@ class Gemini:
     company: str = "Google"
     # https://aistudio.google.com/docs/billing#am-i-charged-for-failed-requests (checked 2026-12-29)
     refusals_are_free: bool = True
+    without_price: tuple[str, ...] = ()
 
     def only_tokens(self, model: str) -> bool:
         return True  # searches and pictures cost more, but we never ask for them
@@ -112,6 +117,27 @@ PROVIDERS: dict[str, Provider] = {
         dropped=LABELS | {"prompt_cache_key", "user"},
         plain_messages=True,
         strict_tools=False,
+        # NVIDIA bills nothing for tokens. In https://integrate.api.nvidia.com/v1/models, and with
+        # /v1/chat/completions on the model's own page (checked 2026-12-30).
+        without_price=(
+            "minimaxai/minimax-m3.1-flash",
+            "moonshotai/kimi-k3.1-pro",
+            "nvidia/ising-calibration-1.5-31b",
+            "nvidia/llama-3.1-nemoguard-8b-topic-control",
+            "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "nvidia/nemotron-3.5-bolt-e4b",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "nvidia/riva-translate-4b-instruct-v2",
+            "poolside/laguna-xs-2.1",
+            "qwen/qwen4-35b-a3b",
+            "stepfun-ai/step-5-preview",
+            "thinkingmachines/inkling-2-mini",
+            "thinkingmachines/inkling-2-small",
+            "z-ai/glm-5.3-flash",
+        ),
     ),
     "groq": OpenAICompatible(
         "https://api.groq.com/openai/v1",

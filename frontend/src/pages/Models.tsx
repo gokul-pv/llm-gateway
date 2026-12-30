@@ -49,7 +49,7 @@ function List({ me, models, keys, reload }: Known) {
   );
   return (
     <section>
-      <h2>Models with a known price</h2>
+      <h2>Models</h2>
       <div className="filters">
         <Field label="Search">
           {(about) => (
@@ -82,7 +82,7 @@ function List({ me, models, keys, reload }: Known) {
           : `${count(found.length)} ${found.length === 1 ? "model" : "models"}`}
       </p>
       {found.length > 0 && (
-        <Table label="Models with a known price">
+        <Table label="Models">
           <thead>
             <tr>
               <th>Name for your app</th>
@@ -99,7 +99,8 @@ function List({ me, models, keys, reload }: Known) {
         </Table>
       )}
       <p className="help">
-        Prices are in dollars for a million tokens. A provider can change them at any time, and a cap is
+        Prices are in dollars for a million tokens. NVIDIA publishes none: it bills nothing for tokens and
+        limits the number of calls. Models without a price work with a key that you marked free. A provider can change them at any time, and a cap is
         only as right as the price.
       </p>
     </section>
@@ -109,11 +110,22 @@ function List({ me, models, keys, reload }: Known) {
 function Row({ model, reload }: { model: Model; reload: () => Promise<void> }) {
   const name = `${model.provider}/${model.model}`;
   const { busy, problem, run } = useChange();
+  const called = (
+    <th scope="row" className="copy">
+      <code>{name}</code> <Copy text={name} label={`Copy ${name}`} />
+    </th>
+  );
+  if (!model.prices.length) {
+    return (
+      <tr>
+        {called}
+        <td colSpan={3}>No price published</td>
+      </tr>
+    );
+  }
   return (
     <tr>
-      <th scope="row" className="copy">
-        <code>{name}</code> <Copy text={name} label={`Copy ${name}`} />
-      </th>
+      {called}
       {(["input_nanos_per_million", "output_nanos_per_million"] as const).map((kind) => (
         <td key={kind} className="number">
           {model.prices.map((step) => (

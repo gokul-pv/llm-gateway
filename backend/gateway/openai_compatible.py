@@ -93,6 +93,8 @@ class OpenAICompatible:
     # Names of models that also cost something for each search, or run other models. A price for
     # tokens cannot limit that.
     billed_extra: re.Pattern | None = None
+    # Its models for chat, if it publishes no prices. The other providers' are in prices.csv.
+    without_price: tuple[str, ...] = ()
 
     def only_tokens(self, model: str) -> bool:
         return not (self.billed_extra and self.billed_extra.search(model))
