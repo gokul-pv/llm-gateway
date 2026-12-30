@@ -1,17 +1,18 @@
 # Recorded answers
 
 Real answers from providers, for tests to replay. The text in them is invented. The
-owner made them with the command below on 2026-12-29. Gemini was overloaded once, and its real 503
+owner made them with the command below on 2026-12-29 and 2026-12-30. Gemini was overloaded once, and its real 503
 is saved as `error_503`.
 
 ## Record a provider
 
 `uv run python -m backend.tests.record <provider>` works for `gemini`, `nvidia`, `groq`, `openrouter` and
-`wandb`. Each needs a free key. **Use a key without a payment method.** So far only Gemini is recorded.
+`wandb`. Each needs a free key. **Use a key without a payment method.** So far Gemini is complete. Groq and W&B Inference have
+three good answers each, NVIDIA and OpenRouter one error each.
 
 | Provider | Key | Model | What a free key may do (checked 2026-12-29) |
 |---|---|---|---|
-| NVIDIA | [build.nvidia.com](https://build.nvidia.com/settings/api-keys) | `openai/gpt-oss-120b` | We found no official number |
+| NVIDIA | [build.nvidia.com](https://build.nvidia.com/settings/api-keys) | `nvidia/nemotron-3-ultra-550b-a55b` | We found no official number |
 | Groq | [console.groq.com](https://console.groq.com/keys) | `openai/gpt-oss-20b` | [10 calls a minute, 100 a day](https://console.groq.com/docs/rate-limits) |
 | OpenRouter | [openrouter.ai](https://openrouter.ai/settings/keys) | `z-ai/glm-5.3:free` | [20 calls a minute, 50 a day](https://openrouter.ai/docs/api/reference/limits) |
 | W&B Inference | [forge.coreweave.com](https://forge.coreweave.com/settings) | `openai/gpt-oss-20b` | [An allowance; then calls stop until you upgrade](https://docs.coreweave.com/products/inference/serverless/usage-limits) |
@@ -62,7 +63,9 @@ counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap 
 
 `error_<status>` is an error that we did not plan, for example a reached limit.
 
-Each project name, account, long number and answer id is replaced by `removed`. The names of the
+Each project name, account, long number and answer id is replaced by `removed`, and a number without
+quotes, such as the time of an answer, by `0`. On 2026-12-30 the command still wrote the bare word there, so
+the six good answers of Groq and W&B Inference were not JSON. We put a `0` in its place, and removed one id. The names of the
 headers that we left out are listed, without their values.
 
 Two values are encrypted by Google, so **we cannot read what is in them**:
@@ -97,6 +100,19 @@ Two values are encrypted by Google, so **we cannot read what is in them**:
 - There were no headers about rate limits, and the 503 did not say when to try again.
 
 Each of these was seen in one or a few answers. It does not prove that Gemini always does so.
+
+**Groq and W&B Inference** (2026-12-30, three answers each):
+
+- Both accept what the gateway sends for a plain question, a stream and a tool.
+- Our limit for input tokens held: they counted 79 to 139 tokens, and we reserved 189 to 477.
+- The thinking tokens are part of `completion_tokens`, unlike at Gemini.
+- Both send the thoughts of the model in a field `reasoning`.
+- Groq says how many calls and tokens are left. W&B Inference says nothing about it.
+- W&B Inference reports tokens from a cache, Groq did not.
+
+**NVIDIA** had switched the model off that we chose from its documents: status 410, and an error in its own
+form without the field `error`. **OpenRouter** answered 429 although the free limit was not reached: the seller
+behind the free model was overloaded. It says so only in `metadata.raw`.
 
 ## What we took from Google's pages
 

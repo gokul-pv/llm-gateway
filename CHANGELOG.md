@@ -47,11 +47,19 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A web page: sign in, keys and caps, models and prices, backups, spending and calls, cost of each app, list of changes, and deleting the account. In light and dark.
 - `GET /usage` gives the numbers of the dashboard for today, 7 days, this month or last month.
 - A strict content security policy on every answer of the control API.
+- Postgres itself keeps customers apart, also if a query forgets to.
+- Delete an account with everything in it. Only a random number and the time stay.
+- Limits on running calls, changes in a day and sign-ins.
+- A test of the whole path of a new user, with every provider.
+- The first recorded answers of Groq and W&B Inference are replayed as tests.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
 ### Fixed
 
+- An answer that the gateway cannot read is an error now. It went to the app as it was, and could contain the provider key.
+- The gateway no longer writes full addresses into its log, and no error repeats a strange name.
+- The command that records answers kept some of them in a form that is not JSON, and then stopped.
 - A stream that fails before its first piece is a proper error now, and not a stream that breaks.
 - Tests wait until Postgres accepts work, not only until its port is open.
 - The tests that kill a gateway no longer depend on the speed of the computer.
