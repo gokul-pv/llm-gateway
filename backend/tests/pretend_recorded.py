@@ -102,7 +102,11 @@ async def like_openai(request: Request) -> Response:
     if request.path_params["way"] == "gone":  # as NVIDIA says it
         gone = {"title": "Gone", "status": 410, "detail": "The model has reached its end of life."}
         return JSONResponse(gone, 410)
-    if request.path_params["way"] == "overloaded":  # as OpenRouter says it
+    way = request.path_params["way"]
+    if way == "privacy":
+        error = {"message": "No endpoints found matching your data policy.", "code": 404}
+        return JSONResponse({"error": error}, 404)
+    if way == "overloaded" or (way == "busy" and len(seen) < 3):  # as OpenRouter says it
         error = {
             "message": "Provider returned error",
             "code": 429,
