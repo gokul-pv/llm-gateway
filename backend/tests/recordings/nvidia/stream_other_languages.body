@@ -1,0 +1,184 @@
+data: {"id":"removed","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"The"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" user asks: \"Write one"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sentence about fog in German and"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" one in Japanese, with an"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" emoji.\" They want one"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sentence in German about"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" fog, and one sentence"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" in Japanese about fog, each"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" presumably accompanied"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" by an emoji."},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" Probably they'd like both sentences"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":", each"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" with an emoji. Could"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" be something"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" like:"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"\n\nGerman: \"Der Nebel"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" hüllt die Stadt in"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" ein geheimnisvolles Gra"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"u."},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" 🌫️"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"\"\n\nJapanese: \""},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"霧が街を神"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"秘的"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"な"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"灰色に包み込"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"む。"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"🌫️"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"\"\n\nWe must ensure each sentence"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" includes an emoji. Probably"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" they want just"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" two"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sentences:"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" one German, one Japanese,"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" each with an emoji."},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" Might be better"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" to separate them by"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" newline.\n\nThus final answer:"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" two lines"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":", each with a"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sentence in"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" the"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" target language plus an emoji"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":".\n\nWe should check if"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" they want both languages in"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" a"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" single sentence"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"? They ask \"Write one"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sentence about fog in German and"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" one in Japanese, with an"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" emoji.\" That could be"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" interpreted as \""},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"One sentence ("},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"cover"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"ing both languages)?\""},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" But likely they mean"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" \"one"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sentence in German, one sentence"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" in Japanese, each with an"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" emoji.\""},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"\n\nThus answer:"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" \n\n\"Der Nebel legt"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" sich wie ein Schle"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"ier über die Landschaft"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":". 🌫"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"️\"\n\n\"霧が"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"景"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"色をベ"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"ールのように"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"包み込む"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"。🌫"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"️\"\n\nAdd"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" appropriate punct"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"uation. Provide"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" them as separate lines"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"."},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"\n\nWe"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" can also include translations"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" for"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" clarity? Not needed.\n\nThus"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" final answer: two"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" lines"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":"Der Nebel legt","reasoning_content":"."},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":" sich wie ein Schle"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":"ier über die Landschaft"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":". 🌫"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":"️  \n霧が"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":"景色をベールのように"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":"包み込む。"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"content":"🌫️"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{},"finish_reason":"stop","logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk","usage":{"prompt_tokens":33,"completion_tokens":369,"total_tokens":402,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":325}}}
+
+data: [DONE]
+

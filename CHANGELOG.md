@@ -51,7 +51,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Delete an account with everything in it. Only a random number and the time stay.
 - Limits on running calls, changes in a day and sign-ins.
 - A test of the whole path of a new user, with every provider.
-- The first recorded answers of Groq and W&B Inference are replayed as tests.
+- Recorded real answers of NVIDIA, Groq and W&B Inference are replayed as tests.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 

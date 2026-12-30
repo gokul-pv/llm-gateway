@@ -1,0 +1,32 @@
+data: {"id":"removed","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"The"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" user wants a long story about"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" a snail.\nKey"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" elements for"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" a good story:\n1"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":".  **Pro"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"tagonist:** A"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":" snail with a distinct personality"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"/"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"goal.\n2.  **"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"Setting:** A vivid, micro"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"-world ("},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":"garden, forest, terrace"},"finish_reason":null,"logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning_content":").\n3.  **"},"finish_reason":"length","logprobs":null}],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[],"created":0,"model":"nvidia/nemotron-3-ultra-550b-a55b","object":"chat.completion.chunk","usage":{"prompt_tokens":25,"completion_tokens":60,"total_tokens":85,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":60}}}
+
+data: [DONE]
+

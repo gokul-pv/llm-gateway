@@ -11,7 +11,7 @@ models: any model works that your key can use.
 |---|---|---|---|
 | OpenAI | `openai/gpt-...` | [list](https://developers.openai.com/api/docs/models) | No |
 | Gemini | `gemini/gemini-helium` | [list](https://aistudio.google.com/docs/models) | Recorded answers |
-| NVIDIA | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | [list](https://build.nvidia.com/models) | Only one error, 410 |
+| NVIDIA | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | [list](https://build.nvidia.com/models) | Ten recorded answers |
 | Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | Three recorded answers |
 | OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | Only one error, 429 |
 | W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | Three recorded answers |
