@@ -13,7 +13,8 @@ from backend.gateway import limits, providers
 
 for name, real in providers.PROVIDERS.items():
     assert dataclasses.is_dataclass(real) and not isinstance(real, type)
-    pretend = f"{os.environ['PRETEND_PROVIDER']}/{name}/v1"
+    down = json.loads(os.environ.get("PRETEND_DOWN", "{}"))
+    pretend = f"{down.get(name, os.environ['PRETEND_PROVIDER'])}/{name}/v1"
     providers.PROVIDERS[name] = dataclasses.replace(real, address=pretend)
 for name, value in json.loads(os.environ.get("PRETEND_LIMITS", "{}")).items():
     assert hasattr(limits, name)

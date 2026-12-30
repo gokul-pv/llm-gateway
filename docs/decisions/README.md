@@ -16,7 +16,7 @@ called an ADR (architecture decision record).
 | [8](0008-github-login.md) | Sign in with GitHub, without access to code | Human (project owner) chose GitHub; the agent chose the details | Accepted; built, tested with a pretend GitHub |
 | [9](0009-react-frontend.md) | React, TypeScript and Vite for the web page | Agent (Claude) | Accepted, not built |
 | [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted, not built |
-| [11](0011-failover.md) | Switch to another provider only when the user allowed it | Human (project owner) asked for failover; the agent chose the rules | Accepted, not built |
+| [11](0011-failover.md) | Switch to another provider only when the user allowed it | Human (project owner) asked for failover; the agent chose the rules | Accepted; built and tested |
 | [12](0012-key-pair.md) | Lock provider keys with a key pair until there is a cloud key service | Agent (Claude) | Accepted; built and tested |
 | [13](0013-login-details.md) | Login details: one day, a short public list, the attempt in a cookie | Agent (Claude) | Accepted; built, tested with a pretend GitHub |
 | [14](0014-gateway-keys-and-audit-log.md) | Gateway keys, and an audit log that the programs cannot change | Agent (Claude) | Accepted; built and tested |
@@ -25,6 +25,7 @@ called an ADR (architecture decision record).
 | [17](0017-one-row-per-call.md) | The reservation and the record of a call are one row | Agent (Claude) | Accepted; built and tested |
 | [18](0018-providers-in-the-first-release.md) | Which providers are in the first release | Human (project owner); the agent advised | Accepted; built, four without a real answer yet |
 | [19](0019-prices-months-and-refusals.md) | How the cost of a call is counted: prices, months, refused and lost calls | Agent (Claude); the owner chose the month and that any model can be used | Accepted; built and tested, no real bill compared yet |
+| [20](0020-how-failover-works.md) | Failover in detail: one backup, early stream errors, two records | Agent (Claude) | Accepted; built and tested |
 
 ## Add one
 

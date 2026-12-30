@@ -65,6 +65,10 @@ def is_no_key(model: str) -> str:
     return model
 
 
+# The gateway accepts 200 characters for provider/model.
+ModelName = Annotated[
+    str, Field(max_length=180, pattern=r"^[\x21-\x7e]+$"), AfterValidator(is_no_key)
+]
 Rate = Annotated[int, Field(ge=1, le=MOST)]
 
 
@@ -72,10 +76,7 @@ class OwnPrice(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     provider: Annotated[str, AfterValidator(is_known)]
-    # The gateway accepts 200 characters for provider/model.
-    model: Annotated[
-        str, Field(max_length=180, pattern=r"^[\x21-\x7e]+$"), AfterValidator(is_no_key)
-    ]
+    model: ModelName
     input_nanos_per_million: Rate
     output_nanos_per_million: Rate
 

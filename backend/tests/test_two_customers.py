@@ -22,6 +22,7 @@ from backend.tests.test_provider_keys import PAID, fresh_key
 from backend.tests.test_routes import all_paths
 from experiments.common.processes import new_database, running_app
 
+FALLBACK = {"model": "openai/m", "backup": "groq/m"}
 # Every route that needs a login, with what Ann sends to it. If a new route takes the id of a
 # thing in its body or after a "?", put Ben's id there and check the answer in a test of its own.
 ROUTES: dict[tuple[str, str], dict | None] = {
@@ -38,6 +39,9 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("GET", "/models"): None,
     ("POST", "/own-prices"): PRICE | {"model": "model-of-ann"},
     ("POST", "/own-prices/{price_id}/remove"): None,
+    ("GET", "/fallbacks"): None,
+    ("POST", "/fallbacks"): FALLBACK,
+    ("POST", "/fallbacks/{fallback_id}/remove"): None,
 }
 
 
@@ -83,6 +87,9 @@ def things(browser: Browser, path: str) -> dict[str, str]:
         return {"key_id": fresh_key(browser, key="fake-key-of-ben-9x7z")["id"]}
     if path in ("/models", "/own-prices") or path.startswith("/own-prices/"):
         return {"price_id": set_price(browser, "planted-model")}
+    if path.startswith("/fallbacks"):
+        planted = FALLBACK | {"backup": "groq/planted-model"}
+        return {"fallback_id": browser.post("/fallbacks", json=planted).json()["id"]}
     return {"key_id": create(browser, "planted app")["id"]}
 
 

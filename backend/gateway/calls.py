@@ -70,6 +70,7 @@ class Call:
     ledger: Ledger
     app: App
     began: float
+    backup_of: UUID | None = None  # the first try, if this is the second one
     provider: str | None = None
     model: str | None = None
     price: Price | None = None
@@ -85,13 +86,15 @@ class Call:
         """False if it does not fit under the cap. Without this, nothing may be sent."""
         assert self.provider and self.model  # noqa: S101  for the type checker
         self.price = price
-        self.id = await self.ledger.reserve(self.app, provider_key, self.provider, self.model, most)
+        self.id = await self.ledger.reserve(
+            self.app, provider_key, self.provider, self.model, most, self.backup_of
+        )
         return self.id is not None
 
     async def start_free(self, provider_key: UUID) -> bool:
         """False if the key is no longer marked free. Without this, nothing may be sent."""
         assert self.model  # noqa: S101  for the type checker
-        self.id = await self.ledger.start_free(self.app, provider_key, self.model)
+        self.id = await self.ledger.start_free(self.app, provider_key, self.model, self.backup_of)
         return self.id is not None
 
     async def settle(self, status: int, usage: Usage | None, not_billed: bool = False) -> None:

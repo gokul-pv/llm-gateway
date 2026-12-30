@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-28
 - **Decided by:** Human (project owner) asked for failover; the agent chose the rules
-- **Status:** Accepted, not built
+- **Status:** Accepted. Built; [decision 20](0020-how-failover-works.md) has the details, and allows one backup for each model instead of a list
 
 ## Question
 

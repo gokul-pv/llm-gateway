@@ -41,7 +41,8 @@ provider keys, because it has no right to decrypt them.
 7. **Settle:** replace the reservation with the real cost.
 
 If the provider fails before step 6 and the user chose a backup, steps 3 to 5 run once more
-for the backup, with a reservation of its own ([rules](../decisions/0011-failover.md)).
+for the backup, with a reservation and a record of its own ([rules](../decisions/0011-failover.md),
+[details](../decisions/0020-how-failover-works.md)). The header `X-Gateway-Model` says who answered.
 
 Steps 1 to 4 happen before anything costs money.
 
@@ -76,12 +77,12 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
 | `provider_keys` | One per provider: encrypted key, last four characters, free or paid. A removed key keeps its row without the key, so its budget stays ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)) |
 | `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |
-| `fallbacks` | The backup a user chose for a model |
+| `fallbacks` | The backup a user chose for a model. Never changed, only added |
 | `budgets` | Cap, spent and reserved in one month, for each paid key |
 | `calls` | One row per call: app, provider, model, status, delay, tokens, reservation and cost ([decision 17](../decisions/0017-one-row-per-call.md)). **Never the prompt or the answer** |
 | `prices` | Prices for a million tokens, with the date from which they apply and the source. From [`prices.csv`](../../backend/migrations/prices.csv) |
 | `own_prices` | Prices that users entered for models that we do not know. Never changed, only added |
-| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for gateway keys, provider keys and caps |
+| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for keys, caps, own prices and backups |
 
 Every table except `prices` has a `workspace_id` from the first day. Adding it later would mean
 changing every query.

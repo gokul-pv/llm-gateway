@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from backend.control import gateway_keys, login, prices, provider_keys
+from backend.control import fallbacks, gateway_keys, login, prices, provider_keys
 from backend.control.sessions import LoginNeeded
 from backend.shared.keys import public_key_from_text
 from backend.shared.service import health, open_pool, refuse_powerful_user
@@ -47,4 +47,5 @@ app.include_router(login.router)
 app.include_router(gateway_keys.router)
 app.include_router(provider_keys.router)
 app.include_router(prices.router)
+app.include_router(fallbacks.router)
 app.add_route("/health", health)

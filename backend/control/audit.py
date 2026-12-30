@@ -20,6 +20,8 @@ async def record(
         "provider_key_cap_changed",  # also between free and paid
         "own_price_set",
         "own_price_removed",
+        "fallback_set",
+        "fallback_removed",
     ],
     subject: UUID,
 ) -> None:

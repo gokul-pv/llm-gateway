@@ -85,6 +85,21 @@ async def completions(request: Request) -> Response:
             usage = {"prompt_tokens": 1, "completion_tokens": 1}
             low = json.dumps(fake_provider.chunk({"content": "x"}) | {"usage": usage})
             return StreamingResponse(iter([event({"content": "half"}), f"data: {low}\n\n"]))
+        case "fails-at-once" | "says-nothing":
+            bad = json.dumps({"error": {"message": request.headers["authorization"]}})
+            parts = [f"data: {bad}\n\n"] if body["model"] == "fails-at-once" else [": hi\n\n"]
+            return StreamingResponse(iter(parts))
+        case "empty-start":
+            parts = ["data:\n\n", event({"content": "one"}), "data: [DONE]\n\n"]
+            return StreamingResponse(iter(parts))
+        case "slow-start":
+
+            async def late() -> AsyncIterator[str]:
+                await asyncio.sleep(0.7)
+                yield event({"content": "one"})
+                yield "data: [DONE]\n\n"
+
+            return StreamingResponse(late())
         case "rare-text":
             return StreamingResponse(iter([event({"content": TEXT}), "data: [DONE]\n\n"]))
         case "full-message":

@@ -25,9 +25,9 @@ from backend.gateway import limits
 from backend.gateway.calls import CALLER_LEFT, Call, Usage, read_limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, App, Price, Rates
-from backend.gateway.provider_errors import provider_refusal
+from backend.gateway.provider_errors import is_the_providers_problem, provider_refusal
 from backend.gateway.providers import PROVIDERS
-from backend.gateway.request import read_body, read_request
+from backend.gateway.request import ChatRequest, read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
 log = logging.getLogger(__name__)
@@ -52,6 +52,9 @@ FROM provider_keys k LEFT JOIN current_prices p ON p.provider = k.provider AND p
 WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
 ORDER BY p.above_tokens
 """
+
+
+FIND_BACKUP = "SELECT backup FROM current_fallbacks WHERE workspace_id = $1 AND model = $2"
 
 
 class Answer(BaseModel):
@@ -148,14 +151,46 @@ async def completions(request: Request) -> Response:
 
 
 async def forward(request: Request, call: Call) -> Response:
-    state = request.app.state
     kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if kind != "application/json":
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
     asked = read_request(await read_body(request))
-    provider, _, model = asked.model.partition("/")
+    try:
+        return await attempt(request, call, asked, asked.model)
+    except Refusal as refusal:
+        # If the app has left, nobody waits for a second answer, and it could cost money.
+        if is_the_providers_problem(refusal) and not await request.is_disconnected():
+            if answer := await use_backup(request, call, asked, refusal):
+                return answer
+        raise
+
+
+async def use_backup(
+    request: Request, first: Call, asked: ChatRequest, refusal: Refusal
+) -> Response | None:
+    """The one other provider that the user chose for this model. None: there is none, or it did not
+    help. Then the app gets the first error, because the first model is the one it asked for."""
+    backup = None
+    try:
+        async with needs_database():
+            backup = await request.app.state.pool.fetchval(
+                FIND_BACKUP, first.app.workspace, asked.model
+            )
+        if backup:
+            second = Call(first.ledger, first.app, first.began, backup_of=first.id)
+            return await attempt(request, second, asked, backup)
+    except Refusal as problem:
+        if backup:
+            refusal.add(f"The backup {backup} did not help: {problem}")
+    return None
+
+
+async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -> Response:
+    """Send the call to one provider. Every way out settles what it reserved."""
+    state = request.app.state
+    provider, _, model = name.partition("/")
     call.provider = provider if provider in PROVIDERS else None
-    key_id, key, price = await find_route(request, call.app.workspace, asked.model)
+    key_id, key, price = await find_route(request, call.app.workspace, name)
     call.model = model
     speaks = PROVIDERS[provider]
     body = speaks.request(asked, model, price)
@@ -177,20 +212,28 @@ async def forward(request: Request, call: Call) -> Response:
 
     headers = speaks.login(key.get_secret_value()) | {"Content-Type": "application/json"}
     url = speaks.address + speaks.path(model, bool(asked.stream))
+    who = {"X-Gateway-Model": name}  # after a switch it is not the model that the app asked for
+    read = None
+    failed = False
     try:
         answer = await state.client.send(
             state.client.build_request("POST", url, content=body, headers=headers), stream=True
         )
         call.limits = read_limits(answer.headers)
         if answer.status_code == 200 and asked.stream:
-            events = speaks.events(event_data(answer), model)
-            return Relay(answer, call, events, show_usage=asked.show_usage)
-        try:
-            content = await answer.aread()
-        finally:
-            await answer.aclose()
-        if answer.status_code == 200:
-            content = speaks.answer(content, model)
+            events = await begin(answer, speaks.events(event_data(answer), model))
+            if events:
+                return Relay(answer, call, events, asked.show_usage, who)
+            content, failed = b"", True
+        else:
+            try:
+                content = await answer.aread()
+            finally:
+                await answer.aclose()
+            if answer.status_code == 200:
+                content = speaks.answer(content, model)
+                read = read_answer(content)
+                failed = bool(read and read.failed)
     except httpx2.TimeoutException as problem:
         await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
@@ -206,9 +249,8 @@ async def forward(request: Request, call: Call) -> Response:
         log_without_text(problem)
         raise our_mistake() from None
 
-    read = read_answer(content) if answer.status_code == 200 else None
     refusal = None
-    if read and read.failed:
+    if failed:
         refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
@@ -220,7 +262,38 @@ async def forward(request: Request, call: Call) -> Response:
     await call.settle(status, read.usage if read else None, not_billed)
     if refusal:
         raise refusal
-    return Response(content, media_type="application/json")
+    return Response(content, media_type="application/json", headers=who)
+
+
+async def begin(
+    answer: httpx2.Response, events: AsyncIterator[bytes]
+) -> AsyncIterator[bytes] | None:
+    """Wait for the first piece of a stream. None: it failed before that.
+
+    Then the app can still get a proper error. But we wait only as long as we may be silent: after
+    that the stream begins, with the lines that keep it open.
+    """
+    first = asyncio.ensure_future(anext(events, None))
+    try:
+        await asyncio.wait({first}, timeout=limits.KEEP_ALIVE_SECONDS)
+        if first.done():
+            data = first.result()
+            if data is None or ((piece := read_answer(data)) and piece.failed):
+                await answer.aclose()
+                return None
+    except BaseException:
+        first.cancel()
+        await answer.aclose()
+        raise
+
+    async def all_events() -> AsyncIterator[bytes]:
+        data = await first
+        if data is not None:  # an empty line is not the end
+            yield data
+            async for data in events:
+                yield data
+
+    return all_events()
 
 
 async def lines(answer: httpx2.Response) -> AsyncIterator[bytes]:
@@ -253,8 +326,9 @@ class Relay(StreamingResponse):
         call: Call,
         events: AsyncIterator[bytes],  # already in OpenAI's format
         show_usage: bool,
+        headers: dict[str, str],
     ):
-        super().__init__(self.passed_on(events), media_type="text/event-stream")
+        super().__init__(self.passed_on(events), media_type="text/event-stream", headers=headers)
         self.answer = answer
         self.call = call
         self.show_usage = show_usage

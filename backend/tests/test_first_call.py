@@ -35,6 +35,10 @@ MODELS = (
     "redirect",
     "bad-key",
     "stops-early",
+    "fails-at-once",
+    "says-nothing",
+    "empty-start",
+    "slow-start",
     "rare-text",
     "false-count",
     "error-in-200",
@@ -215,6 +219,25 @@ def test_an_error_inside_a_successful_answer(world, model, stream):
     assert PROVIDER_KEY not in answer.text
     assert "[DONE]" not in answer.text
     assert world.settled(customer) >= 4096 * 750
+
+
+@pytest.mark.parametrize("model", ["fails-at-once", "says-nothing"])
+def test_a_stream_that_fails_before_its_first_piece_is_a_proper_error(world, model):
+    """The app has nothing yet, so it gets a status and not a stream that breaks."""
+    customer = world.customer()
+    body = {"model": f"openai/{model}", "messages": HELLO, "stream": True}
+    answer = post(world, customer.gateway_key, body)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (502, "provider_failed")
+    assert PROVIDER_KEY not in answer.text
+    assert world.settled(customer) >= 4096 * 750
+
+
+def test_a_stream_may_begin_with_an_empty_line(world):
+    body = {"model": "openai/empty-start", "messages": HELLO, "stream": True}
+    answer = post(world, world.customer().gateway_key, body)
+    assert answer.status_code == 200
+    assert '"one"' in answer.text
+    assert answer.text.endswith("data: [DONE]\n\n")
 
 
 def test_a_stream_that_stops_early_does_not_look_finished_and_is_charged_in_full(world):

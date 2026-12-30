@@ -157,6 +157,14 @@ The routes are for the future page. Until then, a program can use them with your
 the date from which it counts; never change a line. A line with empty prices ends a price. For OpenRouter,
 `uv run python -m backend.migrations.openrouter_prices` adds the changed ones. Read them before you commit.
 
+## Choose a backup
+
+| Request | Body | What happens |
+|---|---|---|
+| `GET /fallbacks` | | Lists your backups |
+| `POST /fallbacks` | `{"model": "openai/...", "backup": "groq/..."}` | If the first model's provider fails, the second gets the call. One backup for each model; a new one replaces the old |
+| `POST /fallbacks/{id}/remove` | | No backup any more |
+
 ## Before your first commit
 
 ```bash

@@ -43,6 +43,12 @@ def read_detail(content: bytes) -> Detail:
         return Detail()  # not in OpenAI's shape; the status alone has to do
 
 
+def is_the_providers_problem(refusal: Refusal) -> bool:
+    """Could another provider do better? A wrong request, a rejected key or an account without
+    credit goes back to the app, because switching would hide it."""
+    return refusal.code.startswith("provider_") and (refusal.status == 429 or refusal.status >= 500)
+
+
 def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> Refusal:
     status = answer.status_code
     detail = read_detail(content)
