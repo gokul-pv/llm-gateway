@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Decided by:** Human (project owner) chose the direction, a console like Groq's, and approved the result. The agent chose the colours, fonts and details
-- **Status:** Accepted; the look, the sign-in page and the new links are built and tested. The pages Logs, Metrics and Rate limits are planned
+- **Status:** Accepted; the look, the sign-in page and the new links are built and tested, also the pages Logs and Usage. Metrics and Rate limits are planned
 
 It replaces the look of [decision 22](0022-the-web-page.md). How the page is served and protected stays as decided there, with one addition: fonts.
 
@@ -28,12 +28,14 @@ one long overview do not have room for them. How do we order the pages, and what
 2. **The policy allows fonts from our own address,** and from no other (`font-src 'self'`). The fonts are packages with a pinned version, like all others. Their [licence](../../frontend/public/fonts-licence.txt) allows this and is served with them.
 3. **One way to sign in, so one button.** It carries GitHub's own logo file, unchanged, in white or black, as [GitHub asks](https://brand.github.com/foundations/logo) (checked 2026-12-30).
 4. **We took the order and the proportions from Groq's console, not its identity:** no logo, slogan, symbol or colour of it.
+5. **In a chart, a model keeps its colour** on every view of a month. The first four have one each, all others together are grey. There is one scale for each chart, and the same numbers stand below it as a table.
 
 ## Evidence
 
 - **Contrast, calculated:** each tested pair of text and ground has at least 5.3 to 1, where [WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) asks for 4.5. Borders of fields have at least 3.4 to 1, where it asks for 3.
 - **In a real browser:** the automatic check (axe) finds no problem on the sign-in page and all six others, in light, dark and at 320 pixels.
 - **A mistake found on the way:** with a stored backup, the page was wider than a phone. The test had no backup, so it could not see that. Now it has one.
+- **Chart colours, calculated** with a checker for colour-blind readers: neighbours in a bar differ enough, in light and dark. Our first grey for "Other" was too close to pink, so it changed.
 
 ## What it costs us
 

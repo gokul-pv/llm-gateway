@@ -54,9 +54,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Recorded real answers of NVIDIA, Groq, OpenRouter and W&B Inference are replayed as tests.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
+- A page with every call, the newest first: model, app, status, times, tokens, cost, and what went wrong. It can show one model, one app or only errors.
+- The time until the last piece of an answer is stored for each new call.
 
 ### Changed
 
+- The page Usage shows one calendar month, back to the first call, in two views: what it cost, and how many calls and tokens. Each day is split by model. The periods "Today" and "7 days" are gone; the logs show single calls.
 - A new look for the web page, with its own sign-in page, fonts from our own address, and the pages grouped under Dashboard, Keys and Models. "Overview" is now "Usage", and "Models" is "Prices"; old addresses still work.
 
 ### Fixed

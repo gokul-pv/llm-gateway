@@ -62,9 +62,10 @@ RETURNING id
 # Nothing was sent, so there is nothing to settle.
 REFUSED = """
 INSERT INTO calls (
-    workspace_id, gateway_key_id, provider, model, status, delay_ms, amount_nanos, charged_nanos
+    workspace_id, gateway_key_id, provider, model, status, delay_ms, total_ms, amount_nanos,
+    charged_nanos
 )
-VALUES ($1, $2, $3, $4, $5, $6, 0, 0)
+VALUES ($1, $2, $3, $4, $5, $6, $6, 0, 0)
 """
 
 # Only a call without an end can be settled, so settling twice changes nothing. The record and the
@@ -78,7 +79,8 @@ WITH before AS (
     UPDATE calls c SET charged_nanos = coalesce($2::bigint, amount_nanos),
         status = $3, delay_ms = $4, model = coalesce(model, $5),
         input_tokens = $6, output_tokens = $7, cached_tokens = $8, thinking_tokens = $9,
-        requests_left = $10, requests_limit = $11, tokens_left = $12, tokens_limit = $13
+        requests_left = $10, requests_limit = $11, tokens_left = $12, tokens_limit = $13,
+        total_ms = $14
     FROM before WHERE c.id = before.id
     RETURNING c.provider_key_id, c.month, c.charged_nanos - coalesce(before.charged_nanos, 0)
         AS more, CASE WHEN before.charged_nanos IS NULL THEN amount_nanos ELSE 0 END AS held
@@ -144,6 +146,7 @@ class Result:
     cached_tokens: int | None = None
     thinking_tokens: int | None = None
     limits: Limits = NOT_SAID
+    total_ms: int | None = None
 
 
 class Rates(NamedTuple):
@@ -252,7 +255,7 @@ class Ledger:
     async def _settle(self, call: UUID, result: Result) -> None:
         r = result
         tokens = (r.input_tokens, r.output_tokens, r.cached_tokens, r.thinking_tokens)
-        values = (call, r.cost, r.status, r.delay_ms, r.model, *tokens, *r.limits)
+        values = (call, r.cost, r.status, r.delay_ms, r.model, *tokens, *r.limits, r.total_ms)
         try:
             # With a limit, or a hanging database would hold back an answer already paid for.
             async with asyncio.timeout(DATABASE_LIMIT):

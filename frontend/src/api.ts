@@ -59,19 +59,37 @@ interface Sums {
   calls: number;
   errors: number;
   cost_nanos: number;
+  input_tokens: number;
+  output_tokens: number;
+}
+
+export interface LoggedCall {
+  id: string;
+  at: string;
+  app: string | null;
+  provider: string | null;
+  model: string | null;
+  status: number | null;
+  failed: boolean;
+  delay_ms: number | null;
+  total_ms: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_nanos: number | null;
+  backup: boolean;
 }
 
 export interface Usage {
   first: string;
   last: string;
+  since: string | null;
   total: Sums & {
     running: number;
-    input_tokens: number;
-    output_tokens: number;
     median_ms: number | null;
     p95_ms: number | null;
   };
   days: (Sums & { day: string })[];
+  model_days: (Sums & { day: string; provider: string | null; model: string | null })[];
   apps: (Sums & { id: string | null; name: string | null; cancelled: boolean })[];
   models: (Sums & { provider: string | null; model: string | null; median_ms: number | null })[];
   statuses: { status: number | null; calls: number }[];
