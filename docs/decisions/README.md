@@ -13,12 +13,12 @@ called an ADR (architecture decision record).
 | [5](0005-openai-format-only.md) | Apps always use OpenAI's format | Human (project owner); the agent interpreted the details | Accepted |
 | [6](0006-refuse-when-unsure.md) | Refuse a call when the cap cannot be checked | Agent (Claude) | Accepted |
 | [7](0007-envelope-encryption.md) | Encrypt each provider key with its own data key | Agent (Claude) | Accepted, not built |
-| [8](0008-github-login.md) | Sign in with GitHub, without access to code | Human (project owner) chose GitHub; the agent chose the details | Accepted; built, tested with a pretend GitHub |
+| [8](0008-github-login.md) | Sign in with GitHub, without access to code | Human (project owner) chose GitHub; the agent chose the details | Accepted; built, tested with a pretend GitHub; the real one works |
 | [9](0009-react-frontend.md) | React, TypeScript and Vite for the web page | Agent (Claude) | Accepted, not built |
 | [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted, not built |
 | [11](0011-failover.md) | Switch to another provider only when the user allowed it | Human (project owner) asked for failover; the agent chose the rules | Accepted; built and tested |
 | [12](0012-key-pair.md) | Lock provider keys with a key pair until there is a cloud key service | Agent (Claude) | Accepted; built and tested |
-| [13](0013-login-details.md) | Login details: one day, a short public list, the attempt in a cookie | Agent (Claude) | Accepted; built, tested with a pretend GitHub |
+| [13](0013-login-details.md) | Login details: one day, a short public list, the attempt in a cookie | Agent (Claude) | Accepted; built, tested with a pretend GitHub; the real one works |
 | [14](0014-gateway-keys-and-audit-log.md) | Gateway keys, and an audit log that the programs cannot change | Agent (Claude) | Accepted; built and tested |
 | [15](0015-gemini-translation.md) | Gemini's thought signature travels with the tool call | Agent (Claude) | Accepted; built, tested with recorded answers |
 | [16](0016-provider-keys-keep-their-budget.md) | A removed provider key keeps its row, its cap and its costs | Agent (Claude) | Accepted; built and tested |
@@ -29,7 +29,7 @@ called an ADR (architecture decision record).
 | [21](0021-accounts.md) | Accounts: deletion, limits, and Postgres as a second barrier | Agent (Claude) | Accepted; built and tested |
 | [22](0022-the-web-page.md) | The web page: served by the control API, with a strict policy | Agent (Claude); the owner chose the calm style | Accepted; built and tested in a real browser, pretend services |
 | [23](0023-the-look-of-the-page.md) | The look of the page: a neutral console, where colour means something | Human (project owner) chose the direction; the agent chose the details | Accepted; built and tested |
-| [24](0024-name-photo-and-theme.md) | Show who is signed in, and let people choose light or dark | Human (project owner); the agent chose the details | Accepted; built and tested with a pretend GitHub |
+| [24](0024-name-photo-and-theme.md) | Show who is signed in, and let people choose light or dark | Human (project owner); the agent chose the details | Accepted; built and tested with a pretend GitHub; the real one works |
 
 ## Add one
 

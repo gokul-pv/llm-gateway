@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Decided by:** Human (project owner) asked for name, username, photo, email and a switch. The agent chose the details
-- **Status:** Accepted; built and tested with a pretend GitHub
+- **Status:** Accepted; built and tested with a pretend GitHub. The owner then signed in with the real one on 2026-12-30, and the page showed the profile
 
 It replaces three parts of older decisions: "no scopes" in [decision 8](0008-github-login.md), and "a plain icon" and "follows the system" in [decision 23](0023-the-look-of-the-page.md).
 
