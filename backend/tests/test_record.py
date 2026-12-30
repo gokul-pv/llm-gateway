@@ -270,6 +270,12 @@ def test_the_owner_sees_why_a_provider_refused(run, way, provider, says):
     assert says in printed
 
 
+def test_openrouters_model_does_not_know_the_effort():
+    """OpenRouter refuses a call if the seller does not list one of its fields."""
+    assert not any("reasoning_effort" in c.body for c in record.SOURCES["openrouter"].calls)
+    assert all("reasoning_effort" in c.body for c in record.SOURCES["groq"].calls)
+
+
 def test_an_overloaded_model_is_asked_again(run, tmp_path):
     code, printed, seen = run("busy", provider="openrouter", waits=(0, 0, 0))
     assert code == 0, printed

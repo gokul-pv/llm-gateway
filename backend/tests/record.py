@@ -251,10 +251,10 @@ FOR_ALL: dict[str, tuple[dict, dict]] = {
 }
 
 
-def effort(provider: str) -> dict[str, str]:
+def effort(provider: str) -> dict[str, str | None]:
     """The lowest that the model for the recordings knows. OpenRouter's does not know the field."""
     if provider == "openrouter":
-        return {}
+        return {"reasoning_effort": None}  # the same as leaving it out
     return {"reasoning_effort": "medium" if provider == "nvidia" else "low"}
 
 
@@ -321,7 +321,7 @@ def go_on(call: Call, answer: bytes, provider: str) -> Call:
         ]
     except (ValueError, LookupError, TypeError):
         raise Stop(NO_CALL) from None
-    request = ASK_ONE_CITY | {"model": f"{provider}/any"} | effort(provider)
+    request: dict = ASK_ONE_CITY | {"model": f"{provider}/any"} | effort(provider)
     request["messages"] = [*request["messages"], said, *results]
     try:
         question = read_request(json.dumps(request).encode())
