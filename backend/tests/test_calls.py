@@ -81,6 +81,8 @@ def test_a_successful_call(world, stream):
     assert found["charged_nanos"] == 4 * 150 + 1000 * 750
     # The pretend provider waits 50 ms before its first piece, and 5 ms before each other one.
     assert 50 <= found["delay_ms"] <= took - (50 if stream else 0)
+    # The end of a stream comes later than its beginning; any other answer comes at once.
+    assert found["delay_ms"] + (50 if stream else 0) <= found["total_ms"] <= took + 1
 
 
 @pytest.mark.parametrize(
@@ -99,6 +101,7 @@ def test_a_refused_call(world, body, status, provider):
     found = record(world, customer)
     assert (found["status"], found["provider"], found["model"]) == (status, provider, None)
     assert (found["charged_nanos"], tokens(found)) == (0, (None,) * 4)
+    assert found["total_ms"] == found["delay_ms"]
 
 
 def test_a_call_that_does_not_fit_under_the_cap(world):
