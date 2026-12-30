@@ -89,7 +89,7 @@ async def answer(request: Request) -> Response:
 # As the real ones look, but invented. None of them may end up in a file.
 TOOL_ID = "0a1b2c3d-0b18-42c0-ad5d-1e22d40daf27"
 CREATED = "1700000123"
-IDS = ("chatcmpl-0a1b2c3d4e", "org_01jx2y3z4a5b", "req_01ab2cd3ef", "gen-1700000000-AbCdEf") + (
+IDS = ("chatcmpl-0a1b2c3d4e", "org_01jx2y3z4a5b", "req_01ab2cd3ef", "gen-1700000000-AbCdEfGhIj") + (
     TOOL_ID,
     CREATED,
 )

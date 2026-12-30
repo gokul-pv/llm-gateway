@@ -39,10 +39,11 @@ PRIVATE = {
     "account": rb"[\w.-]+@[\w.-]+\.gserviceaccount\.com",
     # A time, for example. A word in its place would not be JSON any more.
     "number": rb'(?:(?<=":)|(?<=": ))\d{10,}(?=\s*[,}\]])',
+    # The other providers name an answer, a request, an organization or a user like this.
+    # Before the numbers, because they are a part of it.
+    "id": rb"\b(?:chatcmpl|cmpl|gen|req|org|user|proj)[-_](?=[\w-]*[0-9])[\w-]{6,}",
     "long number": rb"(?<![\w.])\d{10,}(?![\w.])",
     "answer id": rb'(?<="responseId": ")[^"]+|(?<="responseId":")[^"]+',
-    # The other providers name an answer, a request, an organization or a user like this.
-    "id": rb"\b(?:chatcmpl|cmpl|gen|req|org|user|proj)[-_](?=[\w-]*[0-9])[\w-]{6,}",
     "long id": rb"(?i)(?<![0-9a-z])[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}\b",
     "continuation token": rb'(?<="continuationToken": ")[^"]+|(?<="continuationToken":")[^"]+',
 }
