@@ -47,6 +47,7 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("GET", "/logs"): None,  # ids after the "?" are in test_logs.py
     ("GET", "/logs/models"): None,
     ("GET", "/rate-limits"): None,
+    ("GET", "/metrics"): None,
     ("POST", "/account/delete"): None,
 }
 

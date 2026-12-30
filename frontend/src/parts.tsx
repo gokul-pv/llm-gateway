@@ -180,6 +180,8 @@ export function precise(iso: string): string {
   const old = at.getFullYear() !== new Date().getFullYear();
   return at.toLocaleString("en", old ? { ...PRECISE, year: "numeric" } : PRECISE);
 }
+const SHORT = new Intl.NumberFormat("en", { notation: "compact" });
+export const compact = (value: number) => SHORT.format(value);
 export const count = (value: number) => value.toLocaleString("en");
 export const plural = (value: number, one: string, many = `${one}s`) =>
   `${count(value)} ${value === 1 ? one : many}`;

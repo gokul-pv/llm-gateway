@@ -51,6 +51,7 @@ WHERE k.provider = $1 ORDER BY k.created_at DESC LIMIT 1
 # Each page, and the link at the top that leads to it.
 PAGES = {
     "Usage": "Dashboard",
+    "Metrics": "Dashboard",
     "Rate limits": "Dashboard",
     "Logs": "Dashboard",
     "Apps": "Keys",
@@ -375,6 +376,18 @@ def test_older_and_newer_calls(somebody, site):
     expect(rows).to_have_count(10)
     cat.page.get_by_label("App").select_option("busy")  # a filter begins with the newest again
     expect(rows).to_have_count(50)
+
+    # The same calls, all refused, in short steps of time.
+    cat.open("Metrics")
+    chart = cat.page.get_by_role("figure").filter(has_text="Calls by result")
+    expect(chart).to_contain_text("Refused (404)")
+    for period in ("6 hours", "24 hours", "7 days", "30 minutes"):
+        cat.page.get_by_text(period, exact=True).click()
+        chart.get_by_text("Show as a table").click()
+        counts = chart.get_by_role("row").get_by_role("cell").nth(-1)
+        expect(counts).to_be_visible()
+        cells = chart.locator("tbody td:last-child").all_inner_texts()
+        assert sum(int(each) for each in cells) == 60, period
 
 
 def test_another_month(somebody, site):

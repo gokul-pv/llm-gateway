@@ -4,6 +4,7 @@ import { Account } from "./pages/Account";
 import { Apps } from "./pages/Apps";
 import { Backups } from "./pages/Backups";
 import { Logs } from "./pages/Logs";
+import { Metrics } from "./pages/Metrics";
 import { Models } from "./pages/Models";
 import { ProviderKeys } from "./pages/ProviderKeys";
 import { RateLimits } from "./pages/RateLimits";
@@ -13,6 +14,7 @@ import { Notice, Show, useChange } from "./parts";
 
 const PAGES = {
   usage: { title: "Usage", show: Usage },
+  metrics: { title: "Metrics", show: Metrics },
   "rate-limits": { title: "Rate limits", show: RateLimits },
   logs: { title: "Logs", show: Logs },
   apps: { title: "Apps", show: Apps },
@@ -25,7 +27,7 @@ type Name = keyof typeof PAGES;
 
 /** The links at the top. Each opens its first page; the others are at the side. */
 const PARTS: { title: string; pages: Name[] }[] = [
-  { title: "Dashboard", pages: ["usage", "rate-limits", "logs"] },
+  { title: "Dashboard", pages: ["usage", "metrics", "rate-limits", "logs"] },
   { title: "Keys", pages: ["apps", "provider-keys"] },
   { title: "Models", pages: ["models", "backups"] },
 ];

@@ -1,20 +1,22 @@
 import { useState } from "react";
 import { type Series, ticks } from "../chart";
-import { Table, day } from "../parts";
+import { Table, count } from "../parts";
 
-/** One bar for each day, made of its series. The same numbers are in the table below it. */
-export function DayChart(props: {
+/** One bar for each step of time, made of its series. The table below it has the same numbers. */
+export function BarChart(props: {
   title: string;
-  days: string[];
+  first: string; // the title of the first column
+  steps: string[];
   series: Series[];
   write: (value: number) => string;
   short?: (value: number) => string; // for the axis
-  empty: string;
+  limit?: number | null | undefined; // for the time of one bar
+  empty?: string;
 }) {
-  const { title, days, series, write } = props;
+  const { title, steps, series, write, limit } = props;
   const [at, setAt] = useState<number>();
-  const sums = days.map((_, index) => series.reduce((sum, each) => sum + (each.values[index] ?? 0), 0));
-  const axis = ticks(Math.max(...sums, 0));
+  const sums = steps.map((_, index) => series.reduce((sum, each) => sum + (each.values[index] ?? 0), 0));
+  const axis = ticks(Math.max(...sums, limit ?? 0));
   const top = axis.at(-1) ?? 1;
   const percent = (value: number) => `${(value / top) * 100}%`;
   return (
@@ -24,14 +26,22 @@ export function DayChart(props: {
         <p className="empty">{props.empty}</p>
       ) : (
         <>
-          <ul className="legend">
-            {series.map((each) => (
-              <li key={each.name}>
-                <Swatch colour={each.colour} />
-                {each.name}
-              </li>
-            ))}
-          </ul>
+          {(series.length > 1 || series[0]?.name !== title || limit) && (
+            <ul className="legend">
+              {series.map((each) => (
+                <li key={each.name}>
+                  <Swatch colour={each.colour} />
+                  {each.name}
+                </li>
+              ))}
+              {limit && (
+                <li>
+                  <i className="dash" />
+                  Limit of the provider: {count(limit)}
+                </li>
+              )}
+            </ul>
+          )}
           <div className="plot" aria-hidden="true">
             <div className="scale">
               {axis.map((value) => (
@@ -44,8 +54,9 @@ export function DayChart(props: {
               {axis.slice(1).map((value) => (
                 <div key={value} className="line" style={{ bottom: percent(value) }} />
               ))}
-              {days.map((each, index) => (
-                <div key={each} className="slot" onPointerEnter={() => setAt(index)}>
+              {limit && <div className="most" style={{ bottom: percent(limit) }} />}
+              {steps.map((each, index) => (
+                <div key={index} className="slot" onPointerEnter={() => setAt(index)}>
                   <div className="stack" style={{ height: percent(sums[index] ?? 0) }}>
                     {series.map(
                       ({ name, colour, values }) =>
@@ -55,8 +66,8 @@ export function DayChart(props: {
                     )}
                   </div>
                   {at === index && (
-                    <div className={`hint ${index < days.length / 2 ? "" : "left"}`}>
-                      <strong>{day(each)}</strong>
+                    <div className={`hint ${index < steps.length / 2 ? "" : "left"}`}>
+                      <strong>{each}</strong>
                       {series.map(
                         ({ name, colour, values }) =>
                           !!values[index] && (
@@ -75,8 +86,8 @@ export function DayChart(props: {
               ))}
             </div>
             <div className="axis">
-              <span>{day(days[0] ?? "")}</span>
-              {days.length > 1 && <span>{day(days.at(-1) ?? "")}</span>}
+              <span>{steps[0]}</span>
+              {steps.length > 1 && <span>{steps.at(-1)}</span>}
             </div>
           </div>
           <details>
@@ -84,7 +95,7 @@ export function DayChart(props: {
             <Table label={title}>
               <thead>
                 <tr>
-                  <th>Day</th>
+                  <th>{props.first}</th>
                   {series.map((each) => (
                     <th key={each.name} className="number">
                       {each.name}
@@ -94,9 +105,9 @@ export function DayChart(props: {
                 </tr>
               </thead>
               <tbody>
-                {days.map((each, index) => (
-                  <tr key={each}>
-                    <th scope="row">{day(each)}</th>
+                {steps.map((each, index) => (
+                  <tr key={index}>
+                    <th scope="row">{each}</th>
                     {series.map(({ name, values }) => (
                       <td key={name} className="number">
                         {write(values[index] ?? 0)}

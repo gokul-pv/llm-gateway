@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Decided by:** Human (project owner) chose the direction, a console like Groq's, and approved the result. The agent chose the colours, fonts and details
-- **Status:** Accepted; the look, the sign-in page and the new links are built and tested, also the pages Logs and Usage. Metrics and Rate limits are planned
+- **Status:** Accepted; the look, the sign-in page and the new links are built and tested, also the pages Logs, Usage, Metrics and Rate limits
 
 It replaces the look of [decision 22](0022-the-web-page.md). How the page is served and protected stays as decided there, with one addition: fonts.
 
@@ -29,13 +29,16 @@ one long overview do not have room for them. How do we order the pages, and what
 3. **One way to sign in, so one button.** It carries GitHub's own logo file, unchanged, in white or black, as [GitHub asks](https://brand.github.com/foundations/logo) (checked 2026-12-30).
 4. **We took the order and the proportions from Groq's console, not its identity:** no logo, slogan, symbol or colour of it.
 5. **In a chart, a model keeps its colour** on every view of a month. The first four have one each, all others together are grey. There is one scale for each chart, and the same numbers stand below it as a table.
+6. **Metrics show how calls ended: good ones grey, refused ones blue, failed ones red.** We first took amber for the refused ones.
+7. **A limit is drawn only beside bars of the same length of time.** Groq counts requests for a day and tokens for a minute, so only its token limit fits, and only to the bars of one minute. The page Rate limits shows all others.
+8. **What is used of a limit is the provider's number, never ours.** After six recorded calls, Groq said that five of 100 were used: its count goes back during the day.
 
 ## Evidence
 
 - **Contrast, calculated:** each tested pair of text and ground has at least 5.3 to 1, where [WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) asks for 4.5. Borders of fields have at least 3.4 to 1, where it asks for 3.
-- **In a real browser:** the automatic check (axe) finds no problem on the sign-in page and all six others, in light, dark and at 320 pixels.
+- **In a real browser:** the automatic check (axe) finds no problem on the sign-in page and all others, in light, dark and at 320 pixels.
 - **A mistake found on the way:** with a stored backup, the page was wider than a phone. The test had no backup, so it could not see that. Now it has one.
-- **Chart colours, calculated** with a checker for colour-blind readers: neighbours in a bar differ enough, in light and dark. Our first grey for "Other" was too close to pink, so it changed.
+- **Chart colours, calculated** with a checker for colour-blind readers: neighbours in a bar differ enough, in light and dark. Our first grey for "Other" was too close to pink, so it changed. Amber and red beside each other look almost the same to some readers (a distance of 0.7, where 8 is the target), so refused calls are blue.
 
 ## What it costs us
 

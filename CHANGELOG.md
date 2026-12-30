@@ -57,6 +57,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A page with every call, the newest first: model, app, status, times, tokens, cost, and what went wrong. It can show one model, one app or only errors.
 - The time until the last piece of an answer is stored for each new call.
 - The page Rate limits: how close each model came to the limits of its provider in the last 24 hours, in the provider's own numbers.
+- The page Metrics: calls by result, and calls and tokens of each model, for the last 30 minutes, 6 hours, 24 hours or 7 days.
 
 ### Changed
 

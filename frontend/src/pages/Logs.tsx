@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { type GatewayKey, type LoggedCall, type Me, useLoad } from "../api";
+import { type LoggedCall, type Me, useLoad } from "../api";
 import { Called, Money, Show, Table, count, delay, meaning, precise } from "../parts";
+import { Filters } from "./Filters";
 
 const CALLER_LEFT = 499;
 
@@ -15,8 +16,6 @@ export function Logs({ me }: { me: Me }) {
   const before = trail.at(-1);
   if (before) asked.set("before", before);
   const logs = useLoad<{ calls: LoggedCall[]; more: boolean }>(`/logs?${asked}`);
-  const models = useLoad<string[]>("/logs/models");
-  const apps = useLoad<GatewayKey[]>("/gateway-keys");
   const last = logs.data?.calls.at(-1);
 
   function filter(change: Partial<typeof filters>) {
@@ -30,24 +29,7 @@ export function Logs({ me }: { me: Me }) {
         Every call of your apps, the newest first. We never store the text of a question or an answer.
       </p>
       <div className="bar-of-filters">
-        <label>
-          Model
-          <select value={filters.model} onChange={(event) => filter({ model: event.target.value })}>
-            <option value="">All models</option>
-            {models.data?.map((each) => <option key={each}>{each}</option>)}
-          </select>
-        </label>
-        <label>
-          App
-          <select value={filters.app} onChange={(event) => filter({ app: event.target.value })}>
-            <option value="">All apps</option>
-            {apps.data?.map((each) => (
-              <option key={each.id} value={each.id}>
-                {each.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Filters value={filters} change={filter} />
         <label className="agree">
           <input
             type="checkbox"

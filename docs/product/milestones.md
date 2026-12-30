@@ -87,7 +87,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 4.10 | New look, sign-in page and order of the pages ([decision 23](../decisions/0023-the-look-of-the-page.md)) | Frontend | M | **Built and tested:** the checks of 4.4 and 4.5 pass on every page, also on the sign-in page |
 | 4.11 | Logs: one row for each call | Frontend | M | **Built and tested:** six recorded calls, replayed through the gateway, give the same rows and tokens as Groq's own log |
 | 4.12 | Usage by month, with the cost and tokens of each model and app | Frontend | M | **Built and tested:** the same six calls give the same sums as Groq's own page, 6 calls and 882 tokens |
-| 4.13 | Metrics by the minute, and rate limits | Frontend | L | The same calls give the same sums as Groq's own dashboard. A limit is drawn only where its time window fits |
+| 4.13 | Metrics by the minute, and rate limits | Frontend | L | **Built and tested:** the same six calls give the same sums as Groq's own dashboard, and the limits are the numbers of Groq's own answers. A limit is drawn only where its time window fits. **Open:** a live comparison with Groq's dashboard |
 
 ## M5. Ready for real load
 

@@ -80,7 +80,8 @@ class ModelLimits(BaseModel):
 
 @router.get("/rate-limits")
 async def show(request: Request) -> list[ModelLimits]:
-    # Longer than usual, because it reads every call of a day.
+    # Longer than usual, because it reads every call of a day: 0.5 seconds for 140,000 calls
+    # (measured on a laptop on 2026-12-30).
     async with database(request, seconds=15) as connection:
         rows = await connection.fetch(LIMITS, request.state.login.workspace)
     return [ModelLimits(**row) for row in rows]

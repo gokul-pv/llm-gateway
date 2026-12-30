@@ -16,6 +16,7 @@ from backend.control import (
     gateway_keys,
     login,
     logs,
+    metrics,
     prices,
     provider_keys,
     rate_limits,
@@ -75,4 +76,5 @@ app.include_router(account.router)
 app.include_router(usage.router)
 app.include_router(logs.router)
 app.include_router(rate_limits.router)
+app.include_router(metrics.router)
 app.add_route("/health", health)

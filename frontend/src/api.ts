@@ -102,6 +102,21 @@ export interface Usage {
   statuses: { status: number | null; calls: number }[];
 }
 
+/** Short steps of time. The last one is still running. */
+export interface Metrics {
+  step_seconds: number;
+  steps: string[];
+  statuses: { at: string; status: number | null; running: boolean; calls: number }[];
+  models: {
+    at: string;
+    provider: string;
+    model: string;
+    calls: number;
+    input_tokens: number;
+    output_tokens: number;
+  }[];
+}
+
 export class Problem extends Error {
   constructor(
     readonly status: number,
