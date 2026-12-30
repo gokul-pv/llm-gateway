@@ -77,7 +77,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 |---|---|---|---|---|
 | 4.1 | Sign in, add a key, choose free or paid | Frontend | L | **Built and tested** in a real browser with a pretend GitHub: the [whole path](../../backend/tests/test_browser.py). No real sign-in yet |
 | 4.2 | Cap for paid keys; rate limits for both | Frontend | M | **Built and tested:** the page and the API both refuse a paid key without a cap. Google shows its rate limits only in AI Studio, so the page links to it |
-| 4.3 | Dashboard: spending, calls, errors, delay | Frontend | L | **Built and tested:** the numbers equal a direct database query, for each period and each day (UTC) |
+| 4.3 | Dashboard: spending, calls, errors, delay | Frontend | L | **Built and tested:** the numbers equal a direct database query, for each month and each day (UTC) |
 | 4.4 | Strict content security policy | Security | S | **Built and tested:** a planted script does not run and cannot send anything ([decision 22](../decisions/0022-the-web-page.md)) |
 | 4.5 | Accessibility | Design | M | **Built and tested:** the automatic check finds no problem in light, dark and at 320 pixels. One path was tested with the keyboard only. **Not yet used with a screen reader** |
 | 4.6 | Setup guide for users | Docs | S | **A person who has never seen the project makes a first call within 15 minutes** |
@@ -86,7 +86,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 4.9 | Delete my account, from the page | Frontend | S | **Built and tested:** the page says what is lost, and asks once more |
 | 4.10 | New look, sign-in page and order of the pages ([decision 23](../decisions/0023-the-look-of-the-page.md)) | Frontend | M | **Built and tested:** the checks of 4.4 and 4.5 pass on every page, also on the sign-in page |
 | 4.11 | Logs: one row for each call | Frontend | M | **Built and tested:** six recorded calls, replayed through the gateway, give the same rows and tokens as Groq's own log |
-| 4.12 | Usage by month, with the cost and tokens of each model and app | Frontend | M | The same six calls give the same sums as Groq's own page |
+| 4.12 | Usage by month, with the cost and tokens of each model and app | Frontend | M | **Built and tested:** the same six calls give the same sums as Groq's own page, 6 calls and 882 tokens |
 | 4.13 | Metrics by the minute, and rate limits | Frontend | L | The same calls give the same sums as Groq's own dashboard. A limit is drawn only where its time window fits |
 
 ## M5. Ready for real load

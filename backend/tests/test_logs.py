@@ -62,6 +62,17 @@ def test_the_same_rows_as_on_groqs_own_page(world):
         assert 0 <= call["delay_ms"] <= call["total_ms"]
 
 
+def test_the_same_sums_as_on_groqs_own_page(world):
+    """Its page for the month showed 6 requests and 882 tokens, all on one day."""
+    user = replay_groqs_six(world)
+    found = usage(user.browser)
+    sums = {"calls": 6, "errors": 0, "input_tokens": 618, "output_tokens": 264}
+    assert found["total"].items() >= sums.items()
+    for kind in ("days", "apps", "model_days"):
+        for name, whole in sums.items():
+            assert sum(row[name] for row in found[kind]) == whole, (kind, name)
+
+
 def test_filters_agree_with_the_sums(world):
     browser, now = somebody_new(world), datetime.now(UTC)
     apps = add_calls(

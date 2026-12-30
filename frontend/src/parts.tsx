@@ -1,11 +1,19 @@
 /** The few parts that every page is made of. */
 
 import { type ReactNode, useId, useState } from "react";
-import { type Loaded, words } from "./api";
+import { type Loaded, type Me, words } from "./api";
 import { dollars, exactDollars } from "./money";
 
 export function Money({ nanos }: { nanos: number }) {
   return <span title={exactDollars(nanos)}>{dollars(nanos)}</span>;
+}
+
+/** The model of a call. Without a name, the call was refused before we knew the model. */
+export function Called(props: { me: Me; provider: string | null; model: string | null }) {
+  const { me, provider, model } = props;
+  if (model) return <code>{`${provider}/${model}`}</code>;
+  if (!provider) return "Unknown provider";
+  return `${me.providers.find((each) => each.id === provider)?.name ?? provider}, model not known`;
 }
 
 export function Notice({ kind, children }: { kind: "info" | "warn" | "bad"; children: ReactNode }) {
