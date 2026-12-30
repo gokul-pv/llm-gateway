@@ -55,8 +55,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
+### Changed
+
+- A new look for the web page, with its own sign-in page, fonts from our own address, and the pages grouped under Dashboard, Keys and Models. "Overview" is now "Usage", and "Models" is "Prices"; old addresses still work.
+
 ### Fixed
 
+- On a phone, the page Backups was wider than the screen once there was a backup.
 - An answer that the gateway cannot read is an error now. It went to the app as it was, and could contain the provider key.
 - The gateway no longer writes full addresses into its log, and no error repeats a strange name.
 - A clear message when OpenRouter does not know a model, or when no seller supports every field of a call.

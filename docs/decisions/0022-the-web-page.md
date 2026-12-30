@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-29
 - **Decided by:** Agent (Claude), open to challenge by the owner. The owner chose the calm style and that users can name any model
-- **Status:** Accepted; built and tested in a real browser, with a pretend GitHub and pretend providers
+- **Status:** Accepted; built and tested in a real browser, with a pretend GitHub and pretend providers. [Decision 23](0023-the-look-of-the-page.md) replaces the look, not the protection
 
 [Decision 9](0009-react-frontend.md) chose React and Vite. This one is about how the page is served and protected.
 
