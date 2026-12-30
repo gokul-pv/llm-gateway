@@ -140,9 +140,42 @@ export function Table({ label, children }: { label: string; children: ReactNode 
 }
 
 const DAY = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" });
+const PRECISE = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" } as const;
 const TIME = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 export const day = (iso: string) => DAY.format(new Date(iso));
 export const time = (iso: string) => TIME.format(new Date(iso));
+/** To the second. The year only if it is not this one. */
+export function precise(iso: string): string {
+  const at = new Date(iso);
+  const old = at.getFullYear() !== new Date().getFullYear();
+  return at.toLocaleString("en", old ? { ...PRECISE, year: "numeric" } : PRECISE);
+}
 export const count = (value: number) => value.toLocaleString("en");
 export const plural = (value: number, one: string, many = `${one}s`) =>
   `${count(value)} ${value === 1 ? one : many}`;
+
+export const delay = (ms: number | null) =>
+  ms === null ? "–" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+
+const MEANING: Record<number, string> = {
+  400: "The request had a mistake.",
+  402: "The cap was reached, or the account at the provider has no credit left.",
+  404: "The model or its provider key was not found.",
+  408: "The app sent its request too slowly.",
+  409: "The provider key was changed at that moment.",
+  413: "The request was too large.",
+  415: "The app did not send JSON.",
+  424: "The provider did not accept your stored key.",
+  429: "Too many calls at once, here or at the provider.",
+  499: "The app left before the answer was complete.",
+  500: "A mistake inside the gateway.",
+  502: "The provider failed or gave no proper answer.",
+  503: "The provider, or the gateway's database, was not available.",
+  504: "The provider did not answer in time.",
+};
+
+/** Why a call did not go well. */
+export function meaning(status: number | null): string {
+  if (status === null) return "The gateway stopped in the middle of the call. It is charged in full.";
+  return MEANING[status] ?? "The provider refused the call.";
+}

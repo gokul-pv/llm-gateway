@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type GatewayKey, type Me, type ProviderKey, type Usage, useLoad } from "../api";
 import { exactDollars } from "../money";
-import { Money, Show, Table, count, plural } from "../parts";
+import { Money, Show, Table, count, delay, meaning, plural } from "../parts";
 import { Cap } from "./Cap";
 import { DayChart } from "./DayChart";
 
@@ -91,23 +91,6 @@ function Caps({ me, keys }: { me: Me; keys: ProviderKey[] }) {
     </section>
   );
 }
-
-const MEANING: Record<number, string> = {
-  400: "The request had a mistake.",
-  402: "The cap was reached, or the account at the provider has no credit left.",
-  404: "The model or its provider key was not found.",
-  408: "The app sent its request too slowly.",
-  409: "The provider key was changed at that moment.",
-  413: "The request was too large.",
-  415: "The app did not send JSON.",
-  424: "The provider did not accept your stored key.",
-  429: "Too many calls at once, here or at the provider.",
-  499: "The app left before the answer was complete.",
-  500: "A mistake inside the gateway.",
-  502: "The provider failed or gave no proper answer.",
-  503: "The provider, or the gateway's database, was not available.",
-  504: "The provider did not answer in time.",
-};
 
 function Numbers({ me, usage }: { me: Me; usage: Usage }) {
   const { total } = usage;
@@ -235,14 +218,14 @@ function Numbers({ me, usage }: { me: Me; usage: Usage }) {
                   <th scope="row">
                     <span className="status">{each.status}</span>
                   </th>
-                  <td>{MEANING[each.status ?? 0] ?? "The provider refused the call."}</td>
+                  <td>{meaning(each.status)}</td>
                   <td className="number">{count(each.calls)}</td>
                 </tr>
               ))}
               {unfinished > 0 && (
                 <tr>
                   <th scope="row">none</th>
-                  <td>The gateway stopped in the middle of the call. It is charged in full.</td>
+                  <td>{meaning(null)}</td>
                   <td className="number">{count(unfinished)}</td>
                 </tr>
               )}
@@ -253,6 +236,3 @@ function Numbers({ me, usage }: { me: Me; usage: Usage }) {
     </>
   );
 }
-
-const delay = (ms: number | null) =>
-  ms === null ? "–" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;

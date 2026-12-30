@@ -16,6 +16,7 @@
   --accent: light-dark(#0b6b57, #5cc4a5);
   --on-accent: light-dark(#ffffff, #08201a);
   --soft: light-dark(#e8f3ef, #17302a);
+  --good: light-dark(#167a45, #5fcf8c);
   --warn: light-dark(#8a5a00, #f0bd5e);
   --warn-soft: light-dark(#fdf4e0, #32280f);
   --bad: light-dark(#b3261e, #ff9d94);
@@ -578,6 +579,35 @@ fieldset {
   max-width: 40rem;
 }
 
+.bar-of-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+
+.bar-of-filters label:not(.agree) {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.bar-of-filters select {
+  width: 15rem;
+  max-width: 100%;
+  font-weight: 400;
+}
+
+.bar-of-filters .agree {
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.pages {
+  justify-content: flex-end;
+}
+
 .ask {
   display: grid;
   gap: 0.625rem;
@@ -766,6 +796,33 @@ td.number {
   font-weight: 600;
   background: var(--bad-soft);
   border-radius: 0.25rem;
+}
+
+/* A dot and dark text: only trouble gets a colour behind it. */
+.fine::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  content: "";
+  background: var(--good);
+  border-radius: 50%;
+}
+
+.why {
+  min-width: 11rem;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.name {
+  min-width: 10rem;
+}
+
+.when {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .caps,

@@ -28,9 +28,15 @@ MINE = """
 SELECT count(*) AS calls, sum(charged_nanos)::bigint AS cost
 FROM calls JOIN gateway_keys g ON g.id = gateway_key_id WHERE g.name = 'my <b>app</b>'
 """
+MANY = """
+INSERT INTO calls (workspace_id, gateway_key_id, status, amount_nanos, charged_nanos, created_at)
+SELECT workspace_id, id, 404, 0, 0, now() - n * interval '1 second'
+FROM gateway_keys, generate_series(1, 60) n WHERE name = $1
+"""
 # Each page, and the link at the top that leads to it.
 PAGES = {
     "Usage": "Dashboard",
+    "Logs": "Dashboard",
     "Apps": "Keys",
     "Provider keys": "Keys",
     "Prices": "Models",
@@ -251,6 +257,18 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
     with pytest.raises(openai.APIStatusError, match="spending cap"):
         site.call(app, "openai/m")
 
+    # Each call has its row, the newest first, and a failed one says why.
+    ann.open("Logs")
+    rows = page.get_by_role("region", name="Calls").locator("tbody tr")
+    expect(rows).to_have_count(site.one(MINE)["calls"])
+    expect(rows.first).to_contain_text("402")
+    expect(rows.first).to_contain_text("The cap was reached")
+    page.get_by_label("Model").select_option("openai/brand-new")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("my <b>app</b>")
+    page.get_by_label("Errors only").check()
+    expect(page.get_by_text("No call fits these filters.")).to_be_visible()
+
     # Cancelling asks first.
     ann.open("Apps")
     ann.press("Cancel key of my <b>app</b>")
@@ -280,6 +298,8 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
     app = ben.make_app("a rather long name for an app that somebody uses every day")
     for model in ("openai/m", "groq/m"):
         site.call(app, model)
+    with pytest.raises(openai.NotFoundError):
+        site.call(app, "unknown/m")  # so that the pages show an error too
     page = ben.page
     ben.open("Backups")
     page.get_by_role("combobox", name="Model").fill("openai/m")
@@ -302,6 +322,27 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
             assert told == [], (name, width, scheme)
             wide = page.evaluate("document.documentElement.scrollWidth")
             assert wide <= width, f"{name} is {wide} wide"
+
+
+def test_older_and_newer_calls(somebody, site):
+    cat = somebody("cat")
+    cat.make_app("busy")
+    site.one(MANY, "busy")
+    cat.open("Logs")
+    rows = cat.page.get_by_role("region", name="Calls").locator("tbody tr")
+    newer, older = (cat.page.get_by_role("button", name=name) for name in ("Newer", "Older"))
+    expect(rows).to_have_count(50)
+    expect(newer).to_be_disabled()
+    older.focus()
+    cat.page.keyboard.press("Enter")
+    expect(rows).to_have_count(10)
+    expect(older).to_be_disabled()
+    newer.click()
+    expect(rows).to_have_count(50)
+    older.click()
+    expect(rows).to_have_count(10)
+    cat.page.get_by_label("App").select_option("busy")  # a filter begins with the newest again
+    expect(rows).to_have_count(50)
 
 
 def test_the_keyboard_is_enough(somebody):

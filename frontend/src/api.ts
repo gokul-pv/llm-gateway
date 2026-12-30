@@ -61,6 +61,22 @@ interface Sums {
   cost_nanos: number;
 }
 
+export interface LoggedCall {
+  id: string;
+  at: string;
+  app: string | null;
+  provider: string | null;
+  model: string | null;
+  status: number | null;
+  failed: boolean;
+  delay_ms: number | null;
+  total_ms: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost_nanos: number | null;
+  backup: boolean;
+}
+
 export interface Usage {
   first: string;
   last: string;

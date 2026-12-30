@@ -85,8 +85,9 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 4.8 | Choose backup providers for a model; see the audit log | Frontend | M | **Built and tested:** the page names the company that will receive the text, and the user must agree first |
 | 4.9 | Delete my account, from the page | Frontend | S | **Built and tested:** the page says what is lost, and asks once more |
 | 4.10 | New look, sign-in page and order of the pages ([decision 23](../decisions/0023-the-look-of-the-page.md)) | Frontend | M | **Built and tested:** the checks of 4.4 and 4.5 pass on every page, also on the sign-in page |
-| 4.11 | Logs: one row for each call; Usage by month, model and app | Frontend | L | The recorded calls show the same numbers of tokens as Groq's own log |
-| 4.12 | Metrics by the minute, and rate limits | Frontend | L | The same calls give the same sums as Groq's own dashboard. A limit is drawn only where its time window fits |
+| 4.11 | Logs: one row for each call | Frontend | M | **Built and tested:** six recorded calls, replayed through the gateway, give the same rows and tokens as Groq's own log |
+| 4.12 | Usage by month, with the cost and tokens of each model and app | Frontend | M | The same six calls give the same sums as Groq's own page |
+| 4.13 | Metrics by the minute, and rate limits | Frontend | L | The same calls give the same sums as Groq's own dashboard. A limit is drawn only where its time window fits |
 
 ## M5. Ready for real load
 
@@ -129,7 +130,7 @@ the owner found several confusing. Each line is one pull request and starts wher
 | 4 | Failover: 3.7 |
 | 5 | Accounts: 1.7, 1.10, 1.11, 1.13. **Checkpoint 1:** a user added through the control API adds a free and a paid key and calls each pretend provider through the gateway |
 | 6 | Web page: 4.1 to 4.5, 4.7 to 4.9. **Checkpoint 2:** the whole path in a browser |
-| 7 | New pages: 4.10, then 4.11, then 4.12 |
+| 7 | New pages: 4.10, then 4.11, 4.12 and 4.13 |
 | 8 | Outside proof: 2.7, 3.6, 4.6. Needs the owner's provider keys and a person who has not seen the project |
 
 ## Later
