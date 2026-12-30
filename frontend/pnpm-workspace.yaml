@@ -1,4 +1,8 @@
 # The same care as for the Python packages: wait 7 days, and run nobody's code during an install.
 minimumReleaseAge: 10080 # minutes
+# Security repairs may come earlier, but only these exact versions, after reading what changed.
+minimumReleaseAgeExclude:
+  - minimatch@11.0.25 # GHSA-p9q2-3w37-w9wr
+  - "@isaacs/nonrecursive-glob-match@1.1.13" # needed by it
 ignoreScripts: true
 savePrefix: ""
