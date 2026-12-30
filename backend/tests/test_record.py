@@ -29,13 +29,14 @@ def run(monkeypatch, tmp_path, capsys) -> Iterator[Run]:
     with running_app("backend.tests.pretend_recorded:app") as url:
 
         def go(
-            way: str = "good", says: str = "yes", provider: str = "gemini"
+            way: str = "good", says: str = "yes", provider: str = "gemini", waits: tuple = ()
         ) -> tuple[int, str, list[dict]]:
             real: Any = PROVIDERS[provider]
             monkeypatch.setitem(PROVIDERS, provider, replace(real, address=f"{url}/{way}/v1"))
             quick = replace(record.SOURCES[provider], pause=0)
             monkeypatch.setitem(record.SOURCES, provider, quick)
             monkeypatch.setattr(record, "FOLDER", tmp_path)
+            monkeypatch.setattr(record, "WAITS", waits)
             monkeypatch.setattr("builtins.input", lambda _: says)
             monkeypatch.setattr("getpass.getpass", lambda _: KEY)
             code = record.main([provider])
@@ -257,12 +258,42 @@ def test_a_recording_is_still_json(run, tmp_path, provider):
 
 @pytest.mark.parametrize(
     ("way", "provider", "says"),
-    [("gone", "nvidia", "end of life"), ("overloaded", "openrouter", "Too busy.")],
+    [
+        ("gone", "nvidia", "end of life"),
+        ("overloaded", "openrouter", "Too busy."),
+        ("privacy", "openrouter", "data policy"),
+    ],
 )
 def test_the_owner_sees_why_a_provider_refused(run, way, provider, says):
     code, printed, seen = run(way, provider=provider)
     assert (code, len(seen)) == (1, 1)
     assert says in printed
+
+
+def test_openrouters_model_does_not_know_the_effort():
+    """OpenRouter refuses a call if the seller does not list one of its fields."""
+    assert not any("reasoning_effort" in c.body for c in record.SOURCES["openrouter"].calls)
+    assert all("reasoning_effort" in c.body for c in record.SOURCES["groq"].calls)
+
+
+def test_an_overloaded_model_is_asked_again(run, tmp_path):
+    code, printed, seen = run("busy", provider="openrouter", waits=(0, 0, 0))
+    assert code == 0, printed
+    assert printed.count("asking again") == 2
+    assert len(seen) == len(record.SOURCES["openrouter"].calls) + 2
+    assert "error_429.body" not in files(tmp_path)
+
+
+def test_a_model_that_stays_overloaded_ends_the_run(run):
+    code, printed, seen = run("overloaded", provider="openrouter", waits=(0, 0, 0))
+    assert (code, len(seen)) == (1, 4)
+    assert "Too busy." in printed
+
+
+def test_a_long_limit_is_not_waited_for(run):
+    """Our pretend limit lasts 30 seconds."""
+    code, _, seen = run("limit", waits=(1,))
+    assert (code, len(seen)) == (1, 3)
 
 
 def test_what_a_provider_refuses_is_not_recorded():

@@ -51,7 +51,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Delete an account with everything in it. Only a random number and the time stay.
 - Limits on running calls, changes in a day and sign-ins.
 - A test of the whole path of a new user, with every provider.
-- Recorded real answers of NVIDIA, Groq and W&B Inference are replayed as tests.
+- Recorded real answers of NVIDIA, Groq, OpenRouter and W&B Inference are replayed as tests.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 - A page with every call, the newest first: model, app, status, times, tokens, cost, and what went wrong. It can show one model, one app or only errors.
@@ -67,6 +67,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - On a phone, the page Backups was wider than the screen once there was a backup.
 - An answer that the gateway cannot read is an error now. It went to the app as it was, and could contain the provider key.
 - The gateway no longer writes full addresses into its log, and no error repeats a strange name.
+- A clear message when OpenRouter does not know a model, or when no seller supports every field of a call.
 - The command that records answers kept some of them in a form that is not JSON, and then stopped.
 - A stream that fails before its first piece is a proper error now, and not a stream that breaks.
 - Tests wait until Postgres accepts work, not only until its port is open.

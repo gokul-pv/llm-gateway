@@ -39,13 +39,18 @@ PRIVATE = {
     "account": rb"[\w.-]+@[\w.-]+\.gserviceaccount\.com",
     # A time, for example. A word in its place would not be JSON any more.
     "number": rb'(?:(?<=":)|(?<=": ))\d{10,}(?=\s*[,}\]])',
+    # The other providers name an answer, a request, an organization or a user like this.
+    # Before the numbers, because they are a part of it.
+    "id": rb"\b(?:chatcmpl|cmpl|gen|req|org|user|proj)[-_](?=[\w-]*[0-9])[\w-]{6,}",
     "long number": rb"(?<![\w.])\d{10,}(?![\w.])",
     "answer id": rb'(?<="responseId": ")[^"]+|(?<="responseId":")[^"]+',
-    # The other providers name an answer, a request, an organization or a user like this.
-    "id": rb"\b(?:chatcmpl|cmpl|gen|req|org|user|proj)[-_](?=[\w-]*[0-9])[\w-]{6,}",
     "long id": rb"(?i)(?<![0-9a-z])[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}\b",
     "continuation token": rb'(?<="continuationToken": ")[^"]+|(?<="continuationToken":")[^"]+',
 }
+
+
+# Seconds before we ask an overloaded model again. Free models are often busy for a moment.
+WAITS = (15, 30, 60)
 
 
 class Stop(Exception):
@@ -247,16 +252,18 @@ FOR_ALL: dict[str, tuple[dict, dict]] = {
 }
 
 
-def effort(provider: str) -> str:
-    """The lowest that the model for these recordings knows."""
-    return "medium" if provider == "nvidia" else "low"
+def effort(provider: str) -> dict[str, str | None]:
+    """The lowest that the model for the recordings knows. OpenRouter's does not know the field."""
+    if provider == "openrouter":
+        return {"reasoning_effort": None}  # the same as leaving it out
+    return {"reasoning_effort": "medium" if provider == "nvidia" else "low"}
 
 
 def through_the_gateway(provider: str, model: str) -> list[Call]:
     """Each body is exactly what the gateway would send for this provider."""
     speaks, calls = PROVIDERS[provider], []
     for name, (request, more) in FOR_ALL.items():
-        request = request | {"model": f"{provider}/any", "reasoning_effort": effort(provider)}
+        request = request | {"model": f"{provider}/any"} | effort(provider)
         request |= {"stream": more.get("stream", False)}
         question = read_request(json.dumps(request).encode())
         named = "does-not-exist" if name == "unknown_model" else model
@@ -289,9 +296,10 @@ SOURCES = {
 # It has to know reasoning_effort: https://build.nvidia.com/nim/nemotron-3-ultra-550b-a55b/apireference
 # (checked 2026-12-30). NVIDIA switches older models off, then every call gets status 410.
 NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
-# Free, and its seller lists every field that we send. We only accept such sellers, so another free
-# model can refuse every call: https://openrouter.ai/api/v1/models (checked 2026-12-30).
-OPENROUTER_MODEL = "particle-ai/particle-1:free"
+# Free, and the owner's choice, because two others were overloaded. We only accept sellers that list
+# every field we send. This one does not list "stop" and "parallel_tool_calls", so OpenRouter should
+# refuse those two calls: https://openrouter.ai/api/v1/models (checked 2026-12-30).
+OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 # Model, pause and page of keys. Groq publishes 10 free calls a minute, OpenRouter 20 (checked
 # 2026-12-29). For the other two we found no official number.
 for provider, model, pause, keys in (
@@ -314,7 +322,7 @@ def go_on(call: Call, answer: bytes, provider: str) -> Call:
         ]
     except (ValueError, LookupError, TypeError):
         raise Stop(NO_CALL) from None
-    request = ASK_ONE_CITY | {"model": f"{provider}/any", "reasoning_effort": effort(provider)}
+    request: dict = ASK_ONE_CITY | {"model": f"{provider}/any"} | effort(provider)
     request["messages"] = [*request["messages"], said, *results]
     try:
         question = read_request(json.dumps(request).encode())
@@ -417,6 +425,13 @@ def record(source: Source, key: str, calls: list[Call], done: list[Recording]) -
                 else:
                     call = go_on(call, answer, source.provider)
             found = send(client, source, key, call)
+            for wait in WAITS:
+                asked_for = found.headers.get("retry-after", "")
+                if found.status != 429 or (asked_for.isdigit() and int(asked_for) > max(WAITS)):
+                    break
+                print(f"  {call.name}: busy, asking again in {wait} seconds")
+                time.sleep(wait)
+                found = send(client, source, key, call)
             if found.status not in (200, call.status) and not about_the_request(found):
                 # A real error is worth keeping too, but not under the name of this call.
                 done.append(replace(found, call=replace(call, name=f"error_{found.status}")))
@@ -437,6 +452,8 @@ def about_the_request(found: Recording) -> bool:
     """The provider refused this body, so the next one can still work. With a wrong key, or in a
     country without the free tier, Google answers 400 too, but then no call can work."""
     if b"API_KEY_INVALID" in found.body or b"FAILED_PRECONDITION" in found.body:
+        return False
+    if b"data policy" in found.body:  # the privacy settings of the OpenRouter account
         return False
     # OpenRouter answers 404 if no seller supports all fields.
     return found.status in (400, 404, 422)

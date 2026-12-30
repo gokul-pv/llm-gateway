@@ -1,0 +1,44 @@
+data: {"id":"removed","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":"Need"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" to"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" call"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" function"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" twice"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":"?"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" Probably"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" call"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":" twice"},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"reasoning":"."},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call-removed","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\""}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"city"}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\":\""}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"K"}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ö"}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ln"}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"}"}}]},"finish_reason":null,"logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":""}}]},"finish_reason":"tool_calls","logprobs":null}],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk"}
+
+data: {"id":"removed","choices":[],"created":0,"model":"openai/gpt-oss-20b","object":"chat.completion.chunk","usage":{"prompt_tokens":144,"completion_tokens":35,"total_tokens":179,"prompt_tokens_details":{"cached_tokens":128},"completion_tokens_details":{"reasoning_tokens":24}}}
+
+data: [DONE]
+

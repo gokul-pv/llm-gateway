@@ -1,0 +1,173 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Invent a journey by train that starts in Köln. Fill in only s1 and s2."
+        }
+      ],
+      "response_format": {
+        "type": "json_schema",
+        "json_schema": {
+          "name": "journey",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "s1": {
+                "$ref": "#/$defs/station"
+              },
+              "s2": {
+                "$ref": "#/$defs/station"
+              },
+              "s3": {
+                "$ref": "#/$defs/station"
+              },
+              "s4": {
+                "$ref": "#/$defs/station"
+              },
+              "s5": {
+                "$ref": "#/$defs/station"
+              },
+              "s6": {
+                "$ref": "#/$defs/station"
+              },
+              "s7": {
+                "$ref": "#/$defs/station"
+              },
+              "s8": {
+                "$ref": "#/$defs/station"
+              },
+              "s9": {
+                "$ref": "#/$defs/station"
+              },
+              "s10": {
+                "$ref": "#/$defs/station"
+              },
+              "s11": {
+                "$ref": "#/$defs/station"
+              },
+              "s12": {
+                "$ref": "#/$defs/station"
+              },
+              "s13": {
+                "$ref": "#/$defs/station"
+              },
+              "s14": {
+                "$ref": "#/$defs/station"
+              },
+              "s15": {
+                "$ref": "#/$defs/station"
+              },
+              "s16": {
+                "$ref": "#/$defs/station"
+              },
+              "s17": {
+                "$ref": "#/$defs/station"
+              },
+              "s18": {
+                "$ref": "#/$defs/station"
+              },
+              "s19": {
+                "$ref": "#/$defs/station"
+              },
+              "s20": {
+                "$ref": "#/$defs/station"
+              },
+              "s21": {
+                "$ref": "#/$defs/station"
+              },
+              "s22": {
+                "$ref": "#/$defs/station"
+              },
+              "s23": {
+                "$ref": "#/$defs/station"
+              },
+              "s24": {
+                "$ref": "#/$defs/station"
+              },
+              "s25": {
+                "$ref": "#/$defs/station"
+              }
+            },
+            "required": [
+              "s1"
+            ],
+            "$defs": {
+              "station": {
+                "type": "object",
+                "description": "One station of a journey by train, as printed on the ticket",
+                "properties": {
+                  "city": {
+                    "type": "string",
+                    "description": "Name of the city, for example Köln"
+                  },
+                  "arrival": {
+                    "type": "string",
+                    "description": "Time of the arrival, as HH:MM"
+                  },
+                  "departure": {
+                    "type": "string",
+                    "description": "Time of the departure, as HH:MM"
+                  },
+                  "platform": {
+                    "type": "integer",
+                    "description": "Number of the platform"
+                  }
+                },
+                "required": [
+                  "city"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "max_tokens": 3000,
+      "service_tier": "default",
+      "plugins": [
+        {
+          "id": "web",
+          "enabled": false
+        }
+      ],
+      "provider": {
+        "require_parameters": true,
+        "max_price": {
+          "prompt": "0.000000000",
+          "completion": "0.000000000",
+          "request": "0"
+        }
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "headers_left_out": [
+    "access-control-allow-origin",
+    "access-control-expose-headers",
+    "alt-svc",
+    "cf-ray",
+    "connection",
+    "date",
+    "permissions-policy",
+    "referrer-policy",
+    "server",
+    "strict-transport-security",
+    "transfer-encoding",
+    "x-content-type-options",
+    "x-generation-id",
+    "x-openrouter-release"
+  ],
+  "removed": {
+    "number": 1,
+    "long number": 1,
+    "id": 1
+  }
+}

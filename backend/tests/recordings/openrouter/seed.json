@@ -1,0 +1,58 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Say hello."
+        }
+      ],
+      "seed": 7,
+      "max_tokens": 3000,
+      "service_tier": "default",
+      "plugins": [
+        {
+          "id": "web",
+          "enabled": false
+        }
+      ],
+      "provider": {
+        "require_parameters": true,
+        "max_price": {
+          "prompt": "0.000000000",
+          "completion": "0.000000000",
+          "request": "0"
+        }
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "headers_left_out": [
+    "access-control-allow-origin",
+    "access-control-expose-headers",
+    "alt-svc",
+    "cf-ray",
+    "connection",
+    "date",
+    "permissions-policy",
+    "referrer-policy",
+    "server",
+    "strict-transport-security",
+    "transfer-encoding",
+    "x-content-type-options",
+    "x-generation-id",
+    "x-openrouter-release"
+  ],
+  "removed": {
+    "number": 1,
+    "long number": 1,
+    "id": 1
+  }
+}

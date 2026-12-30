@@ -1,0 +1,41 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "does-not-exist",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_completion_tokens": 3000,
+      "service_tier": "on_demand"
+    }
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "headers_left_out": [
+    "alt-svc",
+    "cache-control",
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "content-length",
+    "date",
+    "nel",
+    "report-to",
+    "server",
+    "strict-transport-security",
+    "vary",
+    "via",
+    "x-groq-region",
+    "x-request-id"
+  ],
+  "removed": {}
+}

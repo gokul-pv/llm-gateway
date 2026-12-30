@@ -153,7 +153,9 @@ def test_a_failed_call_is_charged_in_full_and_recorded(world, body, status):
 def test_a_refusal_that_the_provider_does_not_bill_costs_nothing(world, provider, answered, free):
     customer = world.customer(provider=provider)
     body = says(answered) | {"model": f"{provider}/says"}
-    assert post(world, customer.gateway_key, body).status_code >= 400
+    # Two of them would mislead the app, so it gets 424.
+    expected = 424 if answered in (401, 307) else answered
+    assert post(world, customer.gateway_key, body).status_code == expected
     found = record(world, customer)
     assert found["amount_nanos"] > 0
     assert found["charged_nanos"] == (0 if free else found["amount_nanos"])

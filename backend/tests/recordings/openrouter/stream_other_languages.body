@@ -1,0 +1,164 @@
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"The","reasoning_details":[{"type":"reasoning.text","text":"The","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" user wants one sentence","reasoning_details":[{"type":"reasoning.text","text":" user wants one sentence","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" about fog in German","reasoning_details":[{"type":"reasoning.text","text":" about fog in German","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" and one in Japanese","reasoning_details":[{"type":"reasoning.text","text":" and one in Japanese","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":", each","reasoning_details":[{"type":"reasoning.text","text":", each","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" with an emoji","reasoning_details":[{"type":"reasoning.text","text":" with an emoji","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":".\n\n German","reasoning_details":[{"type":"reasoning.text","text":".\n\n German","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" sentence about","reasoning_details":[{"type":"reasoning.text","text":" sentence about","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" fog:\n \"","reasoning_details":[{"type":"reasoning.text","text":" fog:\n \"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Es ist","reasoning_details":[{"type":"reasoning.text","text":"Es ist","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" heute","reasoning_details":[{"type":"reasoning.text","text":" heute","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Morgen sehr nebl","reasoning_details":[{"type":"reasoning.text","text":" Morgen sehr nebl","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"ig.\" or \"","reasoning_details":[{"type":"reasoning.text","text":"ig.\" or \"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"Der Neb","reasoning_details":[{"type":"reasoning.text","text":"Der Neb","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"el hängt","reasoning_details":[{"type":"reasoning.text","text":"el hängt","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" tief","reasoning_details":[{"type":"reasoning.text","text":" tief","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" über der Stadt.\"","reasoning_details":[{"type":"reasoning.text","text":" über der Stadt.\"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Let","reasoning_details":[{"type":"reasoning.text","text":" Let","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"'s keep","reasoning_details":[{"type":"reasoning.text","text":"'s keep","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" it simple. \"","reasoning_details":[{"type":"reasoning.text","text":" it simple. \"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"He","reasoning_details":[{"type":"reasoning.text","text":"He","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"ute Morgen","reasoning_details":[{"type":"reasoning.text","text":"ute Morgen","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" ist es","reasoning_details":[{"type":"reasoning.text","text":" ist es","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" sehr neblig","reasoning_details":[{"type":"reasoning.text","text":" sehr neblig","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":". 🌫","reasoning_details":[{"type":"reasoning.text","text":". 🌫","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"️\"","reasoning_details":[{"type":"reasoning.text","text":"️\"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\n\n Japanese sentence about fog","reasoning_details":[{"type":"reasoning.text","text":"\n\n Japanese sentence about fog","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":":\n \"今","reasoning_details":[{"type":"reasoning.text","text":":\n \"今","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"朝はと","reasoning_details":[{"type":"reasoning.text","text":"朝はと","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"ても","reasoning_details":[{"type":"reasoning.text","text":"ても","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"霧が深","reasoning_details":[{"type":"reasoning.text","text":"霧が深","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"い","reasoning_details":[{"type":"reasoning.text","text":"い","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"です。\" or","reasoning_details":[{"type":"reasoning.text","text":"です。\" or","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" \"霧が","reasoning_details":[{"type":"reasoning.text","text":" \"霧が","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"か","reasoning_details":[{"type":"reasoning.text","text":"か","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"かっています。","reasoning_details":[{"type":"reasoning.text","text":"かっています。","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\"","reasoning_details":[{"type":"reasoning.text","text":"\"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Let's do","reasoning_details":[{"type":"reasoning.text","text":" Let's do","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":": \"今朝","reasoning_details":[{"type":"reasoning.text","text":": \"今朝","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"はとても","reasoning_details":[{"type":"reasoning.text","text":"はとても","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"霧が","reasoning_details":[{"type":"reasoning.text","text":"霧が","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"か","reasoning_details":[{"type":"reasoning.text","text":"か","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"かっています。","reasoning_details":[{"type":"reasoning.text","text":"かっています。","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"🌫","reasoning_details":[{"type":"reasoning.text","text":"🌫","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"️\"","reasoning_details":[{"type":"reasoning.text","text":"️\"","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" or \"朝","reasoning_details":[{"type":"reasoning.text","text":" or \"朝","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"は","reasoning_details":[{"type":"reasoning.text","text":"は","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"霧が深","reasoning_details":[{"type":"reasoning.text","text":"霧が深","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"いです。","reasoning_details":[{"type":"reasoning.text","text":"いです。","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"🌫","reasoning_details":[{"type":"reasoning.text","text":"🌫","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"️\"\n\n Let","reasoning_details":[{"type":"reasoning.text","text":"️\"\n\n Let","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"'s format clearly,","reasoning_details":[{"type":"reasoning.text","text":"'s format clearly,","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" maybe separate","reasoning_details":[{"type":"reasoning.text","text":" maybe separate","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" lines.","reasoning_details":[{"type":"reasoning.text","text":" lines.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\n\n German: Der","reasoning_details":[{"type":"reasoning.text","text":"\n\n German: Der","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Nebel hängt","reasoning_details":[{"type":"reasoning.text","text":" Nebel hängt","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" tief über der Stadt","reasoning_details":[{"type":"reasoning.text","text":" tief über der Stadt","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":". 🌫","reasoning_details":[{"type":"reasoning.text","text":". 🌫","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"️","reasoning_details":[{"type":"reasoning.text","text":"️","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\n Japanese: 今","reasoning_details":[{"type":"reasoning.text","text":"\n Japanese: 今","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"朝はと","reasoning_details":[{"type":"reasoning.text","text":"朝はと","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"ても霧が","reasoning_details":[{"type":"reasoning.text","text":"ても霧が","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"深いです。","reasoning_details":[{"type":"reasoning.text","text":"深いです。","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"🌫","reasoning_details":[{"type":"reasoning.text","text":"🌫","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"️","reasoning_details":[{"type":"reasoning.text","text":"️","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"\n\n Make sure each has","reasoning_details":[{"type":"reasoning.text","text":"\n\n Make sure each has","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" an emoji.","reasoning_details":[{"type":"reasoning.text","text":" an emoji.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" I'll provide both","reasoning_details":[{"type":"reasoning.text","text":" I'll provide both","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":".","reasoning_details":[{"type":"reasoning.text","text":".","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"Der Nebel","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":" hängt tief über der","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":" Stadt.","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":" 🌫️","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"  \n今朝","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"はとても","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"霧が深い","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"です。","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"🌫","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"️","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"stop","native_finish_reason":"stop"}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"nvidia/nemotron-3.5-super-vl:free","provider":"Nvidia","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"stop","native_finish_reason":"stop"}],"usage":{"prompt_tokens":33,"completion_tokens":246,"total_tokens":279,"cost":0,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0,"upstream_inference_prompt_cost":0,"upstream_inference_completions_cost":0},"completion_tokens_details":{"reasoning_tokens":208,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+
