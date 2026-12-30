@@ -58,7 +58,9 @@ twice, and a free key that is removed at the last moment. The product was right,
 - A failed call to a free key has no model's name if we have no price for that model.
 - The status is what the app got. A caller who left has 499, which is not an official status. In a
   stream, the app has already seen 200 when the record says 502.
-- The delay runs until the answer is ready, or until the first piece of a stream.
+- The delay runs until the answer is ready, or until the first piece of a stream. Since database change 0015 a
+  second number says when the last piece was sent. Older calls do not have it. After a switch to a backup, both
+  begin when the app asked, so they include the first try.
 - Undoing database change 0006 deletes the records of refused calls, and of free calls whose key never had a cap.
 
 ## What would change our mind

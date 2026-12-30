@@ -78,9 +78,8 @@ class Call:
     limits: Limits = NOT_SAID
     answered: float | None = None  # when the first piece of a stream was ready
 
-    def delay_ms(self) -> int:
-        """Until the app could get the answer, or the first piece of a stream."""
-        return round(((self.answered or time.monotonic()) - self.began) * 1000)
+    def ms(self, until: float) -> int:
+        return round((until - self.began) * 1000)
 
     async def reserve(self, provider_key: UUID, price: Price, most: int) -> bool:
         """False if it does not fit under the cap. Without this, nothing may be sent."""
@@ -112,7 +111,10 @@ class Call:
             if usage.cost:  # the bill can hold something that is not a token
                 billed = (usage.cost * NANOS).to_integral_value(ROUND_UP)
                 cost = max(cost, int(billed))
-        result = Result(status, self.delay_ms(), cost, limits=self.limits)
+        now = time.monotonic()
+        # Until the app could get the answer, or the first piece of a stream; and until the end.
+        delay, total = self.ms(self.answered or now), self.ms(now)
+        result = Result(status, delay, cost, limits=self.limits, total_ms=total)
         if status == 200 or self.answered:  # so the provider knows this model
             result.model = self.model
         if usage:
@@ -127,5 +129,6 @@ class Call:
     async def refused(self, status: int) -> None:
         """Nothing was sent, so there is no cost. A call that was sent has its record already."""
         if not self.id:
+            delay = self.ms(time.monotonic())
             model = self.model if self.price else None  # at the cap, so we have a price for it
-            await self.ledger.refused(self.app, self.provider, model, status, self.delay_ms())
+            await self.ledger.refused(self.app, self.provider, model, status, delay)

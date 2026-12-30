@@ -1,0 +1,71 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "openai/gpt-oss-20b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Use the tool: how is the weather in Köln?"
+        }
+      ],
+      "reasoning_effort": "low",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Current weather in one city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        }
+      ],
+      "max_completion_tokens": 3000,
+      "service_tier": "on_demand"
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json",
+    "x-ratelimit-limit-requests": "100",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "95",
+    "x-ratelimit-remaining-tokens": "7779",
+    "x-ratelimit-reset-requests": "1h12m0s",
+    "x-ratelimit-reset-tokens": "1.657s"
+  },
+  "headers_left_out": [
+    "alt-svc",
+    "cache-control",
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "content-length",
+    "date",
+    "nel",
+    "report-to",
+    "server",
+    "strict-transport-security",
+    "vary",
+    "via",
+    "x-groq-region",
+    "x-request-id"
+  ],
+  "removed": {
+    "long number": 1,
+    "id": 2
+  }
+}

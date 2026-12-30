@@ -54,6 +54,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Recorded real answers of NVIDIA, Groq and W&B Inference are replayed as tests.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
+- A page with every call, the newest first: model, app, status, times, tokens, cost, and what went wrong. It can show one model, one app or only errors.
+- The time until the last piece of an answer is stored for each new call.
 
 ### Changed
 

@@ -1,0 +1,54 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "openai/gpt-oss-20b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write one sentence about fog in German and one in Japanese, with an emoji."
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_completion_tokens": 3000,
+      "service_tier": "on_demand",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream",
+    "x-ratelimit-limit-requests": "100",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "96",
+    "x-ratelimit-remaining-tokens": "7891",
+    "x-ratelimit-reset-requests": "57m36s",
+    "x-ratelimit-reset-tokens": "817ms"
+  },
+  "headers_left_out": [
+    "alt-svc",
+    "cache-control",
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "date",
+    "nel",
+    "report-to",
+    "server",
+    "strict-transport-security",
+    "transfer-encoding",
+    "vary",
+    "via",
+    "x-groq-region",
+    "x-request-id"
+  ],
+  "removed": {
+    "long number": 74,
+    "id": 75
+  }
+}

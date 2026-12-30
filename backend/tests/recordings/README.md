@@ -68,6 +68,9 @@ quotes, such as the time of an answer, by `0`. On 2026-12-30 the command still w
 the six good answers of Groq and W&B Inference were not JSON. We put a `0` in its place, and removed one id. The names of the
 headers that we left out are listed, without their values.
 
+The owner sent Groq's three calls twice. The files of the second time end in `_second`, and were repaired in the same
+way. Groq's own page listed all six calls, so [`test_logs.py`](../test_logs.py) compares our list with it.
+
 Two values are encrypted by Google, so **we cannot read what is in them**:
 
 - **`thoughtSignature` is in these files.** Google calls it an encrypted form of the model's thoughts.
