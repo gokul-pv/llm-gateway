@@ -509,7 +509,18 @@ def test_the_form_sends_the_provider_that_it_shows(somebody, site):
     expect(rows.nth(1)).to_contain_text("10 of 100")
     dot = "each => getComputedStyle(each, '::before').content"  # the dot of a good call in the logs
     assert rows.nth(1).get_by_role("meter").evaluate(dot) == "none"
-    expect(rows.nth(2)).to_contain_text("The provider did not tell its limits.")
+    expect(rows.nth(2)).to_contain_text("OpenAI did not send its limits.")
+    published = person.page.get_by_role("region", name="What each provider publishes")
+    expect(published.get_by_role("row", name="NVIDIA")).to_contain_text("40 calls a minute")
+    expect(published.locator("tbody tr")).to_have_count(6)
+    expect(published.get_by_text("We have not looked this up.")).to_have_count(0)
+
+    # NVIDIA publishes no prices, and its models are listed all the same.
+    person.open("Prices")
+    person.page.get_by_label("Provider").first.select_option("nvidia")
+    models = person.page.get_by_role("region", name="Models").locator("tbody tr")
+    expect(models.first).to_contain_text("No price published")
+    expect(models).to_have_count(17)
 
 
 def test_a_login_that_ended_leads_to_the_start(somebody, site):

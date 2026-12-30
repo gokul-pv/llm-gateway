@@ -28,7 +28,75 @@ export function RateLimits({ me }: { me: Me }) {
         calls that did not go through the gateway. A limit for a minute is free again soon after. The
         busiest minute is our own count.
       </p>
+      <Published me={me} />
     </>
+  );
+}
+
+/** What the providers' own pages said on the day in the text below. */
+const PUBLISHED: Record<string, { says: string; address: string }> = {
+  openai: {
+    says: "Sends them with each answer. They depend on the model and on your usage tier.",
+    address: "https://platform.openai.com/settings/organization/limits",
+  },
+  gemini: {
+    says: "Shows them only in AI Studio.",
+    address: "https://aistudio.google.com/rate-limit",
+  },
+  nvidia: {
+    says: "Up to 40 calls a minute and 10,000 a day. Some models allow fewer.",
+    address: "https://build.nvidia.com/faq",
+  },
+  groq: {
+    says: "Sends them with each answer: calls for a day, tokens for a minute.",
+    address: "https://console.groq.com/settings/limits",
+  },
+  openrouter: {
+    says:
+      "Models whose name ends in “:free”: 20 calls a minute, and 50 a day. The 50 become 1,000 once you have " +
+      "bought 10 credits. It names no number for other models.",
+    address: "https://openrouter.ai/docs/api-reference/limits",
+  },
+  wandb: {
+    says: "Limits how many calls run at the same time, for each project and user. It names no number.",
+    address: "https://docs.coreweave.com/products/inference/serverless/usage-limits",
+  },
+};
+
+function Published({ me }: { me: Me }) {
+  return (
+    <section>
+      <h2>What each provider publishes</h2>
+      <Table label="What each provider publishes">
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th>Limits</th>
+          </tr>
+        </thead>
+        <tbody>
+          {me.providers.map((each) => {
+            const found = PUBLISHED[each.id];
+            return (
+              <tr key={each.id}>
+                <th scope="row">{each.name}</th>
+                <td>
+                  {found?.says ?? "We have not looked this up."}{" "}
+                  {found && (
+                    <a href={found.address} target="_blank" rel="noreferrer">
+                      {new URL(found.address).hostname}
+                    </a>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
+      <p className="help">
+        Read on 30 December 2026. These are general numbers, not yours: your account can have others.
+      </p>
+    </section>
   );
 }
 
@@ -57,16 +125,8 @@ function Models({ me, models }: { me: Me; models: ModelLimits[] }) {
             </th>
             {each.at === null ? (
               <td colSpan={3}>
-                {each.provider === "gemini" ? (
-                  <>
-                    Google shows its limits only{" "}
-                    <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noreferrer">
-                      in AI Studio
-                    </a>
-                  </>
-                ) : (
-                  "The provider did not tell its limits."
-                )}
+                {me.providers.find((of) => of.id === each.provider)?.name} did not send its limits. What it
+                publishes is below.
               </td>
             ) : (
               <>

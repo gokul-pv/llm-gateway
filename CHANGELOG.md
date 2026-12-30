@@ -60,6 +60,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - The page Metrics: calls by result, and calls and tokens of each model, for the last 30 minutes, 6 hours, 24 hours or 7 days.
 - The page shows who is signed in: photo, name, username and email from GitHub. Everybody has to sign in once more, and GitHub asks for one more permission.
 - A switch for light and dark. The page follows the system until somebody uses it.
+- The page Rate limits says what each provider publishes about its limits, because most of them send no numbers with an answer.
 
 ### Changed
 
@@ -68,6 +69,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Fixed
 
+- The models of NVIDIA are listed, on the page and for apps with a free key. They were missing because NVIDIA publishes no prices.
 - The bar of a cap no longer begins with a green dot.
 - On a phone, the page Backups was wider than the screen once there was a backup.
 - An answer that the gateway cannot read is an error now. It went to the app as it was, and could contain the provider key.

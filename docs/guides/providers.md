@@ -19,6 +19,10 @@ models: any model works that your key can use.
 **Providers switch old models off.** NVIDIA did that with `openai/gpt-oss-120b` on 3 September 2026, and answers
 [410](../../backend/tests/recordings/nvidia/error_410.body) since then. Your app gets that status too.
 
+**NVIDIA publishes no prices.** It bills nothing for tokens and limits the number of calls ([its FAQ](https://build.nvidia.com/faq),
+checked 2026-12-30). The page lists its 17 models for chat without a price. NVIDIA changes its list often:
+[the current one](https://integrate.api.nvidia.com/v1/models) also has models that are not for chat.
+
 **With a key marked free,** every model works at once. **With a paid key,** the gateway needs a price for
 the model, or the spending cap could not hold.
 
@@ -109,8 +113,12 @@ the most that the call could have cost ([sources](../decisions/0019-prices-month
 ## Rate limits
 
 With each call we keep what the provider says about its own limits. The page **Rate limits** shows the last
-numbers of each model, or that the provider said nothing within a day. OpenAI and Groq send them. Gemini did
-not in our recordings.
+numbers of each model, or that the provider said nothing within a day. Groq sends them, and OpenAI
+says that it does. Gemini, NVIDIA, OpenRouter and W&B Inference did not in our recordings, so below the numbers the page also
+says what each provider publishes:
+[NVIDIA](https://build.nvidia.com/faq), [OpenRouter](https://openrouter.ai/docs/api-reference/limits) and
+[W&B Inference](https://docs.coreweave.com/products/inference/serverless/usage-limits), checked 2026-12-30. Those are general
+numbers and not those of your account, so no bar is drawn from them.
 
 | Provider | Requests | Tokens |
 |---|---|---|
