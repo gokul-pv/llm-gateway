@@ -98,7 +98,7 @@ function NewKey({ me, made, close }: { me: Me; made: Created; close: () => void 
 
 client = OpenAI(base_url="${me.gateway_url}/v1", api_key="YOUR KEY")
 answer = client.chat.completions.create(
-    model="provider/model",  # copy a name on the page Models
+    model="provider/model",  # copy a name on the page Prices
     messages=[{"role": "user", "content": "Hello"}],
 )`;
   return (
