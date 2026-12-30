@@ -1,9 +1,10 @@
 # Rules for coding agents
 
 An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spending caps
-that hold. The product is in `backend/`: complete calls to an OpenAI-compatible provider, sign-in
-with GitHub, and an API to manage keys. All are tested only against pretend services. There is no
-web page yet. `experiments/` holds the tests behind the design, not product code.
+that hold. The product is in `backend/`: complete calls to OpenAI-compatible providers and to Gemini,
+sign-in with GitHub, and an API to manage keys. Each call is recorded with its cost, never its text. A
+key marked free has no cap. Gemini is tested with recorded real answers, the rest only against pretend
+services. There is no web page yet. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first
 
@@ -43,16 +44,16 @@ Write the least code that passes the task's check. No layer, setting or table fo
 need. Add an interface when the second implementation arrives. This never excuses a missing
 test, security control, clear error or audit entry.
 
-## Parallel sessions
+## How we work
 
-`docs/product/milestones.md` shows which tasks can run at the same time.
+One session at a time, in the order of `docs/product/milestones.md`. The owner decides if there are ever more.
 
-1. One session, one worktree, one branch, one task. Start from the latest `main`.
-2. Change only the files your task names. These belong to the coordinating session: `pyproject.toml`, `uv.lock`, `.github/`, `AGENTS.md`, `CHANGELOG.md` and `docs/product/`. Need a change there? Say so instead of making it.
+1. One branch for one theme. Start from the latest `main`, or from the branch before if that one waits for the owner.
+2. Change only what your task needs.
 3. Only one open branch at a time may add a database change.
-4. No load or speed test while another session is working. On a named Postgres server, run the cap tests only once at a time: together, two runs use up its connections, also for the owner's other programs.
-5. Start no new task while two branches wait for the owner's review, or while CI fails on `main`. A failure on `main` is repaired first, also when the next run passes by itself: an unreliable test hides real mistakes.
-6. One pull request holds one task, with its small fixes, documents and test evidence. More than about 400 lines of product code, without tests: split it, or say why not.
+4. No load or speed test while something else is running. On a named Postgres server, run the cap tests only once at a time: together, two runs use up its connections, also for the owner's other programs.
+5. Start no new task while CI fails on `main`, or while two branches wait for the owner, unless the owner says so. A failure on `main` is repaired first, also when the next run passes by itself: an unreliable test hides real mistakes.
+6. One pull request holds one theme, with its small fixes, documents and test evidence. More than about 400 lines of product code, without tests: split it, or say why not.
 7. Inside that pull request, make small commits. Each holds one logical step with its tests, and the checks pass after each one.
 8. Before you report, run what CI runs. Tests may run in groups, but `uv run pytest --collect-only` must pass for all of them together.
 9. End with the text for the pull request and a list of what you did **not** check. Name at most three places about keys, money or login that the owner should read, what could go wrong there, and one question the owner should be able to answer. The owner pushes, comments and merges.

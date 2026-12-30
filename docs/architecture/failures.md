@@ -19,13 +19,15 @@ A refused call is annoying. An uncapped one can cost real money.
 | Caller leaves mid-stream | Closes the provider call and charges the full reservation | - | Tested |
 | Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested, except the charge after 15 minutes (experiment) |
 | Postgres is down | Refuses all calls. The cap cannot be checked | 503 with "try again" | Tested |
+| Postgres fails **in the middle** of a call | Passes the answer on. The reservation stays and counts against the cap, and the log has the real cost | The answer | Tested |
+| The real cost is higher than the reservation | Charges all of it, also above the cap. The next call is refused | The answer | Tested |
 | Key service is down | Uses keys already in memory for up to 5 minutes, then refuses | Nothing, then 503 | Planned, M6. There is no key service before that |
 | Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
 | A provider key is removed, replaced or marked free while a call uses it | Finishes the call with the old key and charges it to the same budget | Nothing | Tested |
-| The stored key is marked free | Refuses, until task 2.11 | 400 `free_key_not_supported` | Tested |
+| A key marked free becomes paid at the moment a call starts | Sends nothing. A free call that is already running stays free | 409 `provider_key_changed`; the library tries again | Tested |
 | A model has no known price | Refuses it on a paid key | An error naming the model | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 
@@ -67,6 +69,7 @@ call that can never succeed gets a status that is not tried again:
 | 424 | Somebody has to repair something first: the stored provider key is rejected or cannot be read, or the provider gave an answer we do not understand, such as a redirect | No |
 | Other 4xx and 5xx from the provider | Passed on as they are, with `Retry-After` if it is a plain number of seconds | Depends on the status |
 | 408 | The request arrived too slowly. Nothing was sent to a provider | Yes |
+| 409 | The provider key was changed at this moment. Nothing was sent to a provider | Yes |
 | 500, 502, 503, 504 | A mistake in the gateway; no connection to the provider; no database; too slow | Yes |
 
 ## Redis

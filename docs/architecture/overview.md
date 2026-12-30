@@ -2,7 +2,7 @@
 
 **Status: the gateway makes a complete call to an OpenAI-compatible provider, tested with a
 pretend one, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
-log work in the control API. The web page and Anthropic are still a design.**
+log work in the control API. The web page is still a design.**
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,6 @@ flowchart LR
     C -->|encrypt only| K[Key service]
     G -->|decrypt only| K
     G --> O[OpenAI-compatible]
-    G --> N[Anthropic]
     G --> M[Gemini]
 ```
 
@@ -75,8 +74,8 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `provider_keys` | One per provider: encrypted key, last four characters, free or paid. A removed key keeps its row without the key, so its budget stays ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)) |
 | `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |
 | `fallbacks` | The backup a user chose for a model |
-| `budgets`, `reservations` | Cap, spent, reserved; one row per open call |
-| `calls` | App, provider, each try, time, model, tokens, cost, delay. **Never the prompt or the answer** |
+| `budgets` | Cap, spent and reserved, for each paid key |
+| `calls` | One row per call: app, provider, model, status, delay, tokens, reservation and cost ([decision 17](../decisions/0017-one-row-per-call.md)). **Never the prompt or the answer** |
 | `prices` | Price for a million tokens; later also the date from which it applies |
 | `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for gateway keys, provider keys and caps |
 

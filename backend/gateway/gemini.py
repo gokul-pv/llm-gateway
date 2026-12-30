@@ -331,11 +331,14 @@ async def from_gemini_stream(data: AsyncIterator[bytes], model: str) -> AsyncIte
 
     called = 0
     finish = counts = None
-    yield chunk({"role": "assistant", "content": ""})
+    started = False
     async for event in data:
         found = GeminiAnswer.model_validate_json(event)
         if found.error:
             return  # without [DONE], so the app gets an error
+        if not started:  # not earlier: the first piece ends the measured delay
+            started = True
+            yield chunk({"role": "assistant", "content": ""})
         if text := found.text:
             yield chunk({"content": text})
         for call in found.tool_calls:

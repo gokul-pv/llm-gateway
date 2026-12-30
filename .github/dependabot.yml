@@ -8,10 +8,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Poisoned releases are usually caught within days, so two weeks leave some room. This is longer
-    # than the 7 days in pyproject.toml, which hold whenever uv chooses versions.
+    # Poisoned releases are usually caught within hours or days. GitHub's own default is 3 days; the
+    # owner chose 7, the same as in pyproject.toml, which holds whenever uv chooses versions.
     cooldown:
-      default-days: 14
+      default-days: 7
     commit-message:
       prefix: "build"
     groups:
@@ -22,7 +22,7 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 14
+      default-days: 7
     commit-message:
       prefix: "ci"
     groups:

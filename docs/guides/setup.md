@@ -131,7 +131,9 @@ The routes are for the future page. Until then, a program can use them with your
 
 - Caps are whole nano-dollars, billionths of a dollar.
 - **A cap is a total for now.** It does not start again each month until task 3.9 is built.
-- **A key marked free cannot make calls yet** (task 2.11).
+- **Mark a key as free only if the provider can never charge for it.** Its calls have no spending cap and
+  need no price. The gateway records them at no cost and cannot notice a mistake: if the provider does charge,
+  nothing here stops it. If you are not sure, mark the key as paid.
 - Adding a removed provider again continues with the old spending.
 - If a key leaked, also cancel it at the provider. We can only forget it.
 

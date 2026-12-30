@@ -21,6 +21,7 @@ from backend.tests.customer import (
     gateway_settings,
     query,
 )
+from backend.tests.database import check_books
 from backend.tests.pretend_provider import TEXT
 from backend.tests.test_apps import DISCONNECT
 from experiments.common.processes import get_json, new_database, on_postgres, running_app
@@ -76,6 +77,7 @@ def running(database: str, limits: dict | None = None) -> Iterator[World]:
         settings["PRETEND_LIMITS"] = json.dumps(limits or {})
         with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
             yield World(database, provider, url)
+            check_books(database)
 
 
 @pytest.fixture(scope="module")
@@ -242,20 +244,13 @@ def test_a_key_moved_to_another_customer_is_not_used(world):
     assert len(world.seen()) == before
 
 
-@pytest.mark.parametrize(
-    ("change", "status", "code"),
-    [
-        ("encrypted_key = NULL", 404, "provider_key_missing"),
-        ("free = true", 400, "free_key_not_supported"),  # even with a budget from before
-    ],
-)
-def test_a_removed_or_free_key_is_not_used(world, change, status, code):
+def test_a_removed_key_is_not_used(world):
     customer = world.customer()
     before = len(world.seen())
-    sql = f"UPDATE provider_keys SET {change} WHERE id = $1"  # noqa: S608  from the list above
+    sql = "UPDATE provider_keys SET encrypted_key = NULL WHERE id = $1"
     query(world.database, sql, customer.provider_key)
     answer = post(world, customer.gateway_key)
-    assert (answer.status_code, answer.json()["error"]["code"]) == (status, code)
+    assert (answer.status_code, answer.json()["error"]["code"]) == (404, "provider_key_missing")
     assert len(world.seen()) == before
     found = budget(world.database, customer)
     assert (found["spent_nanos"], found["reserved_nanos"]) == (0, 0)
@@ -275,3 +270,5 @@ def test_nothing_is_sent_while_the_database_is_down(postgres_server):
             )
         assert problem.value.status_code == 503
         assert len(world.seen()) == 1
+        # The check of the books at the end needs the database again.
+        on_postgres(postgres_server, f"ALTER DATABASE {name} ALLOW_CONNECTIONS true")

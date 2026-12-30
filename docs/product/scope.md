@@ -11,7 +11,8 @@ keys encrypted, and stops paid calls **before** they pass a spending cap.
 ## What the first version (MVP) does
 
 1. **Sign in** with GitHub. Anyone with a GitHub account can.
-2. **Add a provider key:** OpenAI-compatible, Anthropic or Gemini.
+2. **Add a provider key:** OpenAI, Gemini, NVIDIA, Groq, OpenRouter or W&B Inference. An app can use any of
+   their models. So far, OpenAI and Gemini are built ([decision 18](../decisions/0018-providers-in-the-first-release.md)).
 3. **Mark it free or paid.** Free: the page shows its rate limits. Paid: the page
    also asks for a monthly spending cap. The owner chose a month because provider bills
    are usually monthly. Until task 3.9 is built, a cap is a total that never starts again.
@@ -31,7 +32,6 @@ them into the code.
 | Provider | Source |
 |---|---|
 | OpenAI | `x-ratelimit-*` response headers ([docs](https://developers.openai.com/api/docs/guides/rate-limits)) |
-| Anthropic | `anthropic-ratelimit-*` response headers ([docs](https://platform.claude.com/docs/en/api/rate-limits)) |
 | Gemini | Google points to AI Studio, and limits belong to a project, not a key ([docs](https://aistudio.google.com/docs/rate-limits)). The user types them in, and the page links to AI Studio |
 
 Before the first call there is nothing to show, so the page says "not known yet".
@@ -41,7 +41,8 @@ Before the first call there is nothing to show, so the page says "not known yet"
 
 - No voice or chat channels such as Slack. The project we studied has them; they are a different product.
 - No model hosting, training or prompt management.
-- No Anthropic or Gemini format **for apps**. Providers may speak any of the three; apps always use OpenAI's.
+- No Gemini or other format **for apps**. Apps always use OpenAI's.
+- No Anthropic, Cerebras or embeddings in the first version.
 - No images or audio at first. We cannot yet calculate a safe upper limit for their cost.
 - No answer caching at first. It risks showing one user's answer to another.
 - No teams at first. Each user has their own workspace.

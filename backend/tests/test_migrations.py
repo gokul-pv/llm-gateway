@@ -14,7 +14,7 @@ WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
            SELECT id, 'openai', '\\x00' FROM w RETURNING id, workspace_id),
      b AS (INSERT INTO budgets (provider_key_id, workspace_id, cap_nanos)
            SELECT id, workspace_id, 100 FROM p RETURNING provider_key_id, workspace_id),
-     r AS (INSERT INTO reservations (provider_key_id, workspace_id, amount_nanos)
+     r AS (INSERT INTO calls (provider_key_id, workspace_id, amount_nanos)
            SELECT provider_key_id, workspace_id, 10 FROM b),
      u AS (INSERT INTO users (workspace_id, github_id) SELECT id, 1 FROM w
            RETURNING id, workspace_id),
@@ -23,7 +23,9 @@ WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
      g AS (INSERT INTO gateway_keys (workspace_id, name, key_hash, cancelled_at)
            SELECT id, name, sha256(name::bytea), cancelled_at
            FROM w, (VALUES ('in use', NULL), ('cancelled', now())) v (name, cancelled_at)
-           RETURNING id)
+           RETURNING id, workspace_id),
+     c AS (INSERT INTO calls (workspace_id, gateway_key_id, amount_nanos, charged_nanos, status)
+           SELECT workspace_id, id, 0, 0, 400 FROM g)
 INSERT INTO audit_log (workspace_id, user_id, action, subject_id)
 SELECT u.workspace_id, u.id, 'gateway_key_created', g.id FROM u, g
 """
@@ -82,7 +84,7 @@ def test_deleting_a_workspace_deletes_everything_in_it(database_url):
         try:
             return await connection.fetchval(
                 "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
-                " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM reservations)"
+                " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM calls)"
                 " + (SELECT count(*) FROM users) + (SELECT count(*) FROM sessions)"
                 " + (SELECT count(*) FROM audit_log)"
             )
@@ -112,3 +114,14 @@ def test_undoing_a_change_keeps_the_costs_of_a_removed_key_and_not_the_key(datab
         "FROM provider_keys k JOIN budgets b ON b.provider_key_id = k.id"
     )
     assert query(database_url, sql) == {"encrypted_key": b"", "spent_nanos": 7}
+
+
+def test_undoing_a_change_keeps_every_call_that_has_a_cost(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    asyncio.run(run(database_url, FILL))
+    command.downgrade(settings, "0005")
+    left = query(database_url, "SELECT count(*) AS n, sum(amount_nanos) AS nanos FROM reservations")
+    assert left == {"n": 1, "nanos": 10}
+    command.upgrade(settings, "head")
+    assert query(database_url, "SELECT sum(amount_nanos) AS nanos FROM calls") == {"nanos": 10}

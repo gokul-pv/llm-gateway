@@ -38,10 +38,11 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | Changing data | Another website acting as the user | **Tested:** `SameSite` cookies and an origin check |
 | Denying an action | "I did not raise that cap" | **Tested** for gateway keys, provider keys and caps: an audit log that the programs' database user can add to but not change ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)). Someone who controls the control API can add false entries, but not remove any. An entry says that a cap changed, not to what |
 | Leaking data | One customer seeing another's data | **Tested:** `workspace_id` in every query of the control API. A test finds all routes, and one customer gets the same "not found" for another's things as for things that do not exist. **Planned:** database row rules as a second barrier (task 1.13) |
-| | Prompts in our database | We do not store them |
+| | Prompts in our database | **Tested:** a text planted in every place of a request that can hold one is not in the database. The name of an unknown model is not stored either |
 | | Prompts sent to a backup provider the user did not expect | No backup unless the user chose it; the page names the company first ([decision 11](../decisions/0011-failover.md)) |
 | Getting past a cap | Removing a provider key and adding it again, to start from zero | **Tested:** the budget stays when the key goes, and the programs' database user may not delete either. The same for going from paid to free and back ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)). **Open:** deleting the whole account and signing up again (task 1.11) |
-| | Marking a paid key as free, by mistake | We cannot notice it. Today no harm is done, because free keys cannot make calls. The page will say so (task 2.11) |
+| | Marking a paid key as free, by mistake | **We cannot notice or stop it.** The control API's answer and the [guide](../guides/setup.md#add-a-provider-key) say so; the page will too (task 4.1). A limit set at the provider is the only protection |
+| | Changing a key from free to paid while a call starts | **Tested:** the call waits for the change and is then refused ([decision 17](../decisions/0017-one-row-per-call.md)) |
 | Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | Limits on size, time, open calls and stored keys (task 1.10) |
 | Gaining rights | Using a route without signing in | **Tested:** every route needs a login unless it is listed as public. A test tries all routes. There are no roles yet |
 

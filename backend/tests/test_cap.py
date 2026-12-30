@@ -16,6 +16,7 @@ from alembic import command
 
 from backend.migrations.run import config
 from backend.tests.customer import Customer, add_customer, budget, gateway_settings
+from backend.tests.database import check_books
 from experiments.cap.targets import MAX_OUTPUT, PROMPT, Target
 from experiments.cap.test_cap import CAP, check, many, results
 from experiments.common.processes import free_port, get_json, running_app, start_app, stop
@@ -81,6 +82,7 @@ def test_the_bill_never_passes_the_cap(database_url, plan, together):
                 assert time.monotonic() < deadline, "a reservation was never settled"
                 time.sleep(0.05)
             assert found["bill"] <= after["spent_nanos"] <= CAP
+            check_books(database_url)
 
 
 def test_reservations_survive_a_killed_gateway(database_url):
@@ -108,6 +110,7 @@ def test_reservations_survive_a_killed_gateway(database_url):
         assert all(isinstance(b, httpx2.HTTPError) for b in broken), broken
         held = budget(database_url, target.customer)["reserved_nanos"]
         assert held > 0
+        check_books(database_url)
 
         second = start_app(GATEWAY, port, 1, **settings)
         try:
@@ -118,3 +121,4 @@ def test_reservations_survive_a_killed_gateway(database_url):
         after = budget(database_url, target.customer)
         assert after["reserved_nanos"] == held, "nobody may use the money of a lost call"
         assert found["bill"] <= after["spent_nanos"] + held <= CAP
+        check_books(database_url)

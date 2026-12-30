@@ -31,6 +31,7 @@ class Refusal(Exception):
     ):
         super().__init__(message)
         self.status = status
+        self.code = code
         self.headers = headers
         kind = "invalid_request_error"
         if status == 429:
