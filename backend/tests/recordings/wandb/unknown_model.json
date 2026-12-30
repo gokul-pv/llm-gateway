@@ -1,0 +1,30 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "does-not-exist",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_completion_tokens": 3000
+    }
+  },
+  "status": 404,
+  "headers": {},
+  "headers_left_out": [
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "content-length",
+    "date",
+    "server",
+    "x-honeypot-id"
+  ],
+  "removed": {}
+}

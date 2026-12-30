@@ -1,0 +1,75 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "openai/gpt-oss-20b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Use the tool: how is the weather in Köln?"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\": \"Köln\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "18 degrees, light rain ☔",
+          "tool_call_id": "call_1"
+        }
+      ],
+      "reasoning_effort": "low",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Current weather in one city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        }
+      ],
+      "max_completion_tokens": 3000
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "headers_left_out": [
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "date",
+    "server",
+    "transfer-encoding",
+    "x-honeypot-id"
+  ],
+  "removed": {
+    "number": 1,
+    "id": 1
+  }
+}

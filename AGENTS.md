@@ -3,7 +3,7 @@
 An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spending caps
 that hold. The product is in `backend/`: complete calls to OpenAI-compatible providers and to Gemini,
 sign-in with GitHub, and an API to manage keys. Each call is recorded with its cost, never its text. A
-key marked free has no cap. Gemini and NVIDIA are tested with recorded real answers, Groq and W&B Inference with three each, the rest only
+key marked free has no cap. Gemini, NVIDIA, Groq and W&B Inference are tested with recorded real answers, the rest only
 against pretend services. `frontend/` is the web page, which the control API serves. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first

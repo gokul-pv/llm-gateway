@@ -1,0 +1,40 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "openai/gpt-oss-20b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tell a long story about a snail."
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_completion_tokens": 60,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream"
+  },
+  "headers_left_out": [
+    "cache-control",
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "date",
+    "server",
+    "transfer-encoding",
+    "x-honeypot-id"
+  ],
+  "removed": {
+    "number": 50,
+    "id": 50
+  }
+}

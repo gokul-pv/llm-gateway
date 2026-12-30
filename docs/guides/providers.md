@@ -12,9 +12,9 @@ models: any model works that your key can use.
 | OpenAI | `openai/gpt-...` | [list](https://developers.openai.com/api/docs/models) | No |
 | Gemini | `gemini/gemini-helium` | [list](https://aistudio.google.com/docs/models) | Recorded answers |
 | NVIDIA | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | [list](https://build.nvidia.com/models) | Ten recorded answers |
-| Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | Three recorded answers |
+| Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | 15 recorded answers |
 | OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | Only one error, 429 |
-| W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | Three recorded answers |
+| W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | 15 recorded answers |
 
 **Providers switch old models off.** NVIDIA did that with `openai/gpt-oss-120b` on 3 September 2026, and answers
 [410](../../backend/tests/recordings/nvidia/error_410.body) since then. Your app gets that status too.
@@ -57,6 +57,10 @@ models: OpenAI's search and research models, Groq's `compound`, and at OpenRoute
 | `verbosity` | sent | refused | refused | refused | sent | refused |
 
 A provider can support a field for some of its models only. Then its own error tells you.
+
+**Check JSON from W&B Inference yourself.** With `gpt-oss-20b` it accepted a large schema but did not follow it: the
+answer was mostly blanks, up to the output limit, and a paid key pays for them. Set a low `max_tokens`
+([recorded](../../backend/tests/recordings/wandb/sent_large_schema.body) on 30 December 2026).
 
 Fields for images, audio, web search and other extras are refused for every provider: they cost more than
 the tokens we can count. `n` can only be 1, and `service_tier` only `default`.

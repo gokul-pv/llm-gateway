@@ -1,0 +1,54 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "openai/gpt-oss-20b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tell a long story about a snail."
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_completion_tokens": 60,
+      "service_tier": "on_demand",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream",
+    "x-ratelimit-limit-requests": "100",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "97",
+    "x-ratelimit-remaining-tokens": "7862",
+    "x-ratelimit-reset-requests": "43m12s",
+    "x-ratelimit-reset-tokens": "1.035s"
+  },
+  "headers_left_out": [
+    "alt-svc",
+    "cache-control",
+    "cf-cache-status",
+    "cf-ray",
+    "connection",
+    "date",
+    "nel",
+    "report-to",
+    "server",
+    "strict-transport-security",
+    "transfer-encoding",
+    "vary",
+    "via",
+    "x-groq-region",
+    "x-request-id"
+  ],
+  "removed": {
+    "number": 54,
+    "id": 56
+  }
+}
