@@ -25,13 +25,21 @@ from experiments.common.processes import free_port, new_database, running_app, s
 AXE = Path(__file__).parents[2] / "frontend/node_modules/axe-core/axe.min.js"
 KEY = "fake-key-of-ann"
 MINE = """
-SELECT count(*) AS calls, sum(charged_nanos)::bigint AS cost
+SELECT count(*) AS calls, sum(charged_nanos)::bigint AS cost, sum(input_tokens) AS tokens_in,
+    sum(output_tokens) AS tokens_out, sum(input_tokens + output_tokens) AS tokens
 FROM calls JOIN gateway_keys g ON g.id = gateway_key_id WHERE g.name = 'my <b>app</b>'
 """
 MANY = """
 INSERT INTO calls (workspace_id, gateway_key_id, status, amount_nanos, charged_nanos, created_at)
 SELECT workspace_id, id, 404, 0, 0, now() - n * interval '1 second'
 FROM gateway_keys, generate_series(1, 60) n WHERE name = $1
+"""
+LAST_MONTH = """
+INSERT INTO calls (workspace_id, gateway_key_id, provider, model, status, amount_nanos,
+    charged_nanos, created_at)
+SELECT workspace_id, id, 'openai', 'm', 200, 0, 1500000000,
+    this_month()::timestamp AT TIME ZONE 'UTC' - interval '1 hour'
+FROM gateway_keys WHERE name = $1
 """
 # Each page, and the link at the top that leads to it.
 PAGES = {
@@ -247,6 +255,13 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
     exact = f"${truth['cost'] / 10**9:.9f}".rstrip("0")
     expect(total.get_by_title(exact).first).to_be_visible()
     expect(page.get_by_role("rowheader", name="my <b>app</b>")).to_be_visible()
+    page.get_by_text("Activity", exact=True).click()
+    tokens = page.get_by_role("figure").filter(has_text="Tokens for each day")
+    tokens.get_by_text("Show as a table").click()
+    today = tokens.get_by_role("row").last.get_by_role("cell")
+    expect(today).to_have_text(
+        [f"{truth[name]:,}" for name in ("tokens_out", "tokens_in", "tokens")]
+    )
 
     # A cap that is reached is shown, and holds.
     ann.open("Provider keys")
@@ -308,6 +323,15 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
     ben.press("Use this backup")
     expect(page.get_by_role("cell", name="groq/m")).to_be_visible()
     source = AXE.read_text()
+
+    def check(name: str) -> None:
+        page.evaluate(source)
+        found = page.evaluate("async () => (await axe.run()).violations")
+        told = [(v["id"], [n["html"][:200] for n in v["nodes"]]) for v in found]
+        assert told == [], (name, width, scheme)
+        wide = page.evaluate("document.documentElement.scrollWidth")
+        assert wide <= width, f"{name} is {wide} wide"
+
     for width, scheme in ((1280, "light"), (1280, "dark"), (320, "light")):
         page.set_viewport_size({"width": width, "height": 800})
         page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
@@ -316,12 +340,12 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
             expect(page.locator(".loading")).to_have_count(0)
             if name == "Provider keys":
                 page.get_by_role("button", name="Change cap of OpenAI").click()
-            page.evaluate(source)
-            found = page.evaluate("async () => (await axe.run()).violations")
-            told = [(v["id"], [n["html"][:200] for n in v["nodes"]]) for v in found]
-            assert told == [], (name, width, scheme)
-            wide = page.evaluate("document.documentElement.scrollWidth")
-            assert wide <= width, f"{name} is {wide} wide"
+            if name == "Usage":  # it has two views
+                check(name)
+                page.get_by_text("Activity", exact=True).click()
+                expect(page.get_by_text("Tokens for each day").first).to_be_visible()
+                name = "Activity"
+            check(name)
 
 
 def test_older_and_newer_calls(somebody, site):
@@ -343,6 +367,25 @@ def test_older_and_newer_calls(somebody, site):
     expect(rows).to_have_count(10)
     cat.page.get_by_label("App").select_option("busy")  # a filter begins with the newest again
     expect(rows).to_have_count(50)
+
+
+def test_another_month(somebody, site):
+    """The list goes back to the first call, and keeps its place while a month loads."""
+    dan = somebody("dan")
+    page = dan.page
+    dan.make_app("old")
+    site.one(LAST_MONTH, "old")
+    dan.open("Logs")
+    dan.open("Usage")
+    month = page.get_by_label("Month")
+    expect(month.locator("option")).to_have_count(2)
+    expect(page.get_by_text("No calls in this month.")).to_be_visible()
+    month.select_option(index=1)
+    costs = page.get_by_role("region", name="Cost for each app")
+    expect(costs.get_by_role("row", name="old")).to_contain_text("$1.50")
+    expect(month.locator("option")).to_have_count(2)
+    month.select_option(index=0)
+    expect(page.get_by_text("No calls in this month.")).to_be_visible()
 
 
 def test_the_keyboard_is_enough(somebody):

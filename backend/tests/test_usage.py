@@ -10,7 +10,7 @@ from backend.tests.test_failover import User, every_provider
 from backend.tests.test_gateway_keys import create
 from backend.tests.test_provider_keys import Both, somebody_new
 
-EMPTY = {"calls": 0, "errors": 0, "cost_nanos": 0}
+EMPTY = {"calls": 0, "errors": 0, "cost_nanos": 0, "input_tokens": 0, "output_tokens": 0}
 
 
 @pytest.fixture(scope="module")
@@ -19,8 +19,9 @@ def world(postgres_server, app_user) -> Iterator[Both]:
         yield found
 
 
-def usage(browser, period: str = "month") -> dict:
-    answer = browser.get("/usage", params={"period": period})
+def usage(browser, month: str | None = None) -> dict:
+    """Without a month: this one."""
+    answer = browser.get("/usage", params={"month": month} if month else {})
     assert answer.status_code == 200, answer.text
     return answer.json()
 
@@ -57,61 +58,62 @@ def test_all_sums(world):
         ("chat", "openai", "a", None, None, 9, now),  # nobody finished it
         ("chat", "openai", "a", None, None, None, now),  # running
     )
-    found = usage(browser, "today")
+    found = usage(browser)
     today = now.date().isoformat()
-    assert (found["first"], found["last"]) == (today, today)
+    assert (found["first"], found["last"], found["since"]) == (today[:8] + "01", today, today)
+    tokens = {"input_tokens": 80, "output_tokens": 40}
     assert found["total"] == {
         **{"calls": 8, "errors": 3, "cost_nanos": 33, "running": 1},
-        **{"input_tokens": 80, "output_tokens": 40, "median_ms": 200, "p95_ms": 300},
+        **{"median_ms": 200, "p95_ms": 300},
+        **tokens,
     }
-    assert found["days"] == [{"day": today, "calls": 8, "errors": 3, "cost_nanos": 33}]
+    assert [day for day in found["days"] if day["calls"]] == [
+        {"day": today, "calls": 8, "errors": 3, "cost_nanos": 33} | tokens
+    ]
     about = {"cancelled": False}
     assert found["apps"] == [
-        {"id": apps["chat"], "name": "chat", "calls": 6, "errors": 3, "cost_nanos": 21} | about,
-        {"id": apps["shop"], "name": "shop", "calls": 2, "errors": 0, "cost_nanos": 12} | about,
+        {"id": apps["chat"], "name": "chat", "calls": 6, "errors": 3, "cost_nanos": 21}
+        | {"input_tokens": 60, "output_tokens": 30}
+        | about,
+        {"id": apps["shop"], "name": "shop", "calls": 2, "errors": 0, "cost_nanos": 12}
+        | {"input_tokens": 20, "output_tokens": 10}
+        | about,
     ]
     assert [(m["provider"], m["model"], m["calls"], m["median_ms"]) for m in found["models"]] == [
         ("openai", "a", 6, 100),
         ("groq", "b", 1, 200),
         (None, None, 1, None),
     ]
+    assert [
+        (m["day"], m["provider"], m["calls"], m["cost_nanos"]) for m in found["model_days"]
+    ] == [
+        (today, "openai", 6, 33),
+        (today, "groq", 1, 0),
+        (today, None, 1, 0),
+    ]
     statuses = {row["status"]: row["calls"] for row in found["statuses"]}
     assert statuses == {200: 3, 404: 1, 499: 1, 502: 1, None: 2}
 
 
-def test_each_period_has_its_own_days_in_utc(world):
+def test_each_month_has_its_own_days_in_utc(world):
     browser = somebody_new(world)
-    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    month = midnight.replace(day=1)
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    month = today.replace(day=1)
     before = (month - timedelta(days=1)).replace(day=1)
     second = timedelta(seconds=1)
     # Each has another cost, so a sum says exactly which calls are in it.
-    times = {
-        1: midnight,
-        2: midnight - second,
-        4: midnight - timedelta(days=6),
-        8: midnight - timedelta(days=6) - second,
-        16: month,
-        32: month - second,
-        64: before,
-        128: before - second,
-    }
+    times = {1: month, 2: month - second, 4: before, 8: before - second}
     calls = [("app", "openai", "a", 200, 1, cost, when) for cost, when in times.items()]
     add_calls(world, browser, *calls)
-    periods = {
-        "today": (midnight, midnight),
-        "week": (midnight - timedelta(days=6), midnight),
-        "month": (month, midnight),
-        "last-month": (before, month - timedelta(days=1)),
-    }
-    for period, (first, last) in periods.items():
-        found = usage(browser, period)
-        inside = sum(c for c, t in times.items() if first <= t < last + timedelta(days=1))
-        assert found["total"]["cost_nanos"] == inside, period
+    for first, last, cost in ((month, today, 1), (before, month - second, 2 + 4)):
+        found = usage(browser, f"{first:%Y-%m}")
+        assert found["total"]["cost_nanos"] == cost
         assert [day["day"] for day in found["days"]] == [
             (first + timedelta(days=n)).date().isoformat() for n in range((last - first).days + 1)
         ]
-        assert sum(day["cost_nanos"] for day in found["days"]) == inside
+        for kind in ("days", "model_days"):
+            assert sum(row["cost_nanos"] for row in found[kind]) == cost
+        assert found["since"] == (before - second).date().isoformat()  # also from other months
 
 
 def test_real_calls_agree_with_the_budget_and_the_database(world):
@@ -128,7 +130,7 @@ def test_real_calls_agree_with_the_budget_and_the_database(world):
     )
     assert found["total"]["cost_nanos"] == spent == truth["cost"] > 0
     assert (found["total"]["calls"], found["total"]["errors"]) == (truth["calls"], 1)
-    for kind in ("apps", "models", "days"):
+    for kind in ("apps", "models", "days", "model_days"):
         assert sum(row["cost_nanos"] for row in found[kind]) == truth["cost"], kind
 
 
@@ -139,6 +141,12 @@ def test_without_calls_there_is_still_an_answer(world):
     assert found["apps"] == found["models"] == found["statuses"] == []
 
 
-def test_an_unknown_period_is_refused(world):
-    answer = somebody_new(world).get("/usage", params={"period": "sk-secret"})
-    assert (answer.status_code, "sk-secret" in answer.text) == (422, False)
+def test_a_month_that_has_not_begun_is_empty(world):
+    found = usage(somebody_new(world), "2099-01")
+    assert (found["total"]["calls"], found["days"], found["since"]) == (0, [], None)
+
+
+@pytest.mark.parametrize("wrong", ["sk-secret", "2026-13", "2026-1", "0000-01", "2026-01-01"])
+def test_an_unknown_month_is_refused(world, wrong):
+    answer = somebody_new(world).get("/usage", params={"month": wrong})
+    assert (answer.status_code, wrong in answer.text) == (422, False)

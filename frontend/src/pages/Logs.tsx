@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type GatewayKey, type LoggedCall, type Me, useLoad } from "../api";
-import { Money, Show, Table, count, delay, meaning, precise } from "../parts";
+import { Called, Money, Show, Table, count, delay, meaning, precise } from "../parts";
 
 const CALLER_LEFT = 499;
 
@@ -89,7 +89,6 @@ export function Logs({ me }: { me: Me }) {
 }
 
 function Calls({ me, calls }: { me: Me; calls: LoggedCall[] }) {
-  const name = (id: string) => me.providers.find((each) => each.id === id)?.name ?? id;
   return (
     <Table label="Calls">
       <thead>
@@ -115,13 +114,7 @@ function Calls({ me, calls }: { me: Me; calls: LoggedCall[] }) {
               <Status call={call} />
             </td>
             <td className="name">
-              {call.model ? (
-                <code>{`${call.provider}/${call.model}`}</code>
-              ) : call.provider ? (
-                `${name(call.provider)}, model not known`
-              ) : (
-                "Unknown provider"
-              )}
+              <Called me={me} provider={call.provider} model={call.model} />
               {call.backup && <span className="tag">backup</span>}
             </td>
             <td className="name">{call.app ?? "Older call"}</td>

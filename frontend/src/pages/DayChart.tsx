@@ -1,79 +1,117 @@
 import { useState } from "react";
-import type { Usage } from "../api";
-import { dollars } from "../money";
-import { Money, Table, count, day, plural } from "../parts";
+import { type Series, ticks } from "../chart";
+import { Table, day } from "../parts";
 
-const HEIGHT = 140;
-
-/** The cost of each day. The same numbers are in the table below it. */
-export function DayChart({ days }: { days: Usage["days"] }) {
+/** One bar for each day, made of its series. The same numbers are in the table below it. */
+export function DayChart(props: {
+  title: string;
+  days: string[];
+  series: Series[];
+  write: (value: number) => string;
+  short?: (value: number) => string; // for the axis
+  empty: string;
+}) {
+  const { title, days, series, write } = props;
   const [at, setAt] = useState<number>();
-  const most = Math.max(...days.map((each) => each.cost_nanos));
-  const slot = 100 / days.length;
-  const shown = at === undefined ? undefined : days[at];
+  const sums = days.map((_, index) => series.reduce((sum, each) => sum + (each.values[index] ?? 0), 0));
+  const axis = ticks(Math.max(...sums, 0));
+  const top = axis.at(-1) ?? 1;
+  const percent = (value: number) => `${(value / top) * 100}%`;
   return (
     <figure className="chart box">
-      <figcaption>
-        Cost for each day (UTC)
-        <span className="now">
-          {shown
-            ? `${day(shown.day)}: ${dollars(shown.cost_nanos)}, ${plural(shown.calls, "call")}`
-            : most > 0
-              ? `Highest: ${dollars(most)}`
-              : "No cost in this period"}
-        </span>
-      </figcaption>
-      {most > 0 && (
+      <figcaption>{title}</figcaption>
+      {series.length === 0 ? (
+        <p className="empty">{props.empty}</p>
+      ) : (
         <>
-          <div className="bars" aria-hidden="true" onPointerLeave={() => setAt(undefined)}>
-            {days.map((each, index) => (
-              <div
-                key={each.day}
-                className="slot"
-                style={{ width: `${slot}%`, height: HEIGHT }}
-                onPointerEnter={() => setAt(index)}
-              >
-                <div
-                  className="bar"
-                  style={{
-                    // A day with a small cost still shows a line.
-                    height: each.cost_nanos ? Math.max(2, (each.cost_nanos / most) * HEIGHT) : 0,
-                  }}
-                />
-              </div>
+          <ul className="legend">
+            {series.map((each) => (
+              <li key={each.name}>
+                <Swatch colour={each.colour} />
+                {each.name}
+              </li>
             ))}
+          </ul>
+          <div className="plot" aria-hidden="true">
+            <div className="scale">
+              {axis.map((value) => (
+                <span key={value} style={{ bottom: percent(value) }}>
+                  {(props.short ?? write)(value)}
+                </span>
+              ))}
+            </div>
+            <div className="bars" onPointerLeave={() => setAt(undefined)}>
+              {axis.slice(1).map((value) => (
+                <div key={value} className="line" style={{ bottom: percent(value) }} />
+              ))}
+              {days.map((each, index) => (
+                <div key={each} className="slot" onPointerEnter={() => setAt(index)}>
+                  <div className="stack" style={{ height: percent(sums[index] ?? 0) }}>
+                    {series.map(
+                      ({ name, colour, values }) =>
+                        !!values[index] && (
+                          <div key={name} style={{ flexGrow: values[index], background: colour }} />
+                        ),
+                    )}
+                  </div>
+                  {at === index && (
+                    <div className={`hint ${index < days.length / 2 ? "" : "left"}`}>
+                      <strong>{day(each)}</strong>
+                      {series.map(
+                        ({ name, colour, values }) =>
+                          !!values[index] && (
+                            <span key={name}>
+                              <Swatch colour={colour} />
+                              {name} <b>{write(values[index])}</b>
+                            </span>
+                          ),
+                      )}
+                      <span>
+                        All <b>{write(sums[index] ?? 0)}</b>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="axis">
+              <span>{day(days[0] ?? "")}</span>
+              {days.length > 1 && <span>{day(days.at(-1) ?? "")}</span>}
+            </div>
           </div>
-          <div className="axis" aria-hidden="true">
-            <span>{day(days[0]?.day ?? "")}</span>
-            <span>{day(days.at(-1)?.day ?? "")}</span>
-          </div>
+          <details>
+            <summary>Show as a table</summary>
+            <Table label={title}>
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  {series.map((each) => (
+                    <th key={each.name} className="number">
+                      {each.name}
+                    </th>
+                  ))}
+                  <th className="number">All</th>
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((each, index) => (
+                  <tr key={each}>
+                    <th scope="row">{day(each)}</th>
+                    {series.map(({ name, values }) => (
+                      <td key={name} className="number">
+                        {write(values[index] ?? 0)}
+                      </td>
+                    ))}
+                    <td className="number">{write(sums[index] ?? 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </details>
         </>
       )}
-      <details>
-        <summary>Show as a table</summary>
-        <Table label="Cost for each day">
-          <thead>
-            <tr>
-              <th>Day</th>
-              <th className="number">Calls</th>
-              <th className="number">Errors</th>
-              <th className="number">Cost</th>
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((each) => (
-              <tr key={each.day}>
-                <th scope="row">{day(each.day)}</th>
-                <td className="number">{count(each.calls)}</td>
-                <td className="number">{count(each.errors)}</td>
-                <td className="number">
-                  <Money nanos={each.cost_nanos} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </details>
     </figure>
   );
 }
+
+const Swatch = ({ colour }: { colour: string }) => <i className="swatch" style={{ background: colour }} />;

@@ -5,13 +5,13 @@ import { Apps } from "./pages/Apps";
 import { Backups } from "./pages/Backups";
 import { Logs } from "./pages/Logs";
 import { Models } from "./pages/Models";
-import { Overview } from "./pages/Overview";
 import { ProviderKeys } from "./pages/ProviderKeys";
 import { SignIn } from "./pages/SignIn";
+import { Usage } from "./pages/Usage";
 import { Notice, Show, useChange } from "./parts";
 
 const PAGES = {
-  usage: { title: "Usage", show: Overview },
+  usage: { title: "Usage", show: Usage },
   logs: { title: "Logs", show: Logs },
   apps: { title: "Apps", show: Apps },
   "provider-keys": { title: "Provider keys", show: ProviderKeys },

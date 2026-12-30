@@ -59,6 +59,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Changed
 
+- The page Usage shows one calendar month, back to the first call, in two views: what it cost, and how many calls and tokens. Each day is split by model. The periods "Today" and "7 days" are gone; the logs show single calls.
 - A new look for the web page, with its own sign-in page, fonts from our own address, and the pages grouped under Dashboard, Keys and Models. "Overview" is now "Usage", and "Models" is "Prices"; old addresses still work.
 
 ### Fixed
