@@ -15,6 +15,7 @@ PRETEND = os.environ["PRETEND_GITHUB"]
 github.AUTHORIZE = f"{PRETEND}/login/oauth/authorize"
 github.TOKEN = f"{PRETEND}/login/oauth/access_token"
 github.USER = f"{PRETEND}/user"
+github.EMAILS = f"{PRETEND}/user/emails"
 
 if os.environ.get("PRETEND_FORGETS"):
     # Every query of the control API loses its condition for the customer.

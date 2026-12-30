@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 
 export interface Me {
   workspace: string;
+  login: string;
+  name: string | null;
+  email: string | null;
+  photo: string;
   gateway_url: string;
   providers: { id: string; name: string; company: string }[];
 }
@@ -20,7 +24,7 @@ export interface ProviderKey {
   notice: string | null;
 }
 
-/** The provider's own numbers with its last answer, and our highest minute. */
+/** The provider's own numbers with its last answer, our count, and what the user entered. */
 export interface ModelLimits {
   provider: string;
   model: string;
@@ -33,6 +37,12 @@ export interface ModelLimits {
   tokens_left: number | null;
   tokens_limit: number | null;
   tokens_window: "minute" | "day" | null;
+  calls_today: number;
+  most_limited_tokens: number;
+  own_limits: string | null;
+  calls_a_minute: number | null;
+  tokens_a_minute: number | null;
+  calls_a_day: number | null;
 }
 
 export interface GatewayKey {

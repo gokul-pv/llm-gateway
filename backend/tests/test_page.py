@@ -43,6 +43,9 @@ def test_every_answer_has_the_headers(page):
     policy = HEADERS["Content-Security-Policy"]
     assert "unsafe" not in policy
     assert "font-src 'self'" in policy.split("; ")  # our own files, and no other website
+    # The photos of GitHub are the only thing from another website.
+    assert "img-src 'self' https://avatars.githubusercontent.com/u/" in policy.split("; ")
+    assert policy.count("https:") == 1
     assert policy.startswith("default-src 'none';")
 
 

@@ -85,3 +85,62 @@ def test_the_highest_minute_and_the_last_word_of_the_provider(world):
 def test_somebody_else_sees_nothing_of_it(world):
     replay_groqs_six(world)
     assert limits(somebody_new(world)) == []
+
+
+def test_limits_that_the_user_entered_are_compared_with_our_count(world):
+    browser = somebody_new(world)
+    app = create(browser)["id"]
+    add(browser, provider="gemini")
+    add(browser, provider="nvidia")
+    workspace = browser.me().json()["workspace"]
+    midnight = query(
+        world.database, "SELECT date_trunc('day', now(), 'America/Los_Angeles') AS at"
+    )["at"]
+    before = midnight - timedelta(seconds=1)  # yesterday for Google, but in the last 24 hours
+    now = datetime.now(UTC)
+    calls = (
+        ("gemini", now),
+        ("gemini", now),
+        ("nvidia", now),
+        ("nvidia", now - timedelta(hours=23)),
+    )
+    for provider, when in calls:
+        query(world.database, ADD, workspace, app, "a/m", None, None, when, provider)
+    if before > now - timedelta(hours=23, minutes=59):
+        query(world.database, ADD, workspace, app, "a/m", None, None, before, "gemini")
+
+    for provider in ("gemini", "nvidia"):
+        entered = {"model": f"{provider}/a/m", "calls_a_minute": 10, "calls_a_day": 20}
+        assert browser.post("/own-limits", json=entered | {"calls_a_day": 5}).status_code == 201
+        assert browser.post("/own-limits", json=entered).status_code == 201
+    google, nvidia = limits(browser)
+    assert (google["calls_a_minute"], google["tokens_a_minute"], google["calls_a_day"]) == (
+        10,
+        None,
+        20,
+    )
+    assert google["calls_today"] == 2
+    assert nvidia["calls_today"] == 2
+    # Two calls with 10 tokens in and 5 out, unless a minute ended between them.
+    assert google["most_limited_tokens"] * 3 == google["most_tokens"] * 2  # only input
+    assert nvidia["most_limited_tokens"] == nvidia["most_tokens"] == 15
+
+    assert browser.post(f"/own-limits/{google['own_limits']}/remove").status_code == 204
+    assert browser.post(f"/own-limits/{google['own_limits']}/remove").status_code == 404
+    google, _ = limits(browser)
+    assert (google["own_limits"], google["calls_a_day"], google["calls_today"]) == (None, None, 2)
+    actions = [each["action"] for each in browser.get("/audit-log").json()]
+    assert actions[0] == "own_limits_removed"
+    assert actions.count("own_limits_set") == 4
+
+
+def test_entered_limits_show_before_the_first_call(world):
+    browser = somebody_new(world)
+    assert browser.post("/own-limits", json={"model": "gemini/g"}).status_code == 422
+    for wrong in (0, -1, 1.5, "20", True, 10**13):
+        sent = {"model": "gemini/g", "calls_a_day": wrong}
+        assert browser.post("/own-limits", json=sent).status_code == 422
+    sent = {"model": "gemini/g", "calls_a_day": 20}
+    assert browser.post("/own-limits", json=sent).status_code == 201
+    (row,) = limits(browser)
+    assert (row["model"], row["calls_a_day"], row["calls_today"], row["at"]) == ("g", 20, 0, None)

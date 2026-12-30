@@ -141,6 +141,37 @@ def test_first_login_makes_one_workspace_and_the_next_one_finds_it_again(world):
     assert [str(row[0]) for row in rows] == [first.me().json()["workspace"]]
 
 
+PHOTO = "https://avatars.githubusercontent.com/u/{}?v=4&s=96"
+
+
+@pytest.mark.parametrize(
+    ("person", "name", "email"),
+    [
+        ("ann", "Ann <b>Example</b>", "ann@example.com"),
+        ("ben", "Ben", None),  # the address is not verified
+        ("cat", None, None),  # GitHub's answer makes no sense
+        ("dan", None, None),  # did not agree to show the address
+    ],
+)
+def test_who_is_signed_in_is_shown(world, person, name, email):
+    browser = world.browser()
+    assert browser.sign_in(person).status_code == 303
+    told = browser.me().json()
+    shown = {each: told[each] for each in ("login", "name", "email", "photo")}
+    photo = PHOTO.format(IDS[person])
+    assert shown == {"login": person, "name": name, "email": email, "photo": photo}
+
+
+def test_each_login_brings_the_profile_up_to_date(world):
+    world.browser().sign_in("ann")
+    world.fetch("UPDATE users SET login = 'old', name = 'Old', email = 'old@example.com'")
+    browser = world.browser()
+    browser.sign_in("ann")
+    assert browser.me().json()["login"] == "ann"
+    row = world.fetch("SELECT name, email FROM users WHERE github_id = $1", IDS["ann"])[0]
+    assert tuple(row) == ("Ann <b>Example</b>", "ann@example.com")
+
+
 async def let_two_wait_for_new_users(database: str, both_logins) -> list[httpx2.Response]:
     """Stop new users from being saved until two logins wait, then let both go on."""
     waiting = (
@@ -162,7 +193,7 @@ async def let_two_wait_for_new_users(database: str, both_logins) -> list[httpx2.
 def test_two_first_logins_at_the_same_moment_make_one_workspace(world):
     before = world.fetch("SELECT count(*) FROM workspaces")[0][0]
     browsers = [world.browser(), world.browser()]
-    logins = [partial(browser.get, browser.at_github("cat")) for browser in browsers]
+    logins = [partial(browser.get, browser.at_github("eve")) for browser in browsers]
     answers = asyncio.run(let_two_wait_for_new_users(world.database, logins))
     assert [answer.status_code for answer in answers] == [303, 303]
     assert len({browser.me().json()["workspace"] for browser in browsers}) == 1
@@ -405,6 +436,8 @@ def test_no_secret_in_logs_errors_or_the_database(database_url, app_user, github
     logged = "".join(capfd.readouterr())
     assert "Application startup complete" in logged  # we really see the server's log
     assert str(IDS["ann"]) in stored
+    assert "ann@example.com" in stored
+    assert "ann@example.com" not in logged
     shown = logged + stored + "".join(answer.text for answer in answers)
     assert "planted" not in shown
     assert [secret for secret in secrets if secret in shown] == []

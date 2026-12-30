@@ -19,6 +19,10 @@ models: any model works that your key can use.
 **Providers switch old models off.** NVIDIA did that with `openai/gpt-oss-120b` on 3 September 2026, and answers
 [410](../../backend/tests/recordings/nvidia/error_410.body) since then. Your app gets that status too.
 
+**NVIDIA publishes no prices.** It bills nothing for tokens and limits the number of calls ([its FAQ](https://build.nvidia.com/faq),
+checked 2026-12-30). The page lists its 17 models for chat without a price. NVIDIA changes its list often:
+[the current one](https://integrate.api.nvidia.com/v1/models) also has models that are not for chat.
+
 **With a key marked free,** every model works at once. **With a paid key,** the gateway needs a price for
 the model, or the spending cap could not hold.
 
@@ -109,8 +113,23 @@ the most that the call could have cost ([sources](../decisions/0019-prices-month
 ## Rate limits
 
 With each call we keep what the provider says about its own limits. The page **Rate limits** shows the last
-numbers of each model, or that the provider said nothing within a day. OpenAI and Groq send them. Gemini did
-not in our recordings.
+numbers of each model, or that the provider said nothing within a day. Groq sends them, and OpenAI
+says that it does. Gemini, NVIDIA, OpenRouter and W&B Inference did not in our recordings, so below the numbers the page also
+says what each provider publishes:
+[NVIDIA](https://build.nvidia.com/faq), [OpenRouter](https://openrouter.ai/docs/api-reference/limits) and
+[W&B Inference](https://docs.coreweave.com/products/inference/serverless/usage-limits), checked 2026-12-30. Those are general
+numbers and not those of your account, so no bar is drawn from them.
+
+**For a provider that sends none, enter your limits on that page.** For Gemini they are in
+[AI Studio](https://aistudio.google.com/rate-limit), for each project and model. The page then compares them with
+our own count, which does not know calls outside the gateway:
+
+- **A day** begins at midnight in California for Gemini ([its rule](https://aistudio.google.com/docs/rate-limits),
+  checked 2026-12-30). For the others we count the last 24 hours.
+- **A minute** is the busiest one of the last 24 hours. For Gemini, only the input counts for its tokens.
+
+These numbers only show how close you are. No call is stopped because of them. If the provider sends its
+limits, those count.
 
 | Provider | Requests | Tokens |
 |---|---|---|

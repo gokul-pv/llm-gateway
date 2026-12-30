@@ -73,7 +73,7 @@ page must say this. A cap set at the provider as well is a good second barrier.
 
 | Table | Holds |
 |---|---|
-| `users`, `sessions` | GitHub user id; hash of the session token |
+| `users`, `sessions` | GitHub user id, username, name and email; hash of the session token |
 | `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
 | `provider_keys` | One per provider: encrypted key, last four characters, free or paid. A removed key keeps its row without the key, so its budget stays ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)) |
 | `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |
@@ -82,7 +82,8 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `calls` | One row per call: app, provider, model, status, delay, tokens, reservation and cost ([decision 17](../decisions/0017-one-row-per-call.md)). **Never the prompt or the answer** |
 | `prices` | Prices for a million tokens, with the date from which they apply and the source. From [`prices.csv`](../../backend/migrations/prices.csv) |
 | `own_prices` | Prices that users entered for models that we do not know. Never changed, only added |
-| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for keys, caps, own prices and backups |
+| `own_limits` | Rate limits that users copied from a provider that does not send them. Never changed, only added |
+| `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for keys, caps, own prices, backups and own limits |
 | `deleted_accounts` | A random number and the time of each deletion. The programs cannot read it |
 
 Every table except the prices has a `workspace_id` from the first day. Adding it later would mean

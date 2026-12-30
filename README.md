@@ -6,9 +6,8 @@ One OpenAI-compatible address in front of several AI model providers, with encry
 > keeps them under a spending cap, unless the provider key is marked free. It speaks to
 > OpenAI-compatible providers and to Gemini, and records each call with its cost, but never the
 > text. Signing in with GitHub and managing keys work too. Gemini is tested with recorded answers
-> of the real one, the rest only with a pretend provider and a pretend GitHub. The running gateway
-> has not called a real provider yet, and nobody has signed in with the real GitHub, so it is not
-> ready to be used for real. A web page for keys, caps, models and costs is built and tested in a
+> of the real one, the rest mostly with a pretend provider and a pretend GitHub. One person has signed in with the
+> real GitHub and made a first real call on their own computer. It is not ready to be used for real. A web page for keys, caps, models and costs is built and tested in a
 > real browser.
 
 ## The problem

@@ -1,4 +1,4 @@
-"""Ask GitHub who someone is. We ask for no scopes, so GitHub tells us only public facts.
+"""Ask GitHub who someone is. The one scope lets us read email addresses, and nothing else.
 
 The web application flow: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
 PKCE ties the code to the browser that started: https://www.rfc-editor.org/rfc/rfc7636
@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 
 import httpx2
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, SecretStr, ValidationError
+from pydantic import BaseModel, Field, SecretStr, TypeAdapter, ValidationError
 
 from backend.shared.settings import ControlSettings
 
@@ -22,6 +22,8 @@ log = logging.getLogger(__name__)
 AUTHORIZE = "https://github.com/login/oauth/authorize"
 TOKEN = "https://github.com/login/oauth/access_token"  # noqa: S105  an address, not a secret
 USER = "https://api.github.com/user"
+EMAILS = "https://api.github.com/user/emails"
+SCOPE = "user:email"  # read only: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps
 CALLBACK = "/login/github/callback"
 
 FOR_THE_USER = {
@@ -38,8 +40,21 @@ class TokenAnswer(BaseModel):
     error: str | None = None
 
 
+class Email(BaseModel):
+    email: str
+    primary: bool
+    verified: bool
+
+
+EMAIL_LIST = TypeAdapter(list[Email])
+
+
 class Person(BaseModel):
     id: Annotated[int, Field(strict=True, gt=0, lt=2**63)]
+    login: Annotated[str, Field(min_length=1)]
+    name: str | None = None
+    # GitHub's first answer has only the public address, if any. We replace it, see find_email.
+    email: str | None = None
 
 
 def sign_in_address(settings: ControlSettings, state: str, verifier: str) -> str:
@@ -47,6 +62,7 @@ def sign_in_address(settings: ControlSettings, state: str, verifier: str) -> str
     values = {
         "client_id": settings.github_client_id,
         "redirect_uri": settings.public_url + CALLBACK,
+        "scope": SCOPE,
         "state": state,
         "code_challenge": base64.urlsafe_b64encode(digest).rstrip(b"=").decode(),
         "code_challenge_method": "S256",
@@ -54,9 +70,33 @@ def sign_in_address(settings: ControlSettings, state: str, verifier: str) -> str
     return f"{AUTHORIZE}?{urlencode(values)}"
 
 
-async def find_github_id(
+async def ask(client: httpx2.AsyncClient, address: str, token: str) -> httpx2.Response:
+    return await client.get(
+        address,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2026-03-10",
+        },
+    )
+
+
+async def find_email(client: httpx2.AsyncClient, token: str) -> str | None:
+    """People may refuse this at GitHub. It is only shown, so the sign-in goes on without it."""
+    try:
+        answer = await ask(client, EMAILS, token)
+        if answer.status_code == 200:
+            found = EMAIL_LIST.validate_json(answer.content)
+            return next((each.email for each in found if each.primary and each.verified), None)
+        log.warning("GitHub did not tell the email address, status %s", answer.status_code)
+    except (httpx2.HTTPError, ValidationError) as problem:
+        log.warning("asking GitHub for the email address failed: %s", type(problem).__name__)
+    return None
+
+
+async def find_person(
     client: httpx2.AsyncClient, settings: ControlSettings, code: str, verifier: str
-) -> int:
+) -> Person:
     """GitHub's token lives only inside this function. We never store it."""
     try:
         answer = await client.post(
@@ -77,16 +117,10 @@ async def find_github_id(
             log.error("GitHub refuses our settings: %s", found.error)
         if found.access_token:
             token = found.access_token.get_secret_value()
-            answer = await client.get(
-                USER,
-                headers={
-                    "Accept": "application/vnd.github+json",
-                    "Authorization": f"Bearer {token}",
-                    "X-GitHub-Api-Version": "2026-03-10",
-                },
-            )
+            answer = await ask(client, USER, token)
             if answer.status_code == 200:
-                return Person.model_validate_json(answer.content).id
+                person = Person.model_validate_json(answer.content)
+                return person.model_copy(update={"email": await find_email(client, token)})
         log.warning("GitHub did not say who signed in, status %s", answer.status_code)
     except (httpx2.HTTPError, ValidationError) as problem:
         # Only the type: the text can contain the code or the token.

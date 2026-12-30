@@ -1,4 +1,7 @@
+import { ThemeButton, useTheme } from "../theme";
+
 export function SignIn() {
+  const dark = useTheme() === "dark"; // the button has the opposite colour
   return (
     <main className="sign-in">
       <div className="who">
@@ -12,16 +15,15 @@ export function SignIn() {
         </p>
       </div>
       <div className="enter">
+        <ThemeButton />
         <h2>Sign in or create an account</h2>
         <a className="button primary" href="/login/github">
-          <picture>
-            <source srcSet="/github-black.svg" media="(prefers-color-scheme: dark)" />
-            <img src="/github-white.svg" alt="" width="20" height="20" />
-          </picture>
+          <img src={dark ? "/github-black.svg" : "/github-white.svg"} alt="" width="20" height="20" />
           Continue with GitHub
         </a>
         <p className="help">
-          We ask GitHub only who you are. We get no access to your code or your email address.
+          We ask GitHub for your name, username, photo and email address, to show you who is signed in.
+          We get no access to your code.
         </p>
       </div>
     </main>

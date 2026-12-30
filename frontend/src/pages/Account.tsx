@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { type Entry, type Me, send, useLoad } from "../api";
 import { Field, Notice, Show, Table, time, useChange } from "../parts";
+import { Profile } from "../Profile";
 
 const ACTIONS: Record<string, string> = {
   gateway_key_created: "Made a key for the app",
@@ -13,12 +14,22 @@ const ACTIONS: Record<string, string> = {
   own_price_removed: "Removed a price",
   fallback_set: "Chose a backup",
   fallback_removed: "Removed a backup",
+  own_limits_set: "Entered rate limits",
+  own_limits_removed: "Removed rate limits",
 };
 
 export function Account({ me }: { me: Me }) {
   const log = useLoad<Entry[]>("/audit-log");
   return (
     <>
+      <section>
+        <h2>Your GitHub account</h2>
+        <Profile me={me} />
+        <p className="help">
+          Changed something at GitHub? It appears here after your next sign-in.
+          {!me.email && " GitHub did not tell us a verified email address."}
+        </p>
+      </section>
       <section>
         <h2>Changes</h2>
         <p>
@@ -77,6 +88,7 @@ function Delete() {
       <h2>Delete the account</h2>
       <p>This deletes, at once and for good:</p>
       <ul>
+        <li>your name, username and email address</li>
         <li>all provider keys, their caps and what was spent</li>
         <li>the keys of all apps, so your apps stop working</li>
         <li>the record of every call, and this list of changes</li>

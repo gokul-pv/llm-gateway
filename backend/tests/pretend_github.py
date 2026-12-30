@@ -14,7 +14,8 @@ from starlette.responses import JSONResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Route
 
 CLIENT_ID, SECRET = "fake-id", "planted-github-secret"
-IDS = {"ann": 101, "ben": 102, "cat": 103, "dan": 104}
+IDS = {"ann": 101, "ben": 102, "cat": 103, "dan": 104, "eve": 105}
+NAMES = {"ann": "Ann <b>Example</b>", "ben": "Ben"}
 codes: dict[str, dict[str, str]] = {}
 tokens: dict[str, str] = {}
 seen: list[str] = []
@@ -22,15 +23,17 @@ seen: list[str] = []
 
 async def authorize(request: Request) -> Response:
     asked = dict(request.query_params)
-    # Exactly these: no scope, and PKCE with the only method GitHub accepts.
+    # Exactly these: one scope, and PKCE with the only method GitHub accepts.
     assert set(asked) == {
         "client_id",
         "redirect_uri",
+        "scope",
         "state",
         "code_challenge",
         "code_challenge_method",
     }
     assert asked["client_id"] == CLIENT_ID
+    assert asked["scope"] == "user:email"
     assert asked["code_challenge_method"] == "S256"
     assert len(asked["code_challenge"]) == 43
     code = "planted-code-" + secrets.token_hex(8)
@@ -66,7 +69,7 @@ async def access_token(request: Request) -> Response:
             return PlainTextResponse(f"sorry, {form['client_secret']}", 503)
     token = "planted-token-" + secrets.token_hex(8)
     tokens[token] = known["person"]
-    return JSONResponse({"access_token": token, "scope": "", "token_type": "bearer"})
+    return JSONResponse({"access_token": token, "scope": "user:email", "token_type": "bearer"})
 
 
 async def user(request: Request) -> Response:
@@ -76,7 +79,25 @@ async def user(request: Request) -> Response:
         return JSONResponse({"message": f"Bad credentials: {token}"}, 401)
     if person == "strange-id":
         return JSONResponse({"id": token})
-    return JSONResponse({"id": IDS[person], "login": person, "email": "planted@example.com"})
+    # The public address is not the one to show, and not everybody has a name.
+    name = NAMES.get(person)
+    return JSONResponse(
+        {"id": IDS[person], "login": person, "name": name, "email": "planted@example.com"}
+    )
+
+
+async def emails(request: Request) -> Response:
+    person = tokens[request.headers["authorization"].removeprefix("Bearer ")]
+    if person == "dan":  # did not agree to this at GitHub
+        return JSONResponse({"message": "Not Found"}, 404)
+    if person == "cat":
+        return PlainTextResponse("planted-nonsense")
+    return JSONResponse(
+        [
+            {"email": "planted-second@example.com", "primary": False, "verified": True},
+            {"email": f"{person}@example.com", "primary": True, "verified": person != "ben"},
+        ]
+    )
 
 
 async def elsewhere(request: Request) -> Response:
@@ -93,6 +114,7 @@ app = Starlette(
         Route("/login/oauth/authorize", authorize),
         Route("/login/oauth/access_token", access_token, methods=["POST"]),
         Route("/user", user),
+        Route("/user/emails", emails),
         Route("/elsewhere", elsewhere, methods=["GET", "POST"]),
         Route("/seen", show_seen),
     ]

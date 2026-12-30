@@ -15,7 +15,7 @@ import openai
 import pytest
 from playwright.sync_api import Browser, BrowserContext, Error, Page, expect, sync_playwright
 
-from backend.control.page import FOLDER
+from backend.control.page import FOLDER, PHOTOS
 from backend.tests.customer import add_customer, gateway_settings, query
 from backend.tests.database import check_books, prepare
 from backend.tests.test_first_call import DOLLAR, HELLO
@@ -180,6 +180,13 @@ class Person:
         return shown.locator("code").first.inner_text()
 
 
+def photo_of(name: str) -> dict:
+    """In place of GitHub. The photo of "dan" is missing."""
+    if name == "dan":
+        return {"status": 404}
+    return {"path": FOLDER / "favicon.svg", "content_type": "image/svg+xml"}
+
+
 @pytest.fixture
 def somebody(chromium, site) -> Iterator:
     made: list[Person] = []
@@ -189,6 +196,7 @@ def somebody(chromium, site) -> Iterator:
             base_url=site.url, extra_http_headers={"X-Person": name}, **more
         )
         context.set_default_timeout(10_000)
+        context.route(f"{PHOTOS}**", lambda route: route.fulfill(**photo_of(name)))
         person = Person(context.new_page(), context)
         person.page.on("pageerror", lambda error: person.errors.append(str(error)))
         # A 401 is no mistake: so the page learns that nobody is signed in.
@@ -216,6 +224,15 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
     ann = somebody("ann")
     page: Page = ann.page
     expect(page.get_by_role("heading", name="Make your first call")).to_be_visible()
+
+    # Who is signed in, with the name as plain text.
+    ann.press("Your account")
+    menu = page.locator("#menu")
+    for text in ("Ann <b>Example</b>", "@ann", "ann@example.com"):
+        expect(menu.get_by_text(text, exact=True)).to_be_visible()
+    photo = menu.locator("img")
+    page.wait_for_function("img => img.complete && img.naturalWidth", arg=photo.element_handle())
+    page.keyboard.press("Escape")
 
     # A paid key with a cap, and an app that uses it.
     ann.add_key("OpenAI", "0.50")
@@ -331,6 +348,12 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
     page.get_by_label("Groq may get these texts").check()
     ben.press("Use this backup")
     expect(page.get_by_role("cell", name="groq/m")).to_be_visible()
+    ben.open("Rate limits")
+    page.get_by_role("combobox", name="Model").fill("gemini/a-model")
+    page.get_by_label("Calls a minute").fill("10")
+    page.get_by_label("Tokens a minute").fill("250K")
+    ben.press("Save the limits")
+    expect(page.get_by_text("0 of 250,000")).to_be_visible()
     source = AXE.read_text()
 
     def check(name: str) -> None:
@@ -355,6 +378,9 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
                 expect(page.get_by_text("Tokens for each day").first).to_be_visible()
                 name = "Activity"
             check(name)
+        ben.press("Your account")
+        check("menu")
+        page.keyboard.press("Escape")
 
 
 def test_older_and_newer_calls(somebody, site):
@@ -489,7 +515,39 @@ def test_the_form_sends_the_provider_that_it_shows(somebody, site):
     expect(rows.nth(1)).to_contain_text("10 of 100")
     dot = "each => getComputedStyle(each, '::before').content"  # the dot of a good call in the logs
     assert rows.nth(1).get_by_role("meter").evaluate(dot) == "none"
-    expect(rows.nth(2)).to_contain_text("The provider did not tell its limits.")
+    expect(rows.nth(2)).to_contain_text("OpenAI did not send its limits.")
+
+    # Gemini sends none, so the user copies them.
+    person.add_key("Gemini", None)
+    site.one(SAID, "gemini", "g", None, None)
+    person.open("Rate limits")
+    gemini = rows.filter(has_text="gemini/g")
+    gemini.get_by_role("button", name="Enter them").click()
+    form = person.page.get_by_role("form", name="Enter the limits of a model")
+    expect(form.get_by_label("Model")).to_have_value("gemini/g")
+    form.get_by_label("Calls a day").fill("a lot")
+    expect(form.get_by_text("Write a whole number")).to_be_visible()
+    expect(form.get_by_role("button", name="Save the limits")).to_be_disabled()
+    form.get_by_label("Calls a day").fill("20")
+    form.get_by_label("Tokens a minute").fill("250K")
+    form.get_by_role("button", name="Save the limits").click()
+    expect(gemini).to_contain_text("1 of 20")
+    expect(gemini).to_contain_text("0 of 250,000")
+    expect(gemini).to_contain_text("since midnight in California")
+    gemini.get_by_role("button", name="Remove").click()
+    gemini.get_by_role("button", name="Remove the limits").click()
+    expect(gemini).to_contain_text("Gemini did not send its limits.")
+    published = person.page.get_by_role("region", name="What each provider publishes")
+    expect(published.get_by_role("row", name="NVIDIA")).to_contain_text("40 calls a minute")
+    expect(published.locator("tbody tr")).to_have_count(6)
+    expect(published.get_by_text("We have not looked this up.")).to_have_count(0)
+
+    # NVIDIA publishes no prices, and its models are listed all the same.
+    person.open("Prices")
+    person.page.get_by_label("Provider").first.select_option("nvidia")
+    models = person.page.get_by_role("region", name="Models").locator("tbody tr")
+    expect(models.first).to_contain_text("No price published")
+    expect(models).to_have_count(17)
 
 
 def test_a_login_that_ended_leads_to_the_start(somebody, site):
@@ -524,17 +582,38 @@ def test_the_sign_in_page_and_the_menu(somebody, site):
     """Accessible without a login too, with our own fonts, and signing out works from the menu."""
     person = somebody("dan")
     page = person.page
-    person.press("Your account")
+    account = page.get_by_role("button", name="Your account")
+    expect(account.locator("svg")).to_be_visible()  # an icon in place of a missing photo
+    account.click()
     expect(page.get_by_role("link", name="Account")).to_be_visible()
+    expect(page.locator("#menu").get_by_text("dan", exact=True)).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.get_by_role("link", name="Account")).to_be_hidden()
     page.goto("/#/overview")  # an old bookmark
     expect(page.get_by_role("heading", level=1, name="Usage")).to_be_visible()
 
+    # A chosen theme stays, on every page. Choosing the system's one stores nothing.
+    ground = "getComputedStyle(document.documentElement).backgroundColor"
+    light = page.evaluate(ground)
+    person.press("Use the dark theme")
+    dark = page.evaluate(ground)
+    assert light != dark
+    page.reload()
+    expect(page.get_by_role("button", name="Use the light theme")).to_be_visible()
+    assert page.evaluate(ground) == dark
+    page.goto("/login/github/callback")  # the page about a problem with the sign-in
+    expect(page.get_by_role("heading", name="You are not signed in")).to_be_visible()
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == dark
+    page.goto("/")
+
     person.press("Your account")
     page.get_by_role("button", name="Sign out").click()
     enter = page.get_by_role("link", name="Continue with GitHub")
     expect(enter).to_be_visible()
+    assert page.evaluate(ground) == dark
+    person.press("Use the light theme")
+    assert page.evaluate(ground) == light
+    assert page.evaluate("localStorage.length") == 0
     source = AXE.read_text()
     for width, scheme in ((1280, "light"), (1280, "dark"), (320, "light")):
         page.set_viewport_size({"width": width, "height": 800})

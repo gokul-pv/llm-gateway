@@ -17,13 +17,14 @@ from backend.shared.service import TOO_POWERFUL
 # the whole account of a valid session.
 RIGHTS = """
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;
-GRANT SELECT, INSERT ON workspaces, users TO %1$I;
+GRANT SELECT, INSERT ON workspaces TO %1$I;
+GRANT SELECT, INSERT, UPDATE (login, name, email) ON users TO %1$I;
 GRANT SELECT, INSERT, DELETE ON sessions TO %1$I;
 GRANT SELECT, INSERT, UPDATE (cancelled_at) ON gateway_keys TO %1$I;
 GRANT SELECT, INSERT (workspace_id, user_id, action, subject_id) ON audit_log TO %1$I;
 GRANT SELECT, INSERT, UPDATE (encrypted_key, last_four, free) ON provider_keys TO %1$I;
-GRANT SELECT ON current_prices, current_own_prices, current_fallbacks TO %1$I;
-GRANT SELECT, INSERT ON own_prices, fallbacks TO %1$I;
+GRANT SELECT ON current_prices, current_own_prices, current_fallbacks, current_own_limits TO %1$I;
+GRANT SELECT, INSERT ON own_prices, fallbacks, own_limits TO %1$I;
 GRANT SELECT, INSERT, UPDATE (cap_nanos, spent_nanos, reserved_nanos, month) ON budgets TO %1$I;
 GRANT SELECT, INSERT, UPDATE (charged_nanos, model, status, delay_ms, total_ms, input_tokens,
     output_tokens, cached_tokens, thinking_tokens, requests_left, requests_limit, tokens_left,

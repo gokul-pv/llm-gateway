@@ -15,12 +15,18 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 FOLDER = Path(__file__).parents[2] / "frontend" / "dist"
 
+# Where GitHub keeps the photo of each account, by its number. The policy allows nothing else there.
+PHOTOS = "https://avatars.githubusercontent.com/u/"
+
 # Only our own files, and nothing written into the page itself: a planted script does not run, and
-# it could not send a key anywhere else. https://www.w3.org/TR/CSP3/ (checked 2026-12-29)
+# it could not send a key anywhere else. The one exception is the photo of who is signed in. Only
+# GitHub sees who asks for a photo, so an attacker learns nothing from an address planted there.
+# https://www.w3.org/TR/CSP3/ (checked 2026-12-29)
 POLICY = "; ".join(
     [
         "default-src 'none'",
-        *(f"{kind}-src 'self'" for kind in ("script", "style", "img", "font", "connect")),
+        *(f"{kind}-src 'self'" for kind in ("script", "style", "font", "connect")),
+        f"img-src 'self' {PHOTOS}",
         *(f"{kind} 'none'" for kind in ("base-uri", "form-action", "frame-ancestors")),
         "require-trusted-types-for 'script'",
         "trusted-types 'none'",
@@ -81,7 +87,8 @@ def problem_answer(request: Request, status: int, message: str) -> Response:
     return HTMLResponse(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width"><title>Sign-in problem</title>'
-        '<link rel="stylesheet" href="/problem.css"><main><h1>You are not signed in</h1>'
+        '<link rel="stylesheet" href="/problem.css"><script src="/theme.js"></script>'
+        "<main><h1>You are not signed in</h1>"
         f'<p>{escape(message)}</p><p><a href="/">Back to the start</a></p></main></html>',
         status,
     )

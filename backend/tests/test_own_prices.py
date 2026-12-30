@@ -6,6 +6,7 @@ import asyncpg
 import httpx2
 import pytest
 
+from backend.gateway.providers import PROVIDERS
 from backend.tests.customer import INPUT_PRICE, OUTPUT_PRICE, query
 from backend.tests.test_gateway_keys import create
 from backend.tests.test_login import Browser
@@ -93,6 +94,21 @@ def test_an_app_finds_the_model_in_its_list(world, user):
     set_price(user, "without-key", provider="groq")
 
     assert names(world, app) == ["openai/listed", "openai/m"]
+
+
+def test_a_model_without_a_price_is_shown_and_takes_a_price_of_the_user(user):
+    model = PROVIDERS["nvidia"].without_price[0]
+
+    def shown() -> list[dict]:
+        found = [m for m in user.get("/models").json() if m["provider"] == "nvidia"]
+        assert len(found) == len(PROVIDERS["nvidia"].without_price)
+        return [m for m in found if m["model"] == model]
+
+    empty: dict = {"prices": [], "source": None, "own_price": None}
+    assert shown() == [{"provider": "nvidia", "model": model} | empty]
+    price = set_price(user, model, provider="nvidia")
+    (found,) = shown()
+    assert (found["own_price"], len(found["prices"])) == (price, 1)
 
 
 def test_our_price_wins(world, user):

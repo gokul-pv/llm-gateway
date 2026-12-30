@@ -23,6 +23,7 @@ from backend.tests.test_routes import all_paths
 from experiments.common.processes import new_database, running_app
 
 FALLBACK = {"model": "openai/m", "backup": "groq/m"}
+LIMITS = {"model": "gemini/m", "calls_a_minute": 1, "tokens_a_minute": 2, "calls_a_day": 3}
 # Every route that needs a login, with what Ann sends to it. If a new route takes the id of a
 # thing in its body or after a "?", put Ben's id there and check the answer in a test of its own.
 ROUTES: dict[tuple[str, str], dict | None] = {
@@ -47,6 +48,8 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("GET", "/logs"): None,  # ids after the "?" are in test_logs.py
     ("GET", "/logs/models"): None,
     ("GET", "/rate-limits"): None,
+    ("POST", "/own-limits"): LIMITS,
+    ("POST", "/own-limits/{limits_id}/remove"): None,
     ("GET", "/metrics"): None,
     ("POST", "/account/delete"): None,
 }
@@ -99,6 +102,9 @@ def things(browser: Browser, path: str) -> dict[str, str]:
     if path.startswith("/fallbacks"):
         planted = FALLBACK | {"backup": "groq/planted-model"}
         return {"fallback_id": browser.post("/fallbacks", json=planted).json()["id"]}
+    if path == "/rate-limits" or path.startswith("/own-limits"):
+        limits = LIMITS | {"model": "gemini/planted-model"}
+        return {"limits_id": browser.post("/own-limits", json=limits).json()["id"]}
     return {"key_id": create(browser, "planted app")["id"]}
 
 

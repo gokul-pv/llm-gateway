@@ -117,7 +117,7 @@ Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
 because without that change they would work again. Undoing change 0005 keeps the costs of removed provider
-keys, but forgets which keys were marked free.
+keys, but forgets which keys were marked free. After change 0016, everybody has to sign in again.
 
 ## Sign in with GitHub
 
@@ -134,6 +134,9 @@ checked 2026-12-28):
 Start the control API with the client id and the client secret instead of the fake values. Never put the
 secret in a file of this repository. Then open `http://127.0.0.1:8001/`, exactly like this and
 not with `localhost`: the address must be the same as in `LLM_GATEWAY_PUBLIC_URL`.
+
+GitHub asks people to agree that we read their email addresses. You set nothing for this at the OAuth app. Who
+refuses can still sign in; the page then shows no email.
 
 For a real server use a second OAuth app and an `https://` address.
 
@@ -162,7 +165,7 @@ cookie and an `Origin` header with the public address. All bodies are JSON:
 
 | Request | Body | What happens |
 |---|---|---|
-| `GET /models` | | Lists the models that we know, with their prices and sources, and your own |
+| `GET /models` | | Lists the models that we know, with their prices and sources, and your own. Without prices if the provider publishes none |
 | `POST /own-prices` | `{"provider": "nvidia", "model": "...", "input_nanos_per_million": 200000000, "output_nanos_per_million": 800000000}` | Your price for a model that we do not know: here $0.20 and $0.80 for a million tokens |
 | `POST /own-prices/{id}/remove` | | The model is refused again on a paid key |
 
@@ -170,7 +173,8 @@ cookie and an `Origin` header with the public address. All bodies are JSON:
 - If the provider has several prices for input, for example for long requests, enter the highest.
 - If we learn a price for the model later, ours counts.
 
-**For the operator:** check the prices again from time to time. A new price is a new line in `prices.csv` with
+**For the operator:** the models of NVIDIA, which publishes no prices, are a list in `backend/gateway/providers.py`.
+Compare it with [NVIDIA's own](https://integrate.api.nvidia.com/v1/models) from time to time. Also check the prices again. A new price is a new line in `prices.csv` with
 the date from which it counts; never change a line. A line with empty prices ends a price. For OpenRouter,
 `uv run python -m backend.migrations.openrouter_prices` adds the changed ones. Read them before you commit.
 
@@ -181,6 +185,14 @@ the date from which it counts; never change a line. A line with empty prices end
 | `GET /fallbacks` | | Lists your backups |
 | `POST /fallbacks` | `{"model": "openai/...", "backup": "groq/..."}` | If the first model's provider fails, the second gets the call. One backup for each model; a new one replaces the old |
 | `POST /fallbacks/{id}/remove` | | No backup any more |
+
+## Rate limits
+
+| Request | Body | What happens |
+|---|---|---|
+| `GET /rate-limits` | | How close each model of the last 24 hours came to its limits |
+| `POST /own-limits` | `{"model": "gemini/...", "calls_a_minute": 10, "tokens_a_minute": 250000, "calls_a_day": 20}` | Limits that you copied from the provider. At least one; leave out what has no limit. New ones replace the old |
+| `POST /own-limits/{id}/remove` | | The model has no entered limits any more |
 
 ## The account
 
