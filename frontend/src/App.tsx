@@ -10,14 +10,21 @@ import { SignIn } from "./pages/SignIn";
 import { Notice, Show, useChange } from "./parts";
 
 const PAGES = {
-  overview: { title: "Overview", show: Overview },
-  "provider-keys": { title: "Provider keys", show: ProviderKeys },
+  usage: { title: "Usage", show: Overview },
   apps: { title: "Apps", show: Apps },
-  models: { title: "Models", show: Models },
+  "provider-keys": { title: "Provider keys", show: ProviderKeys },
+  models: { title: "Prices", show: Models },
   backups: { title: "Backups", show: Backups },
   account: { title: "Account", show: Account },
 };
 type Name = keyof typeof PAGES;
+
+/** The links at the top. Each opens its first page; the others are at the side. */
+const PARTS: { title: string; pages: Name[] }[] = [
+  { title: "Dashboard", pages: ["usage"] },
+  { title: "Keys", pages: ["apps", "provider-keys"] },
+  { title: "Models", pages: ["models", "backups"] },
+];
 
 function hashChanges(listener: () => void) {
   addEventListener("hashchange", listener);
@@ -27,7 +34,7 @@ function hashChanges(listener: () => void) {
 /** The part after "#/" says which page is open, so back, forward and bookmarks work. */
 function usePage(): Name {
   const name = useSyncExternalStore(hashChanges, () => location.hash.slice(2));
-  return Object.hasOwn(PAGES, name) ? (name as Name) : "overview";
+  return Object.hasOwn(PAGES, name) ? (name as Name) : "usage"; // also for "overview", its old name
 }
 
 export function App() {
@@ -41,7 +48,9 @@ export function App() {
 function SignedIn({ me }: { me: Me }) {
   const name = usePage();
   const { title, show: Page } = PAGES[name];
+  const part = PARTS.find((each) => each.pages.includes(name));
   const heading = useRef<HTMLHeadingElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const opened = useRef(name);
   const { busy, problem, run } = useChange();
   useEffect(() => {
@@ -51,7 +60,7 @@ function SignedIn({ me }: { me: Me }) {
   }, [name, title]);
 
   return (
-    <>
+    <div className="frame">
       <a
         className="skip"
         href="#main"
@@ -63,31 +72,48 @@ function SignedIn({ me }: { me: Me }) {
         Skip to the content
       </a>
       <header className="top">
-        <a className="brand" href="#/overview">
-          <img src="/favicon.svg" alt="" width="24" height="24" />
+        <a className="brand" href="#/usage">
+          <img src="/favicon.svg" alt="" width="26" height="26" />
           LLM gateway
         </a>
-        <nav aria-label="Pages">
-          {Object.entries(PAGES).map(([each, page]) => (
-            <a key={each} href={`#/${each}`} aria-current={each === name ? "page" : undefined}>
-              {page.title}
+        <nav aria-label="Main">
+          {PARTS.map((each) => (
+            <a key={each.title} href={`#/${each.pages[0]}`} aria-current={each === part ? "true" : undefined}>
+              {each.title}
             </a>
           ))}
         </nav>
-        <button
-          type="button"
-          className="quiet"
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              await send("/logout");
-              location.assign("/");
-            })
-          }
-        >
-          Sign out
+        <button type="button" className="round" popoverTarget="menu" aria-label="Your account">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" aria-hidden="true">
+            <path strokeWidth="1.75" strokeLinecap="round" d="M5 20a7 7 0 0 1 14 0M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
+          </svg>
         </button>
+        <div id="menu" className="menu" popover="auto" ref={menu}>
+          <a href="#/account" onClick={() => menu.current?.hidePopover()}>
+            Account
+          </a>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              menu.current?.hidePopover();
+              void run(async () => {
+                await send("/logout");
+                location.assign("/");
+              });
+            }}
+          >
+            Sign out
+          </button>
+        </div>
       </header>
+      <nav className="side" aria-label={part?.title ?? "Account"}>
+        {(part?.pages ?? (["account"] as const)).map((each) => (
+          <a key={each} href={`#/${each}`} aria-current={each === name ? "page" : undefined}>
+            {PAGES[each].title}
+          </a>
+        ))}
+      </nav>
       <main id="main">
         {problem && <Notice kind="bad">{problem}</Notice>}
         <h1 ref={heading} tabIndex={-1}>
@@ -95,6 +121,6 @@ function SignedIn({ me }: { me: Me }) {
         </h1>
         <Page key={name} me={me} />
       </main>
-    </>
+    </div>
   );
 }

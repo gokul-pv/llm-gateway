@@ -12,37 +12,43 @@ export function DayChart({ days }: { days: Usage["days"] }) {
   const slot = 100 / days.length;
   const shown = at === undefined ? undefined : days[at];
   return (
-    <figure className="chart">
+    <figure className="chart box">
       <figcaption>
         Cost for each day (UTC)
         <span className="now">
           {shown
             ? `${day(shown.day)}: ${dollars(shown.cost_nanos)}, ${plural(shown.calls, "call")}`
-            : most > 0 && `Highest: ${dollars(most)}`}
+            : most > 0
+              ? `Highest: ${dollars(most)}`
+              : "No cost in this period"}
         </span>
       </figcaption>
-      <div className="bars" aria-hidden="true" onPointerLeave={() => setAt(undefined)}>
-        {days.map((each, index) => (
-          <div
-            key={each.day}
-            className="slot"
-            style={{ width: `${slot}%`, height: HEIGHT }}
-            onPointerEnter={() => setAt(index)}
-          >
-            <div
-              className="bar"
-              style={{
-                // A day with a small cost still shows a line.
-                height: each.cost_nanos ? Math.max(2, (each.cost_nanos / most) * HEIGHT) : 0,
-              }}
-            />
+      {most > 0 && (
+        <>
+          <div className="bars" aria-hidden="true" onPointerLeave={() => setAt(undefined)}>
+            {days.map((each, index) => (
+              <div
+                key={each.day}
+                className="slot"
+                style={{ width: `${slot}%`, height: HEIGHT }}
+                onPointerEnter={() => setAt(index)}
+              >
+                <div
+                  className="bar"
+                  style={{
+                    // A day with a small cost still shows a line.
+                    height: each.cost_nanos ? Math.max(2, (each.cost_nanos / most) * HEIGHT) : 0,
+                  }}
+                />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="axis" aria-hidden="true">
-        <span>{day(days[0]?.day ?? "")}</span>
-        <span>{day(days.at(-1)?.day ?? "")}</span>
-      </div>
+          <div className="axis" aria-hidden="true">
+            <span>{day(days[0]?.day ?? "")}</span>
+            <span>{day(days.at(-1)?.day ?? "")}</span>
+          </div>
+        </>
+      )}
       <details>
         <summary>Show as a table</summary>
         <Table label="Cost for each day">

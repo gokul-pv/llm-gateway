@@ -28,6 +28,7 @@ called an ADR (architecture decision record).
 | [20](0020-how-failover-works.md) | Failover in detail: one backup, early stream errors, two records | Agent (Claude) | Accepted; built and tested |
 | [21](0021-accounts.md) | Accounts: deletion, limits, and Postgres as a second barrier | Agent (Claude) | Accepted; built and tested |
 | [22](0022-the-web-page.md) | The web page: served by the control API, with a strict policy | Agent (Claude); the owner chose the calm style | Accepted; built and tested in a real browser, pretend services |
+| [23](0023-the-look-of-the-page.md) | The look of the page: a neutral console, where colour means something | Human (project owner) chose the direction; the agent chose the details | Accepted; built and tested, three pages planned |
 
 ## Add one
 

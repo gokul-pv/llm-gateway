@@ -77,7 +77,7 @@ function Caps({ me, keys }: { me: Me; keys: ProviderKey[] }) {
       <h2>Spending this month</h2>
       <ul className="caps">
         {keys.map((key) => (
-          <li key={key.id}>
+          <li key={key.id} className="box">
             <h3>{name(key.provider)}</h3>
             <Cap keyInfo={key} />
           </li>
@@ -232,7 +232,9 @@ function Numbers({ me, usage }: { me: Me; usage: Usage }) {
             <tbody>
               {troubles.map((each) => (
                 <tr key={each.status}>
-                  <th scope="row">{each.status}</th>
+                  <th scope="row">
+                    <span className="status">{each.status}</span>
+                  </th>
                   <td>{MEANING[each.status ?? 0] ?? "The provider refused the call."}</td>
                   <td className="number">{count(each.calls)}</td>
                 </tr>

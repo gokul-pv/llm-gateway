@@ -28,7 +28,14 @@ MINE = """
 SELECT count(*) AS calls, sum(charged_nanos)::bigint AS cost
 FROM calls JOIN gateway_keys g ON g.id = gateway_key_id WHERE g.name = 'my <b>app</b>'
 """
-PAGES = ("Overview", "Provider keys", "Apps", "Models", "Backups", "Account")
+# Each page, and the link at the top that leads to it.
+PAGES = {
+    "Usage": "Dashboard",
+    "Apps": "Keys",
+    "Provider keys": "Keys",
+    "Prices": "Models",
+    "Backups": "Models",
+}
 
 
 @dataclass
@@ -109,8 +116,19 @@ class Person:
     errors: list[str] = field(default_factory=list)
 
     def open(self, name: str) -> None:
-        self.page.get_by_role("navigation").get_by_role("link", name=name, exact=True).click()
+        if name == "Account":
+            self.open_menu(name)
+        else:
+            part = PAGES[name]
+            top = self.page.get_by_role("navigation", name="Main")
+            top.get_by_role("link", name=part, exact=True).click()
+            side = self.page.get_by_role("navigation", name=part)
+            side.get_by_role("link", name=name, exact=True).click()
         expect(self.page.get_by_role("heading", level=1, name=name)).to_be_visible()
+
+    def open_menu(self, name: str) -> None:
+        self.press("Your account")
+        self.page.locator("#menu").get_by_role("link", name=name).click()
 
     def press(self, name: str) -> None:
         self.page.get_by_role("button", name=name).click()
@@ -161,8 +179,8 @@ def somebody(chromium, site) -> Iterator:
         )
         made.append(person)
         person.page.goto("/")
-        person.page.get_by_role("link", name="Sign in with GitHub").click()
-        expect(person.page.get_by_role("heading", level=1, name="Overview")).to_be_visible()
+        person.page.get_by_role("link", name="Continue with GitHub").click()
+        expect(person.page.get_by_role("heading", level=1, name="Usage")).to_be_visible()
         return person
 
     yield make
@@ -188,7 +206,7 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
         site.call(app, "openai/brand-new")
 
     # A price for a model that nobody knows. Then it works.
-    ann.open("Models")
+    ann.open("Prices")
     ann.fill("Search", "openai/m")
     expect(page.get_by_role("row", name="openai/m ")).to_contain_text("$0.15")
     ann.fill("Model, as the provider writes it", "brand-new")
@@ -207,7 +225,7 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
     ann.add_key("Groq", None)
     expect(page.get_by_role("article", name="Groq")).to_contain_text("Marked free")
     ann.open("Backups")
-    ann.fill("Model", "openai/m")
+    page.get_by_role("combobox", name="Model").fill("openai/m")
     page.get_by_label("Backup", exact=True).fill("groq/m")
     use = page.get_by_role("button", name="Use this backup")
     expect(use).to_be_disabled()
@@ -216,7 +234,7 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
     expect(page.get_by_role("cell", name="groq/m")).to_be_visible()
 
     # The dashboard says what the database says.
-    ann.open("Overview")
+    ann.open("Usage")
     truth = site.one(MINE)
     total = page.get_by_role("region", name="Cost for each app").get_by_role("row", name="All")
     expect(total.get_by_role("cell").nth(0)).to_have_text(str(truth["calls"]))
@@ -251,7 +269,7 @@ def test_a_new_user_does_everything_on_the_page(somebody, site):
     expect(last).to_be_disabled()
     ann.fill('Type "delete" to go on', "delete")
     last.click()
-    expect(page.get_by_role("link", name="Sign in with GitHub")).to_be_visible()
+    expect(page.get_by_role("link", name="Continue with GitHub")).to_be_visible()
     assert site.one("SELECT count(*) FROM users") == {"count": 0}
 
 
@@ -263,11 +281,17 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
     for model in ("openai/m", "groq/m"):
         site.call(app, model)
     page = ben.page
+    ben.open("Backups")
+    page.get_by_role("combobox", name="Model").fill("openai/m")
+    page.get_by_label("Backup", exact=True).fill("groq/m")
+    page.get_by_label("Groq may get these texts").check()
+    ben.press("Use this backup")
+    expect(page.get_by_role("cell", name="groq/m")).to_be_visible()
     source = AXE.read_text()
     for width, scheme in ((1280, "light"), (1280, "dark"), (320, "light")):
         page.set_viewport_size({"width": width, "height": 800})
         page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
-        for name in PAGES:
+        for name in (*PAGES, "Account"):
             ben.open(name)
             expect(page.locator(".loading")).to_have_count(0)
             if name == "Provider keys":
@@ -349,14 +373,14 @@ def test_the_form_sends_the_provider_that_it_shows(somebody):
 def test_a_login_that_ended_leads_to_the_start(somebody, site):
     person = somebody("ann")
     site.one("DELETE FROM sessions")
-    person.page.get_by_role("link", name="Account").click()
-    expect(person.page.get_by_role("link", name="Sign in with GitHub")).to_be_visible()
+    person.open_menu("Account")
+    expect(person.page.get_by_role("link", name="Continue with GitHub")).to_be_visible()
 
 
 def test_a_refused_change_says_why(somebody):
     person = somebody("cat")
     person.open("Backups")
-    person.fill("Model", "openai/m")
+    person.page.get_by_role("combobox", name="Model").fill("openai/m")
     person.page.get_by_label("Backup", exact=True).fill("openai/n")
     expect(person.page.get_by_text("Choose another provider.")).to_be_visible()
     person.page.get_by_label("Backup", exact=True).fill("groq/m")
@@ -366,9 +390,45 @@ def test_a_refused_change_says_why(somebody):
     expect(person.page.get_by_text("Not used: there is no key")).to_be_visible()
 
     # What only the program can know is shown as it says it.
-    person.open("Models")
+    person.open("Prices")
     person.fill("Model, as the provider writes it", "with spaces")
     person.fill("Input, dollars for a million tokens", "1")
     person.fill("Output, dollars for a million tokens", "1")
     person.press("Save price")
     expect(person.page.get_by_role("alert")).to_be_visible()
+
+
+def test_the_sign_in_page_and_the_menu(somebody, site):
+    """Accessible without a login too, with our own fonts, and signing out works from the menu."""
+    person = somebody("dan")
+    page = person.page
+    person.press("Your account")
+    expect(page.get_by_role("link", name="Account")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("link", name="Account")).to_be_hidden()
+    page.goto("/#/overview")  # an old bookmark
+    expect(page.get_by_role("heading", level=1, name="Usage")).to_be_visible()
+
+    person.press("Your account")
+    page.get_by_role("button", name="Sign out").click()
+    enter = page.get_by_role("link", name="Continue with GitHub")
+    expect(enter).to_be_visible()
+    source = AXE.read_text()
+    for width, scheme in ((1280, "light"), (1280, "dark"), (320, "light")):
+        page.set_viewport_size({"width": width, "height": 800})
+        page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
+        logo = enter.locator("img")
+        # The button is dark in light mode, so the logo changes to the other official file.
+        colour = "black" if scheme == "dark" else "white"
+        page.wait_for_function(
+            "([img, name]) => img.complete && img.naturalWidth && img.currentSrc.includes(name)",
+            arg=[logo.element_handle(), colour],
+        )
+        page.evaluate(source)
+        found = page.evaluate("async () => (await axe.run()).violations")
+        assert [(v["id"], [n["html"][:200] for n in v["nodes"]]) for v in found] == []
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+    page.evaluate("document.fonts.ready.then(() => null)")
+    fonts = page.evaluate("[...document.fonts].map(font => [font.family, font.status])")
+    loaded = {name.strip('"') for name, status in fonts if status == "loaded"}
+    assert loaded == {"Inter Variable", "Space Grotesk Variable"}
