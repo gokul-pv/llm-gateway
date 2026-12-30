@@ -11,10 +11,13 @@ models: any model works that your key can use.
 |---|---|---|---|
 | OpenAI | `openai/gpt-...` | [list](https://developers.openai.com/api/docs/models) | No |
 | Gemini | `gemini/gemini-helium` | [list](https://aistudio.google.com/docs/models) | Recorded answers |
-| NVIDIA | `nvidia/openai/gpt-oss-120b` | [list](https://build.nvidia.com/models) | No, from its documents |
-| Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | No, from its documents |
-| OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | No, from its documents |
-| W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | No, from its documents |
+| NVIDIA | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | [list](https://build.nvidia.com/models) | Ten recorded answers |
+| Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | Three recorded answers |
+| OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | Only one error, 429 |
+| W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | Three recorded answers |
+
+**Providers switch old models off.** NVIDIA did that with `openai/gpt-oss-120b` on 3 September 2026, and answers
+[410](../../backend/tests/recordings/nvidia/error_410.body) since then. Your app gets that status too.
 
 **With a key marked free,** every model works at once. **With a paid key,** the gateway needs a price for
 the model, or the spending cap could not hold.

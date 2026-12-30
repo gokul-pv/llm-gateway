@@ -1,0 +1,32 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "does-not-exist",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hello"
+        }
+      ],
+      "reasoning_effort": "medium",
+      "max_tokens": 3000
+    }
+  },
+  "status": 404,
+  "headers": {
+    "content-type": "text/plain; charset=utf-8"
+  },
+  "headers_left_out": [
+    "connection",
+    "content-length",
+    "date",
+    "nvcf-error-source",
+    "vary",
+    "x-content-type-options",
+    "x-request-id"
+  ],
+  "removed": {}
+}

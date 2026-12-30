@@ -83,13 +83,15 @@ page must say this. A cap set at the provider as well is a good second barrier.
 | `prices` | Prices for a million tokens, with the date from which they apply and the source. From [`prices.csv`](../../backend/migrations/prices.csv) |
 | `own_prices` | Prices that users entered for models that we do not know. Never changed, only added |
 | `audit_log` | Who added, changed or removed a key, cap or backup. Written together with the change. Built for keys, caps, own prices and backups |
+| `deleted_accounts` | A random number and the time of each deletion. The programs cannot read it |
 
-Every table except `prices` has a `workspace_id` from the first day. Adding it later would mean
+Every table except the prices has a `workspace_id` from the first day. Adding it later would mean
 changing every query.
 
 The programs use a database user of their own, with only the rights in
 [`rights.py`](../../backend/migrations/rights.py). It can add entries to the audit log, but not change or
-delete them ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)).
+delete them ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)). Postgres shows it only the rows of the
+customer that the program names. A function deletes an account ([decision 21](../decisions/0021-accounts.md)).
 
 ## Libraries
 

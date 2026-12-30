@@ -1,0 +1,499 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Use one tool: how is the weather in Köln?"
+        }
+      ],
+      "reasoning_effort": "medium",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Current weather in one city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "get_forecast",
+            "description": "Weather forecast for one city and one day",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day, as YYYY-MM-DD"
+                }
+              },
+              "required": [
+                "city",
+                "day"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "find_trains",
+            "description": "Find trains between two cities",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                },
+                "end": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day, as YYYY-MM-DD"
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "day"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "book_train",
+            "description": "Book seats on a train",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "train": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day, as YYYY-MM-DD"
+                },
+                "seats": {
+                  "type": "integer",
+                  "description": "How many, at least 1"
+                }
+              },
+              "required": [
+                "train",
+                "day",
+                "seats"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "find_hotels",
+            "description": "Find hotels with free rooms",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day, as YYYY-MM-DD"
+                },
+                "guests": {
+                  "type": "integer",
+                  "description": "How many, at least 1"
+                }
+              },
+              "required": [
+                "city",
+                "day",
+                "guests"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "book_hotel",
+            "description": "Book a room in a hotel",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "hotel": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day, as YYYY-MM-DD"
+                },
+                "nights": {
+                  "type": "integer",
+                  "description": "How many, at least 1"
+                }
+              },
+              "required": [
+                "hotel",
+                "day",
+                "nights"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "get_order",
+            "description": "Look up an order and its articles",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                }
+              },
+              "required": [
+                "order"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "list_orders",
+            "description": "List all orders of one customer",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "description": "Email address of the customer"
+                }
+              },
+              "required": [
+                "email"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "cancel_order",
+            "description": "Cancel an order that was not sent yet",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "order",
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "track_parcel",
+            "description": "Show where the parcel of an order is",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                }
+              },
+              "required": [
+                "order"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "change_delivery_day",
+            "description": "Move a delivery to another day",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                },
+                "day": {
+                  "type": "string",
+                  "description": "The day, as YYYY-MM-DD"
+                }
+              },
+              "required": [
+                "order",
+                "day"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "start_return",
+            "description": "Start the return of an order",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "order",
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "get_refund",
+            "description": "Show whether the money was paid back",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                }
+              },
+              "required": [
+                "order"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "find_customer",
+            "description": "Find a customer by email address",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "description": "Email address of the customer"
+                }
+              },
+              "required": [
+                "email"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "send_email",
+            "description": "Send an email to a customer",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string",
+                  "description": "Email address of the customer"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "email",
+                "text"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "write_note",
+            "description": "Add an internal note to an order",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "order": {
+                  "type": "string",
+                  "description": "Number of the order, for example A-1001"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "order",
+                "text"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "search_articles",
+            "description": "Search the shop for articles",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "words": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                },
+                "limit": {
+                  "type": "integer",
+                  "description": "How many, at least 1"
+                }
+              },
+              "required": [
+                "words",
+                "limit"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "check_stock",
+            "description": "Show how many pieces of an article are left",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "article": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "article"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "translate",
+            "description": "Translate a text into another language",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                },
+                "language": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "text",
+                "language"
+              ]
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "ask_a_person",
+            "description": "Hand the conversation to a person of the support team",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "summary": {
+                  "type": "string",
+                  "description": "The text, in the language of the customer"
+                }
+              },
+              "required": [
+                "summary"
+              ]
+            }
+          }
+        }
+      ],
+      "max_tokens": 3000
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "headers_left_out": [
+    "access-control-expose-headers",
+    "connection",
+    "content-length",
+    "date",
+    "nvcf-reqid",
+    "nvcf-status",
+    "vary",
+    "x-request-id"
+  ],
+  "removed": {
+    "number": 1,
+    "id": 1,
+    "long id": 1
+  }
+}

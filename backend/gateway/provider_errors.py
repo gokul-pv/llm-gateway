@@ -81,7 +81,7 @@ def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> 
     field = next((name for name in ChatRequest.model_fields if name == detail.param), None)
     about = f" It is about the field {field}." if field else ""
     message = f"{provider} refused the call with status {status}.{about}"
-    if status == 404:
+    if status in (404, 410):  # 410: NVIDIA switched the model off
         message += " It may not know this model, or the provider key may not use it."
     code = "provider_refused" if status < 500 else "provider_failed"
     return Refusal(status, code, message, param=field, headers=headers)

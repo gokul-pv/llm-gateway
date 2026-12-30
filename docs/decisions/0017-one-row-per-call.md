@@ -49,7 +49,7 @@ twice, and a free key that is removed at the last moment. The product was right,
 
 - **The table grows by one row for each call, and nobody deletes old ones yet.** We measured 270 to 430 bytes
   for each row with its indexes, so a million calls take up to about half a gigabyte. Refused calls count too,
-  and nothing limits how many an app makes (task 1.10).
+  and we limit only how many of them run at the same time.
 - A row without a status is a call that is still running, or one that was never completed. Task 3.3 closes those.
 - If the database fails at the end of a call, the record has no real cost. The log has it, with the id of the
   call. If it was higher than the reservation, a person has to correct it.

@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-29
 - **Decided by:** Agent (Claude), open to challenge by the owner
-- **Status:** Accepted. Built and tested
+- **Status:** Accepted. Built and tested. [Decision 21](0021-accounts.md) adds the way to delete an account. Since then
+  both programs check their database user, and they can read the log
 
 ## Question
 

@@ -182,6 +182,18 @@ the date from which it counts; never change a line. A line with empty prices end
 | `POST /fallbacks` | `{"model": "openai/...", "backup": "groq/..."}` | If the first model's provider fails, the second gets the call. One backup for each model; a new one replaces the old |
 | `POST /fallbacks/{id}/remove` | | No backup any more |
 
+## The account
+
+| Request | What happens |
+|---|---|
+| `GET /audit-log` | The newest 500 changes: when, what and which key, price or backup |
+| `POST /account/delete` | Deletes the account with everything in it, at once and for good. Cancel your keys at the providers too, because backups of the database can still contain them |
+
+There are limits: ten sign-ins in a minute from one address, and 500 changes a day. Cancelling and
+removing always work. If a proxy stands in front of the control API, start `uvicorn` with
+[`--forwarded-allow-ips`](https://uvicorn.dev/settings/#http) and the proxy's address. Otherwise
+all people have the same address and share one limit.
+
 ## Before your first commit
 
 ```bash

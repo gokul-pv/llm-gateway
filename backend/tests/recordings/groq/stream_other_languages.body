@@ -1,0 +1,120 @@
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"x_groq":{"id":"removed","seed":0}}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":"Provide","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" two","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" sentences","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":":","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" one","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" German","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":",","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" one","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" Japanese","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":",","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" each","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" with","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":" emoji","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"reasoning":".","channel":"analysis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"Der"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" Neb"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"el"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" um"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"h"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"üllt"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" die"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" Stadt"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" in"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" sil"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"ber"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"nes"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" Geheim"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"nis"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":" "},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"🌫"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"️"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"  \n"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"霧"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"が"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"静"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"か"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"に"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"山"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"々"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"を"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"包"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"み"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"、"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"朝"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"の"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"光"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"を"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"柔"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"ら"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"か"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"く"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"染"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"め"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"る"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"🌫"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{"content":"️"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}],"x_groq":{"id":"removed","usage":{"queue_time":0.191839308,"prompt_tokens":87,"prompt_time":0.050355662,"completion_tokens":68,"completion_time":0.071726899,"total_tokens":155,"total_time":0.122082561,"completion_tokens_details":{"reasoning_tokens":15}}},"usage":{"queue_time":0.191839308,"prompt_tokens":87,"prompt_time":0.050355662,"completion_tokens":68,"completion_time":0.071726899,"total_tokens":155,"total_time":0.122082561,"completion_tokens_details":{"reasoning_tokens":15}}}
+
+data: {"id":"removed","object":"chat.completion.chunk","created":0,"model":"openai/gpt-oss-20b","system_fingerprint":"fp_ed70b23331","choices":[],"usage":{"queue_time":0.191839308,"prompt_tokens":87,"prompt_time":0.050355662,"completion_tokens":68,"completion_time":0.071726899,"total_tokens":155,"total_time":0.122082561,"completion_tokens_details":{"reasoning_tokens":15}},"service_tier":"on_demand"}
+
+data: [DONE]
+

@@ -1,0 +1,63 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Use the tool for both at once: the weather in Köln and in Bonn?"
+        }
+      ],
+      "reasoning_effort": "medium",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Current weather in one city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        }
+      ],
+      "max_tokens": 3000,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream"
+  },
+  "headers_left_out": [
+    "access-control-expose-headers",
+    "cache-control",
+    "connection",
+    "date",
+    "nvcf-reqid",
+    "nvcf-status",
+    "transfer-encoding",
+    "vary",
+    "x-request-id"
+  ],
+  "removed": {
+    "number": 17,
+    "id": 17,
+    "long id": 1
+  }
+}

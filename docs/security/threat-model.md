@@ -5,7 +5,7 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, and the audit log for both. Steps 8 and 9 in part, see below.
+steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8 without traces, which do not exist yet. Step 9 in part, see below.
 
 ## Step by step
 
@@ -37,29 +37,30 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | | Sending someone to a false page after login | **Tested:** the address after login is fixed |
 | Changing data | Another website acting as the user | **Tested:** `SameSite` cookies and an origin check |
 | Denying an action | "I did not raise that cap" | **Tested** for keys, caps, own prices and backups: an audit log that the programs' database user can add to but not change ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)). Someone who controls the control API can add false entries, but not remove any. An entry says that a cap changed, not to what |
-| Leaking data | One customer seeing another's data | **Tested:** `workspace_id` in every query of the control API. A test finds all routes, and one customer gets the same "not found" for another's things as for things that do not exist. **Planned:** database row rules as a second barrier (task 1.13) |
+| Leaking data | One customer seeing another's data | **Tested:** `workspace_id` in every query of the control API. Postgres checks it a second time with row rules ([decision 21](../decisions/0021-accounts.md)). A test finds all routes, and one customer gets the same "not found" for another's things as for things that do not exist. The same test passes when every query forgets the customer |
 | | Prompts in our database | **Tested:** a text planted in every place of a request that can hold one is not in the database. The name of an unknown model is not stored either |
-| | Prompts sent to a backup provider the user did not expect | **Tested:** no backup unless this user chose it for this model. **Planned:** the page names the company first ([decision 11](../decisions/0011-failover.md)) |
-| Getting past a cap | Removing a provider key and adding it again, to start from zero | **Tested:** the budget stays when the key goes, and the programs' database user may not delete either. The same for going from paid to free and back ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)). **Open:** deleting the whole account and signing up again (task 1.11) |
-| | Marking a paid key as free, by mistake | **We cannot notice or stop it.** The control API's answer and the [guide](../guides/setup.md#add-a-provider-key) say so; the page will too (task 4.1). A limit set at the provider is the only protection |
+| | Prompts sent to a backup provider the user did not expect | **Tested:** no backup unless this user chose it for this model. The page names the company first, and the user has to agree ([decision 11](../decisions/0011-failover.md)) |
+| Getting past a cap | Removing a provider key and adding it again, to start from zero | **Tested:** the budget stays when the key goes, and the programs' database user may not delete either. The same for going from paid to free and back ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)). Deleting the whole account does start from zero, but only its signed-in owner can do that |
+| | Marking a paid key as free, by mistake | **We cannot notice or stop it.** The control API's answer and the [guide](../guides/setup.md#add-a-provider-key) say so, and so does the page. A limit set at the provider is the only protection |
 | | Changing a key from free to paid while a call starts | **Tested:** the call waits for the change and is then refused ([decision 17](../decisions/0017-one-row-per-call.md)) |
-| Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | Limits on size, time, open calls and stored keys (task 1.10) |
+| Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | **Tested:** limits on the size and time of a request, 100 running calls for each customer in each process, 500 changes a day |
 | Gaining rights | Using a route without signing in | **Tested:** every route needs a login unless it is listed as public. A test tries all routes. There are no roles yet |
 
 We ask GitHub for **no scopes**, which means [public information only](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps).
 A stolen GitHub token from us could not touch anyone's code. We drop the token right after login.
 We store GitHub's number for the account, not the name or email.
 
-**Still open:** nothing limits how often a stranger can start a login. Each finished attempt makes us
-ask GitHub once. Nothing limits how many gateway keys one user makes (task 1.10). A user has at most one
-stored key for each provider. The gateway does not
-check that its database user cannot change the audit log; only the control API does.
+**Sign-ins:** one address may finish ten in a minute, because each makes us ask GitHub once. An attacker with
+many addresses can do more. **Still open:** a stolen session can delete the account. The page asks the user
+to type a word first, but that does not stop a thief.
 
 **Step 8 so far:** a test puts a planted key into every field of every route of the control API, and
-searches the answers, its log and the database. The same for the gateway is task 1.7.
+searches the answers, its log and the database. Another one does the same with the gateway, and with every way in
+which a pretend provider repeats the stored key. It found that an answer which is not JSON went to the app unread.
 
 **Step 9 so far:** removing a key empties it in the table at once. Postgres can keep the old, still encrypted
-value in its files until it cleans up, and backups keep it longer. Deleting an account is task 1.11.
+value in its files until it cleans up, and backups keep it longer. Deleting the account removes everything
+except a random number and the time.
 
 ## Encryption in simple words
 

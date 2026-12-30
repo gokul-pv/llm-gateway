@@ -1,0 +1,59 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "z-ai/glm-5.3:free",
+      "messages": [
+        {
+          "role": "user",
+          "content": "What colour is a ripe banana? Answer in one sentence."
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_tokens": 3000,
+      "service_tier": "default",
+      "plugins": [
+        {
+          "id": "web",
+          "enabled": false
+        }
+      ],
+      "provider": {
+        "require_parameters": true,
+        "max_price": {
+          "prompt": "0.000000000",
+          "completion": "0.000000000",
+          "request": "0"
+        }
+      }
+    }
+  },
+  "status": 429,
+  "headers": {
+    "content-type": "application/json",
+    "retry-after": "5"
+  },
+  "headers_left_out": [
+    "access-control-allow-origin",
+    "access-control-expose-headers",
+    "alt-svc",
+    "cf-ray",
+    "connection",
+    "date",
+    "permissions-policy",
+    "referrer-policy",
+    "server",
+    "set-cookie",
+    "strict-transport-security",
+    "transfer-encoding",
+    "x-content-type-options",
+    "x-generation-id",
+    "x-openrouter-error-origin",
+    "x-openrouter-release"
+  ],
+  "removed": {
+    "id": 1
+  }
+}
