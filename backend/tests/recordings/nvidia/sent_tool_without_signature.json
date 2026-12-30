@@ -1,0 +1,76 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Use the tool: how is the weather in Köln?"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\": \"Köln\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "content": "18 degrees, light rain ☔",
+          "tool_call_id": "call_1"
+        }
+      ],
+      "reasoning_effort": "medium",
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Current weather in one city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        }
+      ],
+      "max_tokens": 3000
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "headers_left_out": [
+    "access-control-expose-headers",
+    "connection",
+    "content-length",
+    "date",
+    "nvcf-reqid",
+    "nvcf-status",
+    "vary",
+    "x-request-id"
+  ],
+  "removed": {
+    "number": 1,
+    "id": 1
+  }
+}

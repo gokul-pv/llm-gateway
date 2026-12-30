@@ -7,14 +7,14 @@ is saved as `error_503`.
 ## Record a provider
 
 `uv run python -m backend.tests.record <provider>` works for `gemini`, `nvidia`, `groq`, `openrouter` and
-`wandb`. Each needs a free key. **Use a key without a payment method.** So far Gemini is complete. Groq and W&B Inference have
-three good answers each, NVIDIA and OpenRouter one error each.
+`wandb`. Each needs a free key. **Use a key without a payment method.** So far Gemini and NVIDIA are
+complete. Groq and W&B Inference have three good answers each, OpenRouter has one error.
 
 | Provider | Key | Model | What a free key may do (checked 2026-12-29) |
 |---|---|---|---|
 | NVIDIA | [build.nvidia.com](https://build.nvidia.com/settings/api-keys) | `nvidia/nemotron-3-ultra-550b-a55b` | We found no official number |
 | Groq | [console.groq.com](https://console.groq.com/keys) | `openai/gpt-oss-20b` | [10 calls a minute, 100 a day](https://console.groq.com/docs/rate-limits) |
-| OpenRouter | [openrouter.ai](https://openrouter.ai/settings/keys) | `z-ai/glm-5.3:free` | [20 calls a minute, 50 a day](https://openrouter.ai/docs/api/reference/limits) |
+| OpenRouter | [openrouter.ai](https://openrouter.ai/settings/keys) | `particle-ai/particle-1:free` | [20 calls a minute, 50 a day](https://openrouter.ai/docs/api/reference/limits) |
 | W&B Inference | [forge.coreweave.com](https://forge.coreweave.com/settings) | `openai/gpt-oss-20b` | [An allowance; then calls stop until you upgrade](https://docs.coreweave.com/products/inference/serverless/usage-limits) |
 
 Every request is exactly what our gateway sends for that provider. A field that the gateway refuses for a
@@ -110,9 +110,23 @@ Each of these was seen in one or a few answers. It does not prove that Gemini al
 - Groq says how many calls and tokens are left. W&B Inference says nothing about it.
 - W&B Inference reports tokens from a cache, Groq did not.
 
-**NVIDIA** had switched the model off that we chose from its documents: status 410, and an error in its own
-form without the field `error`. **OpenRouter** answered 429 although the free limit was not reached: the seller
-behind the free model was overloaded. It says so only in `metadata.raw`.
+**NVIDIA** (2026-12-30, ten answers):
+
+- It accepts tools, although the reference of this model does not name them.
+- Our limit for input tokens held in all nine good answers. The closest: it counted 292, and we reserved 455.
+- Its thoughts come in `reasoning_content`, and their tokens are part of `completion_tokens`.
+- With a limit of 60 tokens, the model only thought. The answer was empty, and all 60 tokens count.
+- We asked for two cities at once. The model called the tool for the first one only.
+- An unknown model gets status 404 with plain text, not JSON.
+- It said nothing about rate limits.
+- It had switched the model off that we chose first: status 410, and an error in its own form without the
+  field `error`.
+
+**OpenRouter** answered 429 although the free limit was not reached: the seller
+behind the free model `z-ai/glm-5.3:free` was overloaded. It says so only in `metadata.raw`. We now record with
+another one. Our gateway accepts only sellers that list every field it sends, and many free models list fewer:
+`google/gemma-4-26b-a4b-it:free` has no `reasoning_effort`, no `stop` and no strict JSON
+([list](https://openrouter.ai/api/v1/models), checked 2026-12-30).
 
 ## What we took from Google's pages
 

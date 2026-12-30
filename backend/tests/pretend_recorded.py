@@ -115,10 +115,11 @@ async def like_openai(request: Request) -> Response:
     text = body["messages"][-1]["content"]
     message: dict = {"role": "assistant", "content": "Köln ☔", "reasoning": "I think."}
     reason = "length" if 60 in (body.get("max_tokens"), body.get("max_completion_tokens")) else ""
-    if "Use the tool" in text:
+    if "Use the tool" in text or "Use one tool" in text:
         function = {"name": "get_weather", "arguments": '{"city": "Köln"}'}
         message["content"] = None
-        message["tool_calls"] = [{"id": f"fc_{TOOL_ID}", "type": "function", "function": function}]
+        call = {"id": f"fc_{TOOL_ID}", "type": "function", "function": function}
+        message["tool_calls"] = [call] * (2 if "both at once" in text else 1)
     said = {
         "id": IDS[0],
         "created": int(CREATED),

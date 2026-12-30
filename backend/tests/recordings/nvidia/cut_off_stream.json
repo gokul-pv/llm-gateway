@@ -1,0 +1,41 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tell a long story about a snail."
+        }
+      ],
+      "reasoning_effort": "medium",
+      "max_tokens": 60,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream"
+  },
+  "headers_left_out": [
+    "access-control-expose-headers",
+    "cache-control",
+    "connection",
+    "date",
+    "nvcf-reqid",
+    "nvcf-status",
+    "transfer-encoding",
+    "vary",
+    "x-request-id"
+  ],
+  "removed": {
+    "number": 15,
+    "id": 15
+  }
+}
