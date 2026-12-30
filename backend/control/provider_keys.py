@@ -131,8 +131,9 @@ async def find(connection: asyncpg.Connection, login: Login) -> list[ProviderKey
     rows = await connection.fetch(
         "SELECT k.id, k.provider, k.last_four, k.encrypted_key IS NULL AS removed, k.free, "
         "CASE WHEN NOT k.free THEN b.cap_nanos END AS cap_nanos, "
-        "coalesce(b.spent_nanos, 0) AS spent_nanos, "
-        "coalesce(b.reserved_nanos, 0) AS reserved_nanos "
+        # The sums of an earlier month are over. The next call empties them.
+        "CASE WHEN b.month = this_month() THEN b.spent_nanos ELSE 0 END AS spent_nanos, "
+        "CASE WHEN b.month = this_month() THEN b.reserved_nanos ELSE 0 END AS reserved_nanos "
         "FROM provider_keys k LEFT JOIN budgets b ON b.provider_key_id = k.id "
         "WHERE k.workspace_id = $1 ORDER BY k.provider",
         login.workspace,

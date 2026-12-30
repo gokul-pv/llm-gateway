@@ -44,7 +44,11 @@ Make a new, empty database, and name it in a setting. Every setting starts with
 createdb llm_gateway_dev
 export LLM_GATEWAY_DATABASE_URL="postgresql:///llm_gateway_dev?host=/tmp"
 uv run python -m backend.migrations.run upgrade head
+uv run python -m backend.migrations.run prices load
 ```
+
+The second command puts the prices of [`prices.csv`](../../backend/migrations/prices.csv) into the database.
+Repeat it after every update of that file.
 
 You now own the tables, so you could also change the audit log. The programs must not be able to.
 Make a separate database user for them. It belongs to your whole Postgres server, so use a new name
@@ -130,12 +134,28 @@ The routes are for the future page. Until then, a program can use them with your
 | `POST /provider-keys/{id}/remove` | | Removes the key. Its costs stay |
 
 - Caps are whole nano-dollars, billionths of a dollar.
-- **A cap is a total for now.** It does not start again each month until task 3.9 is built.
+- **A cap is for one calendar month.** It starts again on the first day of the month at 00:00 UTC.
 - **Mark a key as free only if the provider can never charge for it.** Its calls have no spending cap and
   need no price. The gateway records them at no cost and cannot notice a mistake: if the provider does charge,
   nothing here stops it. If you are not sure, mark the key as paid.
 - Adding a removed provider again continues with the old spending.
 - If a key leaked, also cancel it at the provider. We can only forget it.
+
+## Models and prices
+
+| Request | Body | What happens |
+|---|---|---|
+| `GET /models` | | Lists the models that we know, with their prices and sources, and your own |
+| `POST /own-prices` | `{"provider": "nvidia", "model": "...", "input_nanos_per_million": 200000000, "output_nanos_per_million": 800000000}` | Your price for a model that we do not know: here $0.20 and $0.80 for a million tokens |
+| `POST /own-prices/{id}/remove` | | The model is refused again on a paid key |
+
+- **Your cap is only as right as this price.** If it is too low, the provider's bill can pass the cap.
+- If the provider has several prices for input, for example for long requests, enter the highest.
+- If we learn a price for the model later, ours counts.
+
+**For the operator:** check the prices again from time to time. A new price is a new line in `prices.csv` with
+the date from which it counts; never change a line. A line with empty prices ends a price. For OpenRouter,
+`uv run python -m backend.migrations.openrouter_prices` adds the changed ones. Read them before you commit.
 
 ## Before your first commit
 

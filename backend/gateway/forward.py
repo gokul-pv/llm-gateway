@@ -24,7 +24,7 @@ from starlette.types import Message, Receive, Scope, Send
 from backend.gateway import limits
 from backend.gateway.calls import CALLER_LEFT, Call, Usage, read_limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
-from backend.gateway.ledger import DATABASE_LIMIT, App, Price
+from backend.gateway.ledger import DATABASE_LIMIT, App, Price, Rates
 from backend.gateway.provider_errors import provider_refusal
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import read_body, read_request
@@ -34,10 +34,23 @@ log = logging.getLogger(__name__)
 
 KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body": True}
 
+# No connection, so the provider got nothing and cannot bill anything.
+NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+
+FIND_APP = """
+SELECT id, workspace_id FROM gateway_keys WHERE key_hash = $1 AND cancelled_at IS NULL
+"""
+
 FIND_ROUTE = """
-SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million
-FROM provider_keys k LEFT JOIN prices p ON p.provider = k.provider AND p.model = $3
+SELECT k.id, k.encrypted_key, k.free,
+    coalesce(p.input_nanos_per_million, o.input_nanos_per_million) AS input,
+    coalesce(p.output_nanos_per_million, o.output_nanos_per_million),
+    p.cached_nanos_per_million, p.written_nanos_per_million, coalesce(p.above_tokens, 0)
+FROM provider_keys k LEFT JOIN current_prices p ON p.provider = k.provider AND p.model = $3
+    LEFT JOIN current_own_prices o
+        ON o.workspace_id = k.workspace_id AND o.provider = k.provider AND o.model = $3
 WHERE k.workspace_id = $1 AND k.provider = $2 AND k.encrypted_key IS NOT NULL
+ORDER BY p.above_tokens
 """
 
 
@@ -80,11 +93,7 @@ async def find_app(pool: asyncpg.Pool, request: Request) -> App:
     found = None
     if scheme.lower() == "bearer" and key:
         async with needs_database():
-            found = await pool.fetchrow(
-                "SELECT id, workspace_id FROM gateway_keys "
-                "WHERE key_hash = $1 AND cancelled_at IS NULL",
-                hash_gateway_key(key),
-            )
+            found = await pool.fetchrow(FIND_APP, hash_gateway_key(key))
     if not found:
         raise Refusal(401, "invalid_api_key", "This gateway key is missing or not valid.")
     return App(found["id"], found["workspace_id"])
@@ -99,11 +108,15 @@ async def find_route(
         message = "Write the model as provider/model. Known providers: " + ", ".join(PROVIDERS)
         raise Refusal(404, "model_not_found", message)
     async with needs_database():
-        row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
-    if not row:
+        rows = await request.app.state.pool.fetch(FIND_ROUTE, workspace, provider, model)
+    if not rows:
         raise Refusal(404, "provider_key_missing", f"There is no stored key for {provider}.")
-    if not row["free"] and row["input_nanos_per_million"] is None:
-        message = f"We have no price for {name}, so its cost cannot be limited."
+    row = rows[0]  # the others differ only in the price for longer requests
+    if not row["free"] and row["input"] is None:
+        message = (
+            f"We have no price for {name}, so its cost cannot be limited. Enter its price, or use "
+            "a key that is marked free."
+        )
         raise Refusal(400, "model_without_price", message)
     try:
         key = open_provider_key(
@@ -115,7 +128,7 @@ async def find_route(
         raise Refusal(424, "provider_key_unreadable", message) from None
     if row["free"]:
         return row["id"], key, None
-    return row["id"], key, Price(row["input_nanos_per_million"], row["output_nanos_per_million"])
+    return row["id"], key, Price(tuple(Rates(*each[3:]) for each in rows))
 
 
 async def completions(request: Request) -> Response:
@@ -151,7 +164,7 @@ async def forward(request: Request, call: Call) -> Response:
     most_input = speaks.most_input(asked, body)
     async with needs_database():
         if price:
-            most_cost = price.cost(most_input, asked.max_output)
+            most_cost = price.most(most_input, asked.max_output)
             started = await call.reserve(key_id, price, most_cost)
         else:
             started = await call.start_free(key_id)
@@ -178,13 +191,13 @@ async def forward(request: Request, call: Call) -> Response:
             await answer.aclose()
         if answer.status_code == 200:
             content = speaks.answer(content, model)
-    except httpx2.TimeoutException:
-        await call.settle(504, None)
+    except httpx2.TimeoutException as problem:
+        await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
     except httpx2.HTTPError as problem:
         # Only the type: the text of some errors contains the header with the key.
         log.warning("%s failed: %s", provider, type(problem).__name__)
-        await call.settle(502, None)
+        await call.settle(502, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(502, "provider_failed", f"The connection to {provider} failed.") from None
     except BaseException as problem:
         await call.settle(500, None)
@@ -199,7 +212,12 @@ async def forward(request: Request, call: Call) -> Response:
         refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
-    await call.settle(refusal.status if refusal else 200, read.usage if read else None)
+    # With a key that the provider does not know, there is nobody whom it could bill.
+    not_billed = answer.status_code == 401 or (
+        answer.status_code >= 400 and speaks.refusals_are_free
+    )
+    status = refusal.status if refusal else 200
+    await call.settle(status, read.usage if read else None, not_billed)
     if refusal:
         raise refusal
     return Response(content, media_type="application/json")

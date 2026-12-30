@@ -18,9 +18,11 @@ from backend.gateway.request import (
     ChatRequest,
     Message,
     RefusalPart,
+    SchemaFormat,
     ToolMessage,
     as_json,
 )
+from backend.gateway.schema_size import added_by_references
 
 # The gateway reads these itself and decides what it sends instead.
 OURS = {"model", "messages", "max_completion_tokens", "max_tokens", "n", "service_tier"} | {
@@ -85,9 +87,13 @@ class OpenAICompatible:
     plain_messages: bool = False
     strict_tools: bool = True  # takes the field "strict" of a tool
     many_sellers: bool = False  # OpenRouter: each has its own price and its own abilities
+    refusals_are_free: bool = False
     # Names of models that also cost something for each search, or run other models. A price for
     # tokens cannot limit that.
     billed_extra: re.Pattern | None = None
+
+    def only_tokens(self, model: str) -> bool:
+        return not (self.billed_extra and self.billed_extra.search(model))
 
     def path(self, model: str, stream: bool) -> str:
         return "/chat/completions"
@@ -96,7 +102,7 @@ class OpenAICompatible:
         return {"Authorization": f"Bearer {key}"}
 
     def request(self, asked: ChatRequest, model: str, price: Price | None) -> bytes:
-        if price and self.billed_extra and self.billed_extra.search(model):
+        if price and not self.only_tokens(model):
             message = f"{model} costs more than its tokens, so its cost cannot be limited."
             raise Refusal(400, "model_without_price", message, param="model")
         # Unset and not None: a null inside a schema or a message has a meaning.
@@ -118,7 +124,8 @@ class OpenAICompatible:
             # Without this, a seller that does not know a field ignores it, even the output limit.
             body["provider"] = {"require_parameters": True}
             if price:
-                most = {"prompt": in_dollars(price.input), "completion": in_dollars(price.output)}
+                rates = price.steps[0]
+                most = {"prompt": in_dollars(rates.input), "completion": in_dollars(rates.output)}
                 body["provider"]["max_price"] = most | {"request": "0"}
         if asked.stream:
             # Always ask for the token count. Without it we do not know the cost.
@@ -140,8 +147,14 @@ class OpenAICompatible:
 
     def most_input(self, asked: ChatRequest, body: bytes) -> int:
         # We assume that a token covers at least one byte. This holds for text only; request.py
-        # allows nothing else.
-        return len(body)
+        # allows nothing else. What a model reads besides our text is shorter than the JSON around
+        # it: measured in experiments/tokens.
+        schemas = [(tool.function.parameters, "tools") for tool in asked.tools or []]
+        if isinstance(asked.response_format, SchemaFormat):
+            schemas.append((asked.response_format.json_schema.schema_, "response_format"))
+        return len(body) + sum(
+            added_by_references(schema or {}, field, strict=False) for schema, field in schemas
+        )
 
     def answer(self, content: bytes, model: str) -> bytes:
         return content

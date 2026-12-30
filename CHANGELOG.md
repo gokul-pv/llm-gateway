@@ -37,6 +37,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A silent stream gets a line every 15 seconds, so that proxies keep the connection open.
 - Each call keeps what the provider says about its own limits.
 - One command records real answers of any provider for the tests.
+- Prices with a start date and a source, also for cached input and long requests. The highest possible one is reserved.
+- A user can enter a price for a model that is not in the list.
+- A cap starts again each month. A call belongs to the month in which it started.
+- Calls that nobody finished are charged after 15 minutes. If a call was only slow, its real cost replaces that.
+- A call costs nothing if the provider was not reached, or if the provider says that it does not bill it.
+- A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
 ### Fixed

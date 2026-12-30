@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 from backend.gateway import forward
 from backend.gateway.app import app
-from backend.gateway.ledger import App, Price
+from backend.gateway.ledger import App, Price, Rates
 from backend.tests.customer import PROVIDER_KEY
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
 from experiments.common.processes import new_database
@@ -41,8 +41,8 @@ def ask(world: World, answer: dict, retries: int = 0, stream: bool = False):
     text = problem.value.response.text + str(problem.value.response.headers)
     assert PROVIDER_KEY not in text
     assert "provider's own words" not in text
-    # Rejected calls are charged in full. Releasing them is task 3.4.
-    assert world.settled(customer) > 0
+    # OpenAI does not say that a refusal is free, except that nobody owns an unknown key.
+    assert (world.settled(customer) == 0) == (answer["status"] == 401)
     return problem.value, len(world.seen()) - before
 
 
@@ -191,7 +191,7 @@ async def test_a_mistake_after_the_reservation_is_charged_and_does_not_show_the_
         return App(uuid4(), uuid4())
 
     async def route(*_):
-        return uuid4(), SecretStr(PROVIDER_KEY), Price(DOLLAR, DOLLAR)
+        return uuid4(), SecretStr(PROVIDER_KEY), Price((Rates(DOLLAR, DOLLAR),))
 
     client = SimpleNamespace(send=broken, build_request=broken)
     for name, value in {"pool": None, "ledger": PretendLedger(), "client": client}.items():

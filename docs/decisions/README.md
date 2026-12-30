@@ -24,6 +24,7 @@ called an ADR (architecture decision record).
 | [16](0016-provider-keys-keep-their-budget.md) | A removed provider key keeps its row, its cap and its costs | Agent (Claude) | Accepted; built and tested |
 | [17](0017-one-row-per-call.md) | The reservation and the record of a call are one row | Agent (Claude) | Accepted; built and tested |
 | [18](0018-providers-in-the-first-release.md) | Which providers are in the first release | Human (project owner); the agent advised | Accepted; built, four without a real answer yet |
+| [19](0019-prices-months-and-refusals.md) | How the cost of a call is counted: prices, months, refused and lost calls | Agent (Claude); the owner chose the month and that any model can be used | Accepted; built and tested, no real bill compared yet |
 
 ## Add one
 

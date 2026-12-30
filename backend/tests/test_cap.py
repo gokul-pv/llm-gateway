@@ -15,7 +15,7 @@ import pytest
 from alembic import command
 
 from backend.migrations.run import config
-from backend.tests.customer import Customer, add_customer, budget, gateway_settings
+from backend.tests.customer import Customer, add_customer, budget, gateway_settings, query
 from backend.tests.database import check_books
 from experiments.cap.targets import MAX_OUTPUT, PROMPT, Target
 from experiments.cap.test_cap import CAP, check, many, results
@@ -121,4 +121,15 @@ def test_reservations_survive_a_killed_gateway(database_url):
         after = budget(database_url, target.customer)
         assert after["reserved_nanos"] == held, "nobody may use the money of a lost call"
         assert found["bill"] <= after["spent_nanos"] + held <= CAP
+        check_books(database_url)
+
+        # 15 minutes later, a running gateway charges the lost calls without being asked.
+        query(database_url, "UPDATE calls SET created_at = created_at - interval '15 minutes'")
+        settings["PRETEND_LIMITS"] = '{"LOOK_AGAIN_SECONDS": 0.1}'
+        with running_app(GATEWAY, 1, **settings):
+            deadline = time.monotonic() + 5
+            while (end := budget(database_url, target.customer))["reserved_nanos"]:
+                assert time.monotonic() < deadline, "the lost calls were never charged"
+                time.sleep(0.05)
+        assert end["spent_nanos"] == after["spent_nanos"] + held
         check_books(database_url)

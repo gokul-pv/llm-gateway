@@ -93,7 +93,7 @@ calls we sent. Raw data: [`results.jsonl`](cap/results.jsonl).
 
 - glc's own limits on calls per minute were raised for this test. See
   [what we learned from glc](../docs/architecture/lessons-from-glc.md).
-- The upper limit for input tokens is an assumption until task M3.5 tests it.
+- The upper limit for input tokens was an assumption here. [Section 5](#5-input-tokens) tests it.
 
 ### How long does a reservation take?
 
@@ -125,6 +125,27 @@ queueing for one key nor waiting for the disk explains them clearly.
 cloud, the database is on another machine, which adds a network trip. We repeat this on
 the development server (task M0.7).
 
+### And in the product?
+
+```bash
+POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run python -m experiments.cap.queries
+```
+
+The product asks the database four times for each paid call. 100 calls per second by 50 customers, with
+100,000 old calls and all known prices, on 2026-12-29 on the same laptop:
+
+| Query, in milliseconds | p50 | p99 |
+|---|---|---|
+| Find the app | 0.6 | 1.7 to 2.1 |
+| Find the key and the price | 0.7 | 1.5 to 1.7 |
+| Reserve | 1.1 | 1.9 to 2.2 |
+| Settle (the app already has its answer) | 0.9 | 1.4 to 1.6 |
+| *Comparison:* an empty query | 0.4 | 0.7 to 0.8 |
+
+**We leave them apart.** Combining two would save at most the time of an empty query, 0.4 ms, and the checks
+between them would move into the database. With a database on another machine each query also needs a network
+trip, so this has to be measured again there (task M0.7).
+
 ## 3. Compatibility
 
 **Question.** Can OpenAI's own library read Anthropic and Gemini streams after we translate them?
@@ -154,3 +175,33 @@ uv run pytest experiments/security
 shared check. The check fails on all five vulnerable versions and passes on all five
 fixed ones. These are small models of each problem, not LiteLLM's code. The explanation is in
 [lessons from incidents](../docs/security/lessons-from-incidents.md).
+
+## 5. Input tokens
+
+**Question.** We reserve for one token for each byte that we send. Is that ever too low?
+
+```bash
+uv run --with tokenizers --with jinja2 python -m experiments.tokens.measure FOLDER
+```
+
+**Method.** A model does not read our JSON. Its server turns messages and tools into one text, with
+a program that is called a chat template, and that adds words of its own. We took the templates and
+tokenizers of three open model families that our providers offer, and sent 1,000 random requests for
+each through the gateway's own code. The texts include rare scripts, emoji, control characters, empty
+messages, tools, calls of tools and schemas with references.
+
+**Result, on 2026-12-29.** The limit was never too low.
+
+| Model | Too low | Smallest distance | In that request: real tokens, our limit |
+|---|---|---|---|
+| Qwen3-32B | 0 of 1,000 | 89 tokens | 117, 206 |
+| gpt-oss-20b | 0 of 1,000 | 54 tokens | 71, 125 |
+| GLM-4.6 | 0 of 1,000 | 77 tokens | 129, 206 |
+
+**What it means.** The JSON around each message is longer than what a template adds. The closest cases
+are the shortest requests. None of the three writes references in a schema out.
+
+**What it does not prove.** OpenAI and Google do not publish their templates, so for them only recorded
+answers can show it. Hidden text for JSON schemas in answers is not in the test, because servers add it
+outside the template. If a real count is higher than our limit, the call still costs its real price;
+only the reservation was too small.

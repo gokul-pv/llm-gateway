@@ -39,16 +39,11 @@ class Both(World):
         return get_json(f"{self.provider}/seen")  # type: ignore[return-value]
 
 
-@pytest.fixture(scope="module")
-def github() -> Iterator[str]:
-    with running_app("backend.tests.pretend_github:app") as url:
-        yield url
-
-
-@pytest.fixture(scope="module")
-def world(postgres_server, app_user, github) -> Iterator[Both]:
-    """Both programs, with the same database user. A stream takes about a second."""
+@contextmanager
+def both_programs(postgres_server: str, app_user: str) -> Iterator[Both]:
+    """With the same database user. A stream takes about a second."""
     with (
+        running_app("backend.tests.pretend_github:app") as github,
         new_database(postgres_server) as database,
         running_control(database, app_user, github) as control,
         running_app("backend.tests.pretend_provider:app", FAKE_CHUNK_GAP_MS="50") as provider,
@@ -61,9 +56,8 @@ def world(postgres_server, app_user, github) -> Iterator[Both]:
         check_books(database)
 
 
-@pytest.fixture
-def user(world) -> Browser:
-    """Somebody new, already signed in."""
+def somebody_new(world: World) -> Browser:
+    """Already signed in."""
     token = secrets.token_urlsafe(32)
     query(
         world.database,
@@ -77,6 +71,17 @@ def user(world) -> Browser:
     browser = world.browser()
     browser.http.cookies.set("session", token)
     return browser
+
+
+@pytest.fixture(scope="module")
+def world(postgres_server, app_user) -> Iterator[Both]:
+    with both_programs(postgres_server, app_user) as found:
+        yield found
+
+
+@pytest.fixture
+def user(world) -> Browser:
+    return somebody_new(world)
 
 
 def add(browser: Browser, body: dict = PAID, **change) -> dict:
@@ -388,20 +393,27 @@ def test_each_change_adds_exactly_one_entry(world, user):
     assert entries(world, made)[-1] == "added"
 
 
-def test_without_an_entry_there_is_no_change(database_url, app_user, github):
-    with running_control(database_url, app_user, github) as control:
+def test_without_an_entry_there_is_no_change(database_url, app_user, world):
+    with running_control(database_url, app_user, world.github) as control:
         browser = control.browser()
         browser.sign_in("ann")
         made = add(browser)
+        price = {"provider": "openai", "model": "new"} | {
+            "input_nanos_per_million": 1,
+            "output_nanos_per_million": 1,
+        }
+        own = browser.post("/own-prices", json=price).json()["id"]
         query(database_url, f"REVOKE INSERT ON audit_log FROM {app_user}")
         before = dump(database_url)
-        for what, body in [
-            ("replace", {"key": "fake-key-2222"}),
-            ("cap", {"free": False, "cap_nanos": 5}),
-            ("cap", {"free": True}),
-            ("remove", None),
+        for path, body in [
+            (f"/provider-keys/{made['id']}/replace", {"key": "fake-key-2222"}),
+            (f"/provider-keys/{made['id']}/cap", {"free": False, "cap_nanos": 5}),
+            (f"/provider-keys/{made['id']}/cap", {"free": True}),
+            (f"/provider-keys/{made['id']}/remove", None),
+            ("/own-prices", price),
+            (f"/own-prices/{own}/remove", None),
         ]:
-            answer = browser.post(f"/provider-keys/{made['id']}/{what}", json=body)
+            answer = browser.post(path, json=body)
             assert answer.status_code == 503
         browser.sign_in("ben")
         assert browser.post("/provider-keys", json=PAID).status_code == 503

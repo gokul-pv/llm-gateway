@@ -24,6 +24,8 @@ WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id),
            SELECT id, name, sha256(name::bytea), cancelled_at
            FROM w, (VALUES ('in use', NULL), ('cancelled', now())) v (name, cancelled_at)
            RETURNING id, workspace_id),
+     o AS (INSERT INTO own_prices (workspace_id, provider, model)
+           SELECT id, 'openai', 'm' FROM w),
      c AS (INSERT INTO calls (workspace_id, gateway_key_id, amount_nanos, charged_nanos, status)
            SELECT workspace_id, id, 0, 0, 400 FROM g)
 INSERT INTO audit_log (workspace_id, user_id, action, subject_id)
@@ -86,7 +88,7 @@ def test_deleting_a_workspace_deletes_everything_in_it(database_url):
                 "SELECT (SELECT count(*) FROM provider_keys) + (SELECT count(*) FROM gateway_keys)"
                 " + (SELECT count(*) FROM budgets) + (SELECT count(*) FROM calls)"
                 " + (SELECT count(*) FROM users) + (SELECT count(*) FROM sessions)"
-                " + (SELECT count(*) FROM audit_log)"
+                " + (SELECT count(*) FROM audit_log) + (SELECT count(*) FROM own_prices)"
             )
         finally:
             await connection.close()
@@ -116,6 +118,24 @@ def test_undoing_a_change_keeps_the_costs_of_a_removed_key_and_not_the_key(datab
     assert query(database_url, sql) == {"encrypted_key": b"", "spent_nanos": 7}
 
 
+def test_undoing_the_months_makes_one_total_again(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    asyncio.run(run(database_url, FILL))
+    for month, charged in (("2020-01-01", "5"), ("2020-02-01", "NULL")):
+        asyncio.run(
+            run(
+                database_url,
+                "INSERT INTO calls (provider_key_id, workspace_id, amount_nanos, charged_nanos, "  # noqa: S608
+                f"month) SELECT id, workspace_id, 9, {charged}, '{month}' FROM provider_keys",
+            )
+        )
+    asyncio.run(run(database_url, "UPDATE budgets SET spent_nanos = 7, reserved_nanos = 1"))
+    command.downgrade(settings, "0007")
+    sql = "SELECT spent_nanos, reserved_nanos FROM budgets"
+    assert query(database_url, sql) == {"spent_nanos": 12, "reserved_nanos": 10}
+
+
 def test_undoing_a_change_keeps_every_call_that_has_a_cost(database_url):
     settings = config(database_url)
     command.upgrade(settings, "head")
@@ -125,3 +145,27 @@ def test_undoing_a_change_keeps_every_call_that_has_a_cost(database_url):
     assert left == {"n": 1, "nanos": 10}
     command.upgrade(settings, "head")
     assert query(database_url, "SELECT sum(amount_nanos) AS nanos FROM calls") == {"nanos": 10}
+
+
+def test_undoing_the_dates_of_prices_never_makes_a_model_too_cheap(database_url):
+    settings = config(database_url)
+    command.upgrade(settings, "head")
+    for model, start, above, nanos in (
+        ("new", "2026-01-01", 0, 1),
+        ("new", "2026-01-02", 0, 2),
+        ("new", "2999-01-01", 0, 3),
+        ("long", "2026-01-01", 0, 4),
+        ("long", "2026-01-01", 9, 5),
+    ):
+        sql = (
+            "INSERT INTO prices (provider, model, starts_on, above_tokens, source, "
+            "input_nanos_per_million, output_nanos_per_million) "
+            "VALUES ('openai', $1, $2::text::date, $3, '', $4, 0)"
+        )
+        query(database_url, sql, model, start, above, nanos)
+    ended = "INSERT INTO prices (provider, model, starts_on, above_tokens, source) VALUES "
+    query(database_url, ended + "('openai', 'ended', '2026-01-02', 0, '')")
+    command.downgrade(settings, "0008")
+    # A model that costs more for long requests has no price any more, so it is refused.
+    sql = "SELECT array_agg(model || input_nanos_per_million) AS all FROM prices"
+    assert query(database_url, sql) == {"all": ["new2"]}

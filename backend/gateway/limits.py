@@ -16,3 +16,7 @@ CALLER_SECONDS = 60.0  # for the app to take the next part of a streamed answer
 # In a silent stream, a line without meaning after this time. Many proxies close a connection
 # that is silent for 30 or 60 seconds.
 KEEP_ALIVE_SECONDS = 15.0
+# A call without an end after this time belonged to a gateway that stopped. Its whole reservation is
+# charged. If it was only slow, the real cost still replaces that later.
+GIVE_UP_SECONDS = 900.0
+LOOK_AGAIN_SECONDS = 60.0

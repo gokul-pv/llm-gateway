@@ -8,8 +8,8 @@ A refused call is annoying. An uncapped one can cost real money.
 | What fails | What the gateway does | What the caller sees | Status |
 |---|---|---|---|
 | Provider is overloaded or fails **before** the first piece of the answer | Tries the backup the user chose, once. No backup: stops ([rules](../decisions/0011-failover.md)) | The answer and who gave it, or a clear error | Planned, M3 |
-| Provider rejects the request | Does not switch, because that would hide the problem. Charges the full reservation until task 3.4 | The provider's status and our own words, never the provider's text | Tested |
-| Provider rejects the stored key, or the account has no credit left | The same | 424 or 402. [Why not the provider's status](#which-status-an-app-sees) | Tested |
+| Provider rejects the request | Does not switch, because that would hide the problem. Costs nothing if the provider says so in its documents (Gemini, OpenRouter), otherwise the full reservation ([why](../decisions/0019-prices-months-and-refusals.md)) | The provider's status and our own words, never the provider's text | Tested |
+| Provider rejects the stored key, or the account has no credit left | The same. An unknown key (401) costs nothing at any provider | 424 or 402. [Why not the provider's status](#which-status-an-app-sees) | Tested |
 | Gemini reports that its answer went wrong, for example a tool call that is not valid | Never shows it as complete. Charges the real cost if it is known, otherwise the full reservation | 502, or an error event in a stream | Tested, with invented answers |
 | A schema for Gemini refers to itself, or its references stand for more than 10 MB | Refuses before anything is reserved ([why](../decisions/0015-gemini-translation.md)) | 400 | Tested |
 | An app sends a Gemini tool call back without its signature | Sends Google's own word for "no signature" ([why](../decisions/0015-gemini-translation.md)) | Nothing | Tested; the real Gemini accepted it once |
@@ -17,18 +17,21 @@ A refused call is annoying. An uncapped one can cost real money.
 | The audit log cannot be written | Undoes the change to the key, cap or backup | An error; nothing changed | Tested for gateway keys, provider keys and caps |
 | Provider fails **in the middle** of a stream | Does not retry: the caller already has part of an answer | An error event and no `[DONE]`; OpenAI's library raises an error | Tested |
 | Caller leaves mid-stream | Closes the provider call and charges the full reservation | - | Tested |
-| Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested, except the charge after 15 minutes (experiment) |
+| Gateway crashes mid-call | The reservation stays and counts against the cap. After 15 minutes it is charged in full | Broken connection | Tested |
 | Postgres is down | Refuses all calls. The cap cannot be checked | 503 with "try again" | Tested |
 | Postgres fails **in the middle** of a call | Passes the answer on. The reservation stays and counts against the cap, and the log has the real cost | The answer | Tested |
 | The real cost is higher than the reservation | Charges all of it, also above the cap. The next call is refused | The answer | Tested |
 | Key service is down | Uses keys already in memory for up to 5 minutes, then refuses | Nothing, then 503 | Planned, M6. There is no key service before that |
+| A slow call ends after it was charged in full | Replaces that charge with the real cost | The answer | Tested |
+| The month changes while a call runs | The call counts in the month in which it started. The new month begins at zero | Nothing | Tested |
+| No connection to the provider | Releases the reservation, because nothing was sent | 502, or 504 after 10 seconds | Tested for 502 |
 | Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
 | A provider key is removed, replaced or marked free while a call uses it | Finishes the call with the old key and charges it to the same budget | Nothing | Tested |
 | A key marked free becomes paid at the moment a call starts | Sends nothing. A free call that is already running stays free | 409 `provider_key_changed`; the library tries again | Tested |
-| A model has no known price | Refuses it on a paid key | An error naming the model | Tested |
+| A model has no known price | Refuses it on a paid key, until the user enters a price | An error naming the model | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 
 ## Two details that are easy to miss
@@ -36,13 +39,12 @@ A refused call is annoying. An uncapped one can cost real money.
 **Silence can break a stream.** A model may think for a long time without sending
 anything. AWS's load balancer closes a connection after 60 silent seconds by default
 ([idle timeout](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html),
-checked 2026-12-28). The gateway will send a small comment line every 15 seconds.
+checked 2026-12-28). The gateway sends a small comment line every 15 seconds.
 Clients ignore these.
 
 **A failed call may still cost money.** If the connection breaks after sending, we
 cannot know whether the provider billed it, so we charge it. If the connection was
-never opened, nothing was sent and the reservation is released. The gateway does
-not make this distinction yet and charges both. That is task M3.4.
+never opened, nothing was sent and the reservation is released.
 
 **The gateway cannot limit everything itself.** Its limits begin when the first lines of a
 request, the headers, have arrived. Uvicorn, the web server that runs the gateway, has no

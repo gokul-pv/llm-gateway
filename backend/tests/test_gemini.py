@@ -184,7 +184,7 @@ def test_a_recorded_error(world, customer, name, stream, exception):
     assert "gemini refused the call" in str(problem.value)
     assert ("may not know this model" in str(problem.value)) == (name == "unknown_model")
     assert "ListModels" not in str(problem.value)  # Google's own text
-    assert world.settled(customer) > cost(0, 4096)  # in full, until task 3.4
+    assert world.settled(customer) == 0  # Google does not bill an answer with such a status
 
 
 def test_json(world, customer):

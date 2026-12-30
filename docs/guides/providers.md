@@ -74,8 +74,18 @@ go on after a tool.
 ## Which models can my app use?
 
 `GET /v1/models` answers in OpenAI's format, so a menu of models in your app works. It lists the models
-that we know, for the providers you have a key for. With a free key you can also use models that are not
-on the list.
+that we know, for the providers you have a key for. You can also use models that are not on the list:
+
+- **With a key marked free:** any model, at once.
+- **With a paid key:** enter the model's price first ([how](setup.md#models-and-prices)). **The cap is then only as
+  right as that price.** Models that also cost something for a search or for each call stay refused, because
+  a price for tokens cannot limit that.
+
+## What a refused call costs
+
+Nothing, if we could not reach the provider or if the provider does not know your key. Gemini and OpenRouter
+say in their documents that they do not bill an answer with an error. The others do not say it, so we charge
+the most that the call could have cost ([sources](../decisions/0019-prices-months-and-refusals.md)).
 
 ## Rate limits
 
