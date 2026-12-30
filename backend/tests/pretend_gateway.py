@@ -5,13 +5,16 @@ This swap lives in the tests on purpose. A setting for it in the product would b
 send people's keys to another address.
 """
 
+import dataclasses
 import json
 import os
 
 from backend.gateway import limits, providers
 
-providers.ADDRESSES["openai"] = os.environ["PRETEND_PROVIDER"] + "/v1"
-providers.ADDRESSES["gemini"] = os.environ["PRETEND_PROVIDER"] + "/gemini/v1"
+for name, real in providers.PROVIDERS.items():
+    assert dataclasses.is_dataclass(real) and not isinstance(real, type)
+    pretend = f"{os.environ['PRETEND_PROVIDER']}/{name}/v1"
+    providers.PROVIDERS[name] = dataclasses.replace(real, address=pretend)
 for name, value in json.loads(os.environ.get("PRETEND_LIMITS", "{}")).items():
     assert hasattr(limits, name)
     setattr(limits, name, value)

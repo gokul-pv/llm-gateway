@@ -41,7 +41,8 @@ uv run python -m experiments.cap.speed   # about 1 minute; run nothing else mean
 ## Build only what is needed now (YAGNI)
 
 Write the least code that passes the task's check. No layer, setting or table for a future
-need. Add an interface when the second implementation arrives. This never excuses a missing
+need. Use a design pattern only where two or more cases exist today, and name it in
+`docs/architecture/overview.md`. A new OpenAI-compatible provider is one entry in `PROVIDERS`. This never excuses a missing
 test, security control, clear error or audit entry.
 
 ## How we work

@@ -47,14 +47,14 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 |---|---|---|---|---|
 | 2.1 | Strict request object | Backend | M | **Built and tested:** unknown fields give a clear error that names the field; the incident-2 check passes on the product |
 | 2.2 | OpenAI-compatible provider | Backend | S | **Built and tested** with a pretend provider: the unmodified OpenAI library works, streaming or not. An address that is not on our list is never called, and a redirect is not followed |
-| 2.3 | NVIDIA, Groq, OpenRouter and W&B Inference ([decision 18](../decisions/0018-providers-in-the-first-release.md)). An app can name any of their models | Backend | M | One set of tests runs for every provider. A field that a provider does not support is refused before money is reserved. **Real answers:** task 2.7 |
+| 2.3 | NVIDIA, Groq, OpenRouter and W&B Inference ([decision 18](../decisions/0018-providers-in-the-first-release.md)). An app can name any of their models | Backend | M | **Built and tested** with a pretend provider: one set of tests runs for every provider. A field that a provider does not support is refused before money is reserved. **Real answers:** task 2.7 |
 | 2.4 | Gemini, both directions | Backend | L | **Built and tested** with 18 answers recorded from the real Gemini, with invented text only: the unmodified OpenAI library reads them, including a full tool-call conversation, and thinking is charged |
 | 2.5 | Errors in OpenAI's shape | Backend | M | **Built and tested** with a pretend provider: the library raises the right exception for 400, 401, 402, 429 and 5xx, and does not repeat a call that can never succeed |
-| 2.6 | Read rate limits from response headers | Backend | S | Test with saved headers; "not known yet" before the first call |
-| 2.7 | **Daily check with real providers.** Needs keys with a small limit set at the provider | QA | M | Real, recorded streams pass the tests from the experiment |
-| 2.8 | Guide: which fields are supported or lost | Docs | S | A test compares the page with the code's list |
-| 2.9 | A comment line every 15 seconds while a provider is silent | Backend | S | A provider that pauses for longer does not break the stream, and OpenAI's library ignores the line |
-| 2.10 | `GET /v1/models` | Backend | S | OpenAI's library lists exactly the models that the user has a key and a price for |
+| 2.6 | Read rate limits from response headers | Backend | S | **Built and tested:** kept with each call; the key's entry shows the last numbers, or nothing before the first call |
+| 2.7 | **Daily check with real providers.** Needs keys with a small limit set at the provider. **Ready:** [one command](../../backend/tests/recordings/README.md) records each provider with a free key | QA | M | Real, recorded streams pass the tests from the experiment |
+| 2.8 | Guide: which fields are supported or lost | Docs | S | **Built and tested:** a test compares [the page](../guides/providers.md) with what the code really does |
+| 2.9 | A comment line every 15 seconds while a provider is silent | Backend | S | **Built and tested:** a provider that pauses for longer does not break the stream, and OpenAI's library ignores the line. Before the first answer there is no line |
+| 2.10 | `GET /v1/models` | Backend | S | **Built and tested:** OpenAI's library lists the models that the user has a key and a price for |
 | 2.11 | A key marked free works without a price and a cap | Backend | S | **Built and tested** with a pretend provider: such a call succeeds and is recorded, and a key that becomes paid cannot start one. The control API and the guide say that the gateway cannot protect a key wrongly marked free. **Open:** the page says it too (4.1) |
 
 ## M3. Spending caps

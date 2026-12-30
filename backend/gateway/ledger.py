@@ -11,6 +11,7 @@ The same rules were tested in experiments/cap. Money is a whole number of nano-d
 import asyncio
 import logging
 from dataclasses import dataclass
+from typing import NamedTuple
 from uuid import UUID
 
 import asyncpg
@@ -62,7 +63,8 @@ SETTLE = """
 WITH done AS (
     UPDATE calls SET charged_nanos = coalesce($2::bigint, amount_nanos),
         status = $3, delay_ms = $4, model = coalesce(model, $5),
-        input_tokens = $6, output_tokens = $7, cached_tokens = $8, thinking_tokens = $9
+        input_tokens = $6, output_tokens = $7, cached_tokens = $8, thinking_tokens = $9,
+        requests_left = $10, requests_limit = $11, tokens_left = $12, tokens_limit = $13
     WHERE id = $1 AND charged_nanos IS NULL
     RETURNING provider_key_id, amount_nanos, charged_nanos
 )
@@ -81,6 +83,18 @@ class App:
     workspace: UUID
 
 
+class Limits(NamedTuple):
+    """What the provider said about its own limits. None: it did not say."""
+
+    requests_left: int | None = None
+    requests_limit: int | None = None
+    tokens_left: int | None = None
+    tokens_limit: int | None = None
+
+
+NOT_SAID = Limits()
+
+
 @dataclass
 class Result:
     """How a call ended. Only numbers and the model's name, never a text."""
@@ -93,6 +107,7 @@ class Result:
     output_tokens: int | None = None
     cached_tokens: int | None = None
     thinking_tokens: int | None = None
+    limits: Limits = NOT_SAID
 
 
 @dataclass(frozen=True)
@@ -157,6 +172,7 @@ class Ledger:
                     r.output_tokens,
                     r.cached_tokens,
                     r.thinking_tokens,
+                    *r.limits,
                 )
         except Exception as problem:
             # The row stays open and its reservation still counts against the cap. With the cost

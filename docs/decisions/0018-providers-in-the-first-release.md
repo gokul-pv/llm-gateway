@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-29
 - **Decided by:** Human (project owner) chose the providers; the agent found that one no longer exists and advised against another
-- **Status:** Accepted. OpenAI and Gemini are built, the others not yet
+- **Status:** Accepted. All six are built; four of them only from their documents, without a real answer
 
 ## Question
 

@@ -13,7 +13,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from backend.tests.record_gemini import files_of
+from backend.tests.record import files_of
 from experiments.common import fake_provider
 
 seen: list[dict] = []
@@ -26,7 +26,13 @@ def event(delta: dict, finish: str | None = None) -> str:
 
 async def completions(request: Request) -> Response:
     body = await request.json()
-    seen.append({"authorization": request.headers.get("authorization"), "body": body})
+    seen.append(
+        {
+            "address": request.url.path,
+            "authorization": request.headers.get("authorization"),
+            "body": body,
+        }
+    )
     match body["model"]:
         case "redirect":
             return RedirectResponse("/elsewhere", 307)
@@ -52,12 +58,24 @@ async def completions(request: Request) -> Response:
                 await asyncio.sleep(3)
 
             return StreamingResponse(half())
+        case "pause":
+
+            async def two() -> AsyncIterator[str]:
+                yield event({"content": "one"})
+                await asyncio.sleep(0.7)
+                yield event({"content": "two"})
+                yield "data: [DONE]\n\n"
+
+            return StreamingResponse(two())
         case "flood":
             # Far more than the buffers between here and the app can hold.
             many = [event({"content": "x" * 60_000})] * 500
             return StreamingResponse(iter([*many, "data: [DONE]\n\n"]))
-        case "error-in-200":
+        case "error-in-200" | "error-in-choice":
             error = {"error": {"message": f"Bad key: {request.headers['authorization']}"}}
+            if body["model"] == "error-in-choice":  # as OpenRouter describes it
+                cut = {"index": 0, "message": {"role": "assistant", "content": "x"}}
+                error = {"choices": [cut | {"finish_reason": "error"} | error]}
             if body.get("stream"):
                 parts = [event({"content": "x"}), f"data: {json.dumps(error)}\n\n"]
                 return StreamingResponse(iter([*parts, "data: [DONE]\n\n"]))
@@ -115,7 +133,7 @@ async def show_seen(_: Request) -> Response:
 
 app = Starlette(
     routes=[
-        Route("/v1/chat/completions", completions, methods=["POST"]),
+        Route("/{provider}/v1/chat/completions", completions, methods=["POST"]),
         Route("/gemini/v1/models/{call}", gemini, methods=["POST"]),
         Route("/elsewhere", elsewhere, methods=["POST"]),
         Route("/bill", fake_provider.show_bill),

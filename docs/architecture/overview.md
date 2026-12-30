@@ -1,7 +1,7 @@
 # Architecture
 
-**Status: the gateway makes a complete call to an OpenAI-compatible provider, tested with a
-pretend one, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
+**Status: the gateway makes complete calls to OpenAI, NVIDIA, Groq, OpenRouter and W&B Inference, tested
+only with a pretend provider, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
 log work in the control API. The web page is still a design.**
 
 ```mermaid
@@ -12,7 +12,7 @@ flowchart LR
     G -->|reserve and settle| P
     C -->|encrypt only| K[Key service]
     G -->|decrypt only| K
-    G --> O[OpenAI-compatible]
+    G --> O[OpenAI, NVIDIA, Groq,<br>OpenRouter, W&B Inference]
     G --> M[Gemini]
 ```
 
@@ -106,8 +106,13 @@ Pydantic do that.
 
 ## Design patterns used, and why
 
-- **Adapter:** one small class per provider, so a new provider does not touch the rest.
-- **Ports:** the key service and the ledger sit behind small interfaces. That keeps us free to change cloud.
+- **Strategy:** every provider has the same few methods (`Provider` in
+  [`providers.py`](../../backend/gateway/providers.py)), so the code of a call never asks which provider it is.
+- **Adapter:** [`gemini.py`](../../backend/gateway/gemini.py) translates a foreign format to OpenAI's and back.
+  Another format would be another file like it.
+- **Registry:** `PROVIDERS` is the only list of providers. One entry holds the address and the differences, so
+  another OpenAI-compatible provider is one entry, and the same tests run for it.
+- **Separate layers:** routes, rules and SQL stay apart (`forward.py`, `calls.py`, `ledger.py`).
 - **Reserve and settle:** as with a hotel deposit, hold first and charge the real amount later.
 
-We avoid plug-in systems and message queues until something needs them.
+We avoid factories, base classes, plug-in systems and message queues until something needs them.

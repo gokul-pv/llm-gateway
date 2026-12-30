@@ -16,7 +16,7 @@ import pytest
 
 from backend.control.provider_keys import MOST
 from backend.control.sessions import hash_token
-from backend.gateway.providers import ADDRESSES
+from backend.gateway.providers import PROVIDERS
 from backend.tests.customer import add_customer, gateway_settings, query
 from backend.tests.database import check_books, dump
 from backend.tests.test_first_call import HELLO, REAL_COST
@@ -141,6 +141,7 @@ def test_an_added_key_is_used_and_only_its_last_four_characters_are_shown(world,
         "cap_nanos": CAP,
         "spent_nanos": 0,
         "reserved_nanos": 0,
+        "provider_limits": None,
         "notice": None,
     }
     assert outcome(call(world, app)) == OK
@@ -148,7 +149,29 @@ def test_an_added_key_is_used_and_only_its_last_four_characters_are_shown(world,
     assert listed(user) == made | {"spent_nanos": REAL_COST}
 
 
-@pytest.mark.parametrize("provider", ADDRESSES)
+def test_the_owner_sees_what_the_provider_said_about_its_limits(world, user):
+    app, made = create(user)["key"], add(user, FREE)
+    assert listed(user)["provider_limits"] is None  # not known before the first call
+    for left in ("7", "6", None):  # the last answer says nothing about it
+        headers = {"x-ratelimit-remaining-requests": left, "x-ratelimit-limit-requests": "10"}
+        wanted = {"status": 200, "body": "{}", "headers": headers if left else {}}
+        question = {"role": "user", "content": json.dumps(wanted)}
+        answer = httpx2.post(
+            f"{world.gateway}/v1/chat/completions",
+            headers={"Authorization": f"Bearer {app}"},
+            json={"model": "openai/says", "messages": [question]},
+        )
+        assert answer.status_code == 200
+    found = listed(user)["provider_limits"]
+    assert (found["requests_left"], found["requests_limit"]) == (6, 10)
+    assert (found["tokens_left"], found["model"]) == (None, "says")
+
+    query(world.database, "UPDATE calls SET created_at = now() - interval '2 days'")
+    assert listed(user)["provider_limits"] is None  # too old to say anything about now
+    assert made["provider_limits"] is None
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
 def test_every_provider_of_the_gateway_can_be_added(user, provider):
     assert add(user, provider=provider)["provider"] == provider
 

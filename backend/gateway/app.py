@@ -13,6 +13,7 @@ from backend.gateway import limits
 from backend.gateway.errors import Refusal, mistake_answer, refusal_answer, routing_answer
 from backend.gateway.forward import completions
 from backend.gateway.ledger import Ledger
+from backend.gateway.models import models
 from backend.shared.keys import private_key_from_text
 from backend.shared.service import health, open_pool
 from backend.shared.settings import GatewaySettings, load_settings
@@ -42,6 +43,7 @@ app = Starlette(
     routes=[
         Route("/health", health),
         Route("/v1/chat/completions", completions, methods=["POST"]),
+        Route("/v1/models", models, methods=["GET"]),
     ],
     lifespan=lifespan,
     exception_handlers={

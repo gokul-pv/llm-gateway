@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Discriminator,
     FailFast,
@@ -119,17 +120,26 @@ class ToolCall(Strict):
     index: Annotated[int | None, Field(exclude=True)] = None  # added by the library, as above
 
 
+def none_if_empty(value: object) -> object:
+    """Some providers write an empty list into an answer without tool calls."""
+    return None if value == [] else value
+
+
 class AssistantMessage(Strict):
     role: Literal["assistant"]
     content: AnswerText | None = None
     name: str | None = None
     refusal: str | None = None
-    tool_calls: Many[ToolCall] | None = None
+    tool_calls: Annotated[Many[ToolCall] | None, BeforeValidator(none_if_empty)] = None
     # Apps send an earlier answer back as it was, including these empty fields.
     annotations: Annotated[list | None, Field(max_length=0, exclude=True)] = None
     audio: Annotated[None, Field(exclude=True)] = None
     function_call: Annotated[None, Field(exclude=True)] = None
     parsed: Annotated[JsonValue, Field(exclude=True)] = None
+    # What other providers than OpenAI add for the thoughts of a model.
+    reasoning: Annotated[JsonValue, Field(exclude=True)] = None
+    reasoning_content: Annotated[JsonValue, Field(exclude=True)] = None
+    reasoning_details: Annotated[list[JsonValue] | None, Field(exclude=True)] = None
 
     @model_validator(mode="after")
     def says_something(self) -> "AssistantMessage":
@@ -248,23 +258,6 @@ class ChatRequest(Strict):
     @property
     def show_usage(self) -> bool:
         return self.stream_options is not None and self.stream_options.include_usage
-
-    def for_provider(self, model: str) -> bytes:
-        ours = {"max_tokens", "n", "stream", "stream_options"}
-        # Unset and not None: a null inside a schema or a message has a meaning.
-        asked = self.model_dump(exclude=ours, exclude_unset=True, by_alias=True)
-        body = {name: value for name, value in asked.items() if value is not None}
-        body |= {
-            "model": model,
-            "max_completion_tokens": self.max_output,
-            # When it is missing, OpenAI uses the setting of the project, which can be a more
-            # expensive one than we reserve for.
-            "service_tier": "default",
-        }
-        if self.stream:
-            # Always ask for the token count. Without it we do not know the cost.
-            body |= {"stream": True, "stream_options": {"include_usage": True}}
-        return as_json(body)
 
 
 def as_json(body: dict) -> bytes:

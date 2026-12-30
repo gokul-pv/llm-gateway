@@ -4,6 +4,21 @@ Real answers from providers, for tests to replay. The text in them is invented. 
 owner made them with the command below on 2026-12-29. Gemini was overloaded once, and its real 503
 is saved as `error_503`.
 
+## Record a provider
+
+`uv run python -m backend.tests.record <provider>` works for `gemini`, `nvidia`, `groq`, `openrouter` and
+`wandb`. Each needs a free key. **Use a key without a payment method.** So far only Gemini is recorded.
+
+| Provider | Key | Model | What a free key may do (checked 2026-12-29) |
+|---|---|---|---|
+| NVIDIA | [build.nvidia.com](https://build.nvidia.com/settings/api-keys) | `openai/gpt-oss-120b` | We found no official number |
+| Groq | [console.groq.com](https://console.groq.com/keys) | `openai/gpt-oss-20b` | [10 calls a minute, 100 a day](https://console.groq.com/docs/rate-limits) |
+| OpenRouter | [openrouter.ai](https://openrouter.ai/settings/keys) | `z-ai/glm-5.3:free` | [20 calls a minute, 50 a day](https://openrouter.ai/docs/api/reference/limits) |
+| W&B Inference | [forge.coreweave.com](https://forge.coreweave.com/settings) | `openai/gpt-oss-20b` | [An allowance; then calls stop until you upgrade](https://docs.coreweave.com/products/inference/serverless/usage-limits) |
+
+Every request is exactly what our gateway sends for that provider. A field that the gateway refuses for a
+provider is not tried.
+
 ## Record Gemini
 
 You need a free key. Make it in [Google AI Studio](https://aistudio.google.com/apikey)
@@ -18,7 +33,7 @@ You need a free key. Make it in [Google AI Studio](https://aistudio.google.com/a
 Then run this in a normal terminal, from the top folder of the repository:
 
 ```bash
-uv run python -m backend.tests.record_gemini
+uv run python -m backend.tests.record gemini
 ```
 
 It shows each call that is missing, asks for a "yes", and asks for the key without showing it. It sends
@@ -26,7 +41,7 @@ one call every 13 seconds. A new key can take a minute to work.
 
 - **A limit is reached:** it saves what it has and stops. Run it again later: it asks only for what
   is missing.
-- **Google refuses one request with status 400:** it saves the refusal under the name of the call and
+- **The provider refuses one request (status 400, 404 or 422):** it saves the refusal under the name of the call and
   goes on. It stops if the key is wrong, because then no call can work.
 - **Record something again:** delete its two files first. The command never replaces a file.
 - **The key comes back in an answer:** it stops, and nothing of that run is written.
@@ -35,15 +50,15 @@ It ignores proxy and certificate settings of the environment, so that only Googl
 network that replaces certificates it fails; use another network.
 
 The calls that begin with `sent_` are translated by the gateway itself, from the requests in
-[openai_requests.py](../openai_requests.py). For each, the command prints how many input tokens Google
+[openai_requests.py](../openai_requests.py). For each, the command prints how many input tokens the provider
 counted and how many we reserve. **`OVER OUR LIMIT` means that the spending cap would not hold.**
 
 ## The files
 
 | File | Content |
 |---|---|
-| `gemini/<name>.body` | The bytes of the answer. Only the parts listed under `removed` were changed |
-| `gemini/<name>.json` | Date, request, status, a few headers, and what was removed |
+| `<provider>/<name>.body` | The bytes of the answer. Only the parts listed under `removed` were changed |
+| `<provider>/<name>.json` | Date, request, status, a few headers, and what was removed |
 
 `error_<status>` is an error that we did not plan, for example a reached limit.
 

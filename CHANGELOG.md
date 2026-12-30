@@ -29,9 +29,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - The programs use a database user of their own; the control API does not start as the owner of the tables.
 - Provider keys: add, replace and remove them, free or paid with a cap. Removing a key does not reset its spending.
 - Gemini, both directions: text, streams, tools, JSON and errors. Tested with recorded answers of the real Gemini.
-- A command that records real answers of Gemini for the tests. The owner runs it with a free key.
 - A record of every call: app, provider, model, status, delay, tokens and cost. Never the text.
 - Provider keys marked free make calls without a price and a cap. The gateway cannot protect a key that is wrongly marked free.
+- NVIDIA, Groq, OpenRouter and W&B Inference, built from their documents. An app can name any of their models.
+- A guide to providers, models and fields. A field that a provider does not support is refused before it costs anything.
+- `GET /v1/models` lists the models an app can use.
+- A silent stream gets a line every 15 seconds, so that proxies keep the connection open.
+- Each call keeps what the provider says about its own limits.
+- One command records real answers of any provider for the tests.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
 ### Fixed

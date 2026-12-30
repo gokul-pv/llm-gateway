@@ -38,9 +38,11 @@ MODELS = (
     "rare-text",
     "false-count",
     "error-in-200",
+    "error-in-choice",
     "full-message",
     "says",
     "silent",
+    "pause",
     "flood",
 )
 
@@ -51,8 +53,8 @@ class World:
     provider: str
     url: str
 
-    def customer(self, cap: int = DOLLAR) -> Customer:
-        return add_customer(self.database, cap, MODELS)
+    def customer(self, cap: int = DOLLAR, provider: str = "openai") -> Customer:
+        return add_customer(self.database, cap, MODELS, provider)
 
     def client(self, key: str) -> openai.OpenAI:
         return openai.OpenAI(base_url=f"{self.url}/v1", api_key=key, max_retries=0)
@@ -201,11 +203,13 @@ def test_a_provider_that_refuses(world, model, stream):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-def test_an_error_inside_a_successful_answer(world, stream):
+@pytest.mark.parametrize("model", ["error-in-200", "error-in-choice"])
+def test_an_error_inside_a_successful_answer(world, model, stream):
     """Some providers answer 200 and then report an error. Its text can contain the key."""
     customer = world.customer()
-    body = {"model": "openai/error-in-200", "messages": HELLO, "stream": stream}
+    body = {"model": f"openai/{model}", "messages": HELLO, "stream": stream}
     answer = post(world, customer.gateway_key, body)
+    assert answer.status_code == (200 if stream else 502)  # not a 500 of the pretend provider
     assert "provider_failed" in answer.text
     assert PROVIDER_KEY not in answer.text
     assert "[DONE]" not in answer.text

@@ -1,0 +1,115 @@
+# Providers, models and fields
+
+Your app always uses OpenAI's format. This page says what each provider makes of it.
+
+## Choose a model
+
+Write the provider, a slash, and the provider's own name for the model. There is no list of allowed
+models: any model works that your key can use.
+
+| Provider | Example | Models | Proven with the real provider? |
+|---|---|---|---|
+| OpenAI | `openai/gpt-...` | [list](https://developers.openai.com/api/docs/models) | No |
+| Gemini | `gemini/gemini-helium` | [list](https://aistudio.google.com/docs/models) | Recorded answers |
+| NVIDIA | `nvidia/openai/gpt-oss-120b` | [list](https://build.nvidia.com/models) | No, from its documents |
+| Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | No, from its documents |
+| OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | No, from its documents |
+| W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | No, from its documents |
+
+**With a key marked free,** every model works at once. **With a paid key,** the gateway needs a price for
+the model, or the spending cap could not hold.
+
+**Some models need a free key, whatever their price,** because they also bill for searches or run other
+models: OpenAI's search and research models, Groq's `compound`, and at OpenRouter `:online`, presets
+(`@preset/...`), its own routers (`openrouter/...`) and models that search by themselves (`perplexity/...`).
+
+## Fields
+
+- **sent:** the provider gets it.
+- **left out:** it is only a label or a hint, so the answer stays the same.
+- **refused:** you get an error with status 400 that names the field, before anything is paid.
+  A value that changes nothing, such as `"frequency_penalty": 0`, is never refused.
+
+| Field | openai | gemini | nvidia | groq | openrouter | wandb |
+|---|---|---|---|---|---|---|
+| `frequency_penalty` | sent | sent | sent | refused | sent | sent |
+| `logit_bias` | sent | refused | refused | refused | sent | sent |
+| `logprobs` | sent | refused | refused | refused | sent | sent |
+| `metadata` | sent | left out | left out | left out | left out | left out |
+| `parallel_tool_calls` | sent | refused | refused | sent | sent | sent |
+| `presence_penalty` | sent | sent | sent | refused | sent | sent |
+| `prompt_cache_key` | sent | left out | left out | left out | sent | left out |
+| `reasoning_effort` | sent | sent | sent | sent | sent | sent |
+| `response_format` | sent | sent | refused | sent | sent | sent |
+| `safety_identifier` | sent | left out | left out | left out | left out | left out |
+| `seed` | sent | sent | refused | sent | sent | sent |
+| `stop` | sent | sent | sent | sent | sent | sent |
+| `store` | sent | sent | left out | left out | left out | left out |
+| `temperature` | sent | sent | sent | sent | sent | sent |
+| `tool_choice` | sent | sent | sent | sent | sent | sent |
+| `tools` | sent | sent | sent | sent | sent | sent |
+| `top_logprobs` | sent | refused | refused | refused | sent | sent |
+| `top_p` | sent | sent | sent | sent | sent | sent |
+| `user` | sent | left out | left out | sent | sent | left out |
+| `verbosity` | sent | refused | refused | refused | sent | refused |
+
+A provider can support a field for some of its models only. Then its own error tells you.
+
+Fields for images, audio, web search and other extras are refused for every provider: they cost more than
+the tokens we can count. `n` can only be 1, and `service_tier` only `default`.
+
+## Messages
+
+| | openai, openrouter | gemini | nvidia, groq, wandb |
+|---|---|---|---|
+| `developer` role | sent | becomes an instruction | becomes `system` |
+| `name` of a speaker | sent | refused | refused |
+| Text in several parts | sent | sent | joined to one text |
+| `strict` of a tool | sent | left out | groq: sent, others: left out |
+
+**Thoughts of a model:** some providers add fields such as `reasoning` to an answer. Your app gets them, and
+may send them back. Only OpenRouter gets `reasoning_details` again, because some of its models need it to
+go on after a tool.
+
+## Which models can my app use?
+
+`GET /v1/models` answers in OpenAI's format, so a menu of models in your app works. It lists the models
+that we know, for the providers you have a key for. With a free key you can also use models that are not
+on the list.
+
+## Rate limits
+
+With each call we keep what the provider says about its own limits. Your key's entry shows the last numbers,
+or nothing if the provider said nothing within a day. OpenAI and Groq send them. Gemini did not in our recordings.
+At Groq, requests are counted for a day and tokens for a minute
+([source](https://console.groq.com/docs/rate-limits), checked 2026-12-29).
+
+## Silent streams
+
+If a provider is silent in the middle of a stream for 15 seconds, your app gets a line that begins with a
+colon. OpenAI's library ignores it. It keeps proxies from closing the connection. **Before the provider's
+first answer we cannot send it,** because we don't know yet whether the call succeeds.
+
+## OpenRouter
+
+OpenRouter passes a call on to one of many sellers with different prices. For a paid key we send the
+price that we reserved for as the highest allowed one. If no seller is that cheap, OpenRouter refuses
+the call. We also ask only for sellers that support every field of the call, because the others would
+ignore a field silently, even the output limit.
+
+We switch off the web search that you may have enabled for your whole OpenRouter account. **Other plugins
+of your account can still cost extra.** If OpenRouter then reports a higher cost than the tokens, we charge
+that cost, but the reservation did not include it.
+
+## Sources
+
+Checked on 2026-12-29: [Groq, unsupported features](https://console.groq.com/docs/openai),
+[Groq, API reference](https://console.groq.com/docs/api-reference#chat-create),
+[NVIDIA, one model's definition](https://docs.api.nvidia.com/nim/reference/meta-llama-3_1-8b-infer) and
+[NVIDIA's own client](https://github.com/langchain-ai/langchain-nvidia/blob/main/libs/ai-endpoints/langchain_nvidia_ai_endpoints/chat_models.py)
+(it asks for the token count in a stream, which the definition does not mention),
+[OpenRouter, choosing a seller](https://openrouter.ai/docs/guides/routing/provider-selection),
+[OpenRouter, endings of names](https://openrouter.ai/docs/guides/routing/model-variants/overview),
+[OpenRouter, plugins](https://openrouter.ai/docs/guides/features/plugins),
+[W&B Inference, chat completions](https://docs.coreweave.com/products/inference/serverless/api-reference/chat-completions).
+Gemini has [its own record](../decisions/0015-gemini-translation.md).

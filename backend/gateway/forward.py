@@ -22,15 +22,17 @@ from starlette.responses import Response, StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from backend.gateway import limits
-from backend.gateway.calls import CALLER_LEFT, Call, Usage
+from backend.gateway.calls import CALLER_LEFT, Call, Usage, read_limits
 from backend.gateway.errors import Refusal, error_body, log_without_text, our_mistake
 from backend.gateway.ledger import DATABASE_LIMIT, App, Price
 from backend.gateway.provider_errors import provider_refusal
-from backend.gateway.providers import ADDRESSES, PROVIDERS
+from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import read_body, read_request
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
 log = logging.getLogger(__name__)
+
+KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body": True}
 
 FIND_ROUTE = """
 SELECT k.id, k.encrypted_key, k.free, p.input_nanos_per_million, p.output_nanos_per_million
@@ -44,7 +46,14 @@ class Answer(BaseModel):
 
     choices: list | None = None
     usage: Usage | None = None
-    error: object = None  # some providers report an error inside a 200 answer
+    error: object = None
+
+    @property
+    def failed(self) -> bool:
+        """Some providers report an error inside a 200 answer, OpenRouter also inside a choice:
+        https://openrouter.ai/docs/api/reference/errors-and-debugging (checked 2026-12-29)."""
+        inside = (choice.get("error") for choice in self.choices or [] if isinstance(choice, dict))
+        return bool(self.error or any(inside))
 
 
 def read_answer(data: bytes) -> Answer | None:
@@ -86,8 +95,8 @@ async def find_route(
 ) -> tuple[UUID, SecretStr, Price | None]:
     """The stored key for this model, and the model's price. None: the key is marked free."""
     provider, _, model = name.partition("/")
-    if provider not in ADDRESSES or not model:
-        message = "Write the model as provider/model. Known providers: " + ", ".join(ADDRESSES)
+    if provider not in PROVIDERS or not model:
+        message = "Write the model as provider/model. Known providers: " + ", ".join(PROVIDERS)
         raise Refusal(404, "model_not_found", message)
     async with needs_database():
         row = await request.app.state.pool.fetchrow(FIND_ROUTE, workspace, provider, model)
@@ -132,11 +141,11 @@ async def forward(request: Request, call: Call) -> Response:
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
     asked = read_request(await read_body(request))
     provider, _, model = asked.model.partition("/")
-    call.provider = provider if provider in ADDRESSES else None
+    call.provider = provider if provider in PROVIDERS else None
     key_id, key, price = await find_route(request, call.app.workspace, asked.model)
     call.model = model
     speaks = PROVIDERS[provider]
-    body = speaks.request(asked, model)
+    body = speaks.request(asked, model, price)
 
     # Outside needs_database: this can refuse the request itself.
     most_input = speaks.most_input(asked, body)
@@ -154,11 +163,12 @@ async def forward(request: Request, call: Call) -> Response:
         raise Refusal(402, "spending_cap_reached", message)
 
     headers = speaks.login(key.get_secret_value()) | {"Content-Type": "application/json"}
-    url = ADDRESSES[provider] + speaks.path(model, bool(asked.stream))
+    url = speaks.address + speaks.path(model, bool(asked.stream))
     try:
         answer = await state.client.send(
             state.client.build_request("POST", url, content=body, headers=headers), stream=True
         )
+        call.limits = read_limits(answer.headers)
         if answer.status_code == 200 and asked.stream:
             events = speaks.events(event_data(answer), model)
             return Relay(answer, call, events, show_usage=asked.show_usage)
@@ -185,7 +195,7 @@ async def forward(request: Request, call: Call) -> Response:
 
     read = read_answer(content) if answer.status_code == 200 else None
     refusal = None
-    if read and read.error:
+    if read and read.failed:
         refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
@@ -235,16 +245,36 @@ class Relay(StreamingResponse):
         self.status = CALLER_LEFT  # unless the stream comes to an end
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        async def send_in_time(message: Message) -> None:
-            async with asyncio.timeout(limits.CALLER_SECONDS):
-                await send(message)
+        sending = asyncio.Lock()  # an event and the line of keep_alive take turns
+        last_sent = time.monotonic()
 
+        async def send_in_time(message: Message) -> None:
+            nonlocal last_sent
+            if not message.get("more_body", True):
+                quiet.cancel()  # nothing may follow the end
+            async with sending, asyncio.timeout(limits.CALLER_SECONDS):
+                await send(message)
+            last_sent = time.monotonic()
+
+        async def keep_alive() -> None:
+            """A line that every reader of such a stream ignores, so that no proxy between the
+            app and us takes a thinking model for a dead connection."""
+            with contextlib.suppress(OSError, TimeoutError):  # the caller has left or is stuck
+                while True:
+                    silent = time.monotonic() - last_sent
+                    if silent < limits.KEEP_ALIVE_SECONDS:
+                        await asyncio.sleep(limits.KEEP_ALIVE_SECONDS - silent)
+                    else:
+                        await send_in_time(KEEP_ALIVE)
+
+        quiet = asyncio.create_task(keep_alive())
         try:
             await super().__call__(scope, receive, send_in_time)
         except TimeoutError:
             # The server closes the connection, because the answer has no proper end.
             log.warning("a caller stopped reading its stream")
         finally:
+            quiet.cancel()
             # A count from an unfinished stream can be too low, so we do not trust it.
             try:
                 await self.call.settle(self.status, self.usage if self.finished else None)
@@ -258,7 +288,7 @@ class Relay(StreamingResponse):
                     self.finished = True
                     self.status = 200
                 elif piece := read_answer(data):
-                    if piece.error:
+                    if piece.failed:
                         break  # our own error follows; the provider's can contain the key
                     self.usage = piece.usage or self.usage
                     if piece.usage and not piece.choices and not self.show_usage:
