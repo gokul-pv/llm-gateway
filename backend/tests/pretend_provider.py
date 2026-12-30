@@ -34,6 +34,8 @@ async def completions(request: Request) -> Response:
         }
     )
     match body["model"]:
+        case name if name.startswith("recorded/"):
+            return replay(name.removeprefix("recorded/"), request.path_params["provider"])
         case name if "sk-" in name:  # a key in the wrong place is not the name of a model
             return JSONResponse({"error": {"message": f"no model {name}"}}, 404)
         case "redirect":
@@ -131,6 +133,14 @@ async def completions(request: Request) -> Response:
     return await fake_provider.completions(request)
 
 
+def replay(name: str, provider: str) -> Response:
+    info, body = files_of(name, provider)
+    about, data = json.loads(info.read_bytes()), body.read_bytes()
+    # In small parts, which also cut through the middle of letters and lines.
+    parts = iter([data[at : at + 50] for at in range(0, len(data), 50)])
+    return StreamingResponse(parts, about["status"], about["headers"])
+
+
 async def gemini(request: Request) -> Response:
     """Replays a recorded answer. The model's name says which one."""
     address = f"{request.url.path}?{request.url.query}"
@@ -142,14 +152,10 @@ async def gemini(request: Request) -> Response:
         # An answer that we could not record. The message holds it, as JSON.
         wanted = json.loads(seen[-1]["body"]["contents"][0]["parts"][0]["text"])
         return Response(wanted["body"], wanted["status"])
-    info, body = files_of(model)
-    if not info.exists():
+    if not files_of(model)[0].exists():
         error = {"code": 404, "message": f"models/{model} is not found", "status": "NOT_FOUND"}
         return JSONResponse({"error": error}, 404)
-    about, data = json.loads(info.read_bytes()), body.read_bytes()
-    # In small parts, which also cut through the middle of letters and lines.
-    parts = iter([data[at : at + 50] for at in range(0, len(data), 50)])
-    return StreamingResponse(parts, about["status"], about["headers"])
+    return replay(model, "gemini")
 
 
 async def elsewhere(request: Request) -> Response:

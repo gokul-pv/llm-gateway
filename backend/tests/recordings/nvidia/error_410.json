@@ -1,0 +1,31 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "openai/gpt-oss-120b",
+      "messages": [
+        {
+          "role": "user",
+          "content": "What colour is a ripe banana? Answer in one sentence."
+        }
+      ],
+      "reasoning_effort": "low",
+      "max_tokens": 3000
+    }
+  },
+  "status": 410,
+  "headers": {
+    "content-type": "application/problem+json"
+  },
+  "headers_left_out": [
+    "connection",
+    "content-length",
+    "date",
+    "nvcf-error-source",
+    "vary",
+    "x-request-id"
+  ],
+  "removed": {}
+}
