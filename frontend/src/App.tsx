@@ -11,6 +11,8 @@ import { RateLimits } from "./pages/RateLimits";
 import { SignIn } from "./pages/SignIn";
 import { Usage } from "./pages/Usage";
 import { Notice, Show, useChange } from "./parts";
+import { Photo, Profile } from "./Profile";
+import { ThemeButton } from "./theme";
 
 const PAGES = {
   usage: { title: "Usage", show: Usage },
@@ -89,12 +91,14 @@ function SignedIn({ me }: { me: Me }) {
             </a>
           ))}
         </nav>
-        <button type="button" className="round" popoverTarget="menu" aria-label="Your account">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" aria-hidden="true">
-            <path strokeWidth="1.75" strokeLinecap="round" d="M5 20a7 7 0 0 1 14 0M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" />
-          </svg>
-        </button>
+        <div className="row">
+          <ThemeButton />
+          <button type="button" className="round" popoverTarget="menu" aria-label="Your account">
+            <Photo me={me} size={32} />
+          </button>
+        </div>
         <div id="menu" className="menu" popover="auto" ref={menu}>
+          <Profile me={me} />
           <a href="#/account" onClick={() => menu.current?.hidePopover()}>
             Account
           </a>

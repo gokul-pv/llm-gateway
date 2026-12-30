@@ -46,9 +46,10 @@ This uses STRIDE, a common checklist of six kinds of attack.
 | Blocking the service | One user sending huge or endless requests, or storing thousands of keys. Anyone with a GitHub account can sign up | **Tested:** limits on the size and time of a request, 100 running calls for each customer in each process, 500 changes a day |
 | Gaining rights | Using a route without signing in | **Tested:** every route needs a login unless it is listed as public. A test tries all routes. There are no roles yet |
 
-We ask GitHub for **no scopes**, which means [public information only](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps).
+We ask GitHub for **one scope, `user:email`**, which can only [read email addresses](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps).
 A stolen GitHub token from us could not touch anyone's code. We drop the token right after login.
-We store GitHub's number for the account, not the name or email.
+**We store personal data:** GitHub's number for the account, the username, the name and the main email address, only to show who
+is signed in. They go with the account ([decision 24](../decisions/0024-name-photo-and-theme.md)). In the database they are not encrypted.
 
 **Sign-ins:** one address may finish ten in a minute, because each makes us ask GitHub once. An attacker with
 many addresses can do more. **Still open:** a stolen session can delete the account. The page asks the user

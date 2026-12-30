@@ -29,6 +29,7 @@ called an ADR (architecture decision record).
 | [21](0021-accounts.md) | Accounts: deletion, limits, and Postgres as a second barrier | Agent (Claude) | Accepted; built and tested |
 | [22](0022-the-web-page.md) | The web page: served by the control API, with a strict policy | Agent (Claude); the owner chose the calm style | Accepted; built and tested in a real browser, pretend services |
 | [23](0023-the-look-of-the-page.md) | The look of the page: a neutral console, where colour means something | Human (project owner) chose the direction; the agent chose the details | Accepted; built and tested |
+| [24](0024-name-photo-and-theme.md) | Show who is signed in, and let people choose light or dark | Human (project owner); the agent chose the details | Accepted; built and tested with a pretend GitHub |
 
 ## Add one
 

@@ -41,6 +41,15 @@
   scrollbar-color: var(--edge) transparent;
 }
 
+/* Chosen with the button at the top; without a choice, the system decides. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -243,10 +252,34 @@ pre {
   border-radius: 50%;
 }
 
+.photo {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.profile p {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.profile span {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* The browser puts it above everything, and closes it with Escape or a press elsewhere. */
 .menu {
   inset: 3.375rem 1rem auto auto;
-  width: 12rem;
+  width: 17rem;
   margin: 0;
   padding: 0.375rem;
   color: inherit;
@@ -256,7 +289,13 @@ pre {
   box-shadow: var(--float);
 }
 
-.menu > * {
+.menu > .profile {
+  margin-bottom: 0.375rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.menu > :not(.profile) {
   display: flex;
   width: 100%;
   min-height: 2.5rem;
@@ -269,7 +308,7 @@ pre {
   border-radius: var(--control-radius);
 }
 
-.menu > :hover {
+.menu > :not(.profile):hover {
   background: var(--raised);
 }
 
@@ -340,6 +379,16 @@ section {
   font-size: 1.125rem;
   text-align: center;
   text-wrap: balance;
+}
+
+.enter {
+  position: relative;
+}
+
+.enter .round {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
 }
 
 .enter h2 {

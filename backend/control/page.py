@@ -87,7 +87,7 @@ def problem_answer(request: Request, status: int, message: str) -> Response:
     return HTMLResponse(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width"><title>Sign-in problem</title>'
-        '<link rel="stylesheet" href="/problem.css">'
+        '<link rel="stylesheet" href="/problem.css"><script src="/theme.js"></script>'
         "<main><h1>You are not signed in</h1>"
         f'<p>{escape(message)}</p><p><a href="/">Back to the start</a></p></main></html>',
         status,

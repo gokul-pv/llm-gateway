@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 
 export interface Me {
   workspace: string;
+  login: string;
+  name: string | null;
+  email: string | null;
+  photo: string;
   gateway_url: string;
   providers: { id: string; name: string; company: string }[];
 }

@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Decided by:** Human (project owner) chose the direction, a console like Groq's, and approved the result. The agent chose the colours, fonts and details
-- **Status:** Accepted; the look, the sign-in page and the new links are built and tested, also the pages Logs, Usage, Metrics and Rate limits
+- **Status:** Accepted; the look, the sign-in page and the new links are built and tested, also the pages Logs, Usage, Metrics and Rate limits. [Decision 24](0024-name-photo-and-theme.md) replaces "a plain icon" and "follows the system"
 
 It replaces the look of [decision 22](0022-the-web-page.md). How the page is served and protected stays as decided there, with one addition: fonts.
 

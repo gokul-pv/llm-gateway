@@ -58,6 +58,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - The time until the last piece of an answer is stored for each new call.
 - The page Rate limits: how close each model came to the limits of its provider in the last 24 hours, in the provider's own numbers.
 - The page Metrics: calls by result, and calls and tokens of each model, for the last 30 minutes, 6 hours, 24 hours or 7 days.
+- The page shows who is signed in: photo, name, username and email from GitHub. Everybody has to sign in once more, and GitHub asks for one more permission.
+- A switch for light and dark. The page follows the system until somebody uses it.
 
 ### Changed
 

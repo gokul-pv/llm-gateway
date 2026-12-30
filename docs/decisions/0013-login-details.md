@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-28
 - **Decided by:** Agent (Claude), open to challenge by the owner
-- **Status:** Accepted. Built and tested with a pretend GitHub, not yet with the real one
+- **Status:** Accepted. Built and tested with a pretend GitHub; the first real sign-in worked on 2026-12-30
 
 ## Question
 
@@ -45,7 +45,7 @@ wait for each other, so they cannot make two.
 
 - People sign in once a day.
 - Every request to the control API reads the session from the database. Only people use it, so this is fine.
-- Dropping GitHub's token does not cancel it at GitHub. It can read public facts only.
+- Dropping GitHub's token does not cancel it at GitHub. It can read public facts only; since [decision 24](0024-name-photo-and-theme.md), email addresses too.
 - Two logins started in two tabs of one browser: only the last one works. The other gets a clear message.
 - The server's own access log is off, because it would contain GitHub's code. A proxy in front of us
   must not log the part of an address after `?` either.

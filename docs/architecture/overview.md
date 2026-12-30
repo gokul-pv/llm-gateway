@@ -73,7 +73,7 @@ page must say this. A cap set at the provider as well is a good second barrier.
 
 | Table | Holds |
 |---|---|
-| `users`, `sessions` | GitHub user id; hash of the session token |
+| `users`, `sessions` | GitHub user id, username, name and email; hash of the session token |
 | `workspaces` | Owner of everything below. Belongs to one user; teams come [later](scaling.md) |
 | `provider_keys` | One per provider: encrypted key, last four characters, free or paid. A removed key keeps its row without the key, so its budget stays ([decision 16](../decisions/0016-provider-keys-keep-their-budget.md)) |
 | `gateway_keys` | One per app: its name, a hash, and when it was cancelled. The key is shown once |

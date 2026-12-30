@@ -117,7 +117,7 @@ Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
 because without that change they would work again. Undoing change 0005 keeps the costs of removed provider
-keys, but forgets which keys were marked free.
+keys, but forgets which keys were marked free. After change 0016, everybody has to sign in again.
 
 ## Sign in with GitHub
 
@@ -134,6 +134,9 @@ checked 2026-12-28):
 Start the control API with the client id and the client secret instead of the fake values. Never put the
 secret in a file of this repository. Then open `http://127.0.0.1:8001/`, exactly like this and
 not with `localhost`: the address must be the same as in `LLM_GATEWAY_PUBLIC_URL`.
+
+GitHub asks people to agree that we read their email addresses. You set nothing for this at the OAuth app. Who
+refuses can still sign in; the page then shows no email.
 
 For a real server use a second OAuth app and an `https://` address.
 
