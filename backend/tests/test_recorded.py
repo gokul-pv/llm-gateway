@@ -19,9 +19,9 @@ from experiments.common.processes import new_database
 NAMES = [
     *("plain", "stream_other_languages", "one_tool", "error_410", "error_429"),
     *("tool_result", "two_tools_stream", "cut_off_stream", "settings", "unknown_model"),
-    *("sent_large_schema", "sent_json_object"),
+    *("sent_large_schema", "sent_json_object", "one_tool_at_a_time"),
 ]
-RECORDED = ["groq", "wandb", "nvidia"]
+RECORDED = ["groq", "wandb", "nvidia", "openrouter"]
 MODELS = {provider: SOURCES[provider].model for provider in RECORDED}
 
 
@@ -48,20 +48,22 @@ def cost(prompt: int, output: int) -> int:
 
 # What each provider counted. Its thinking tokens are part of the output.
 @pytest.mark.parametrize(
-    ("provider", "prompt", "output"), [("groq", 83, 23), ("wandb", 79, 22), ("nvidia", 28, 31)]
+    ("provider", "prompt", "output"),
+    [("groq", 83, 23), ("wandb", 79, 22), ("nvidia", 28, 31), ("openrouter", 28, 74)],
 )
 def test_plain_text(world, provider, prompt, output):
     customer = customer_of(world, provider)
     answer = ask(world, customer, provider, "plain")
     choice = answer.choices[0]
-    assert choice.message.content.startswith("A ripe banana is typically bright yellow")
+    assert choice.message.content.startswith("A ripe banana is typically")
     assert choice.finish_reason == "stop"
     assert (answer.usage.prompt_tokens, answer.usage.completion_tokens) == (prompt, output)
     assert world.settled(customer) == cost(prompt, output)
 
 
 @pytest.mark.parametrize(
-    ("provider", "counts"), [("groq", (87, 68)), ("wandb", (83, 82)), ("nvidia", (33, 369))]
+    ("provider", "counts"),
+    [("groq", (87, 68)), ("wandb", (83, 82)), ("nvidia", (33, 369)), ("openrouter", (33, 246))],
 )
 def test_a_stream_with_other_languages(world, provider, counts):
     customer = customer_of(world, provider)
@@ -89,10 +91,13 @@ def test_the_answer_after_a_tool_result(world, provider):
     about = json.loads(files_of("tool_result", provider)[0].read_bytes())
     _, said, result = about["request"]["body"]["messages"]
     assert said["tool_calls"][0]["id"] == result["tool_call_id"]
+    # Some models behind OpenRouter need their thoughts again.
+    assert ("reasoning_details" in said) == (provider == "openrouter")
 
 
 @pytest.mark.parametrize(
-    ("provider", "counts"), [("groq", (144, 31)), ("wandb", (144, 35)), ("nvidia", (297, 78))]
+    ("provider", "counts"),
+    [("groq", (144, 31)), ("wandb", (144, 35)), ("nvidia", (297, 78)), ("openrouter", (297, 155))],
 )
 def test_a_tool_call_in_a_stream(world, provider, counts):
     """We asked for two cities at once. Each model asked for the first one only."""
@@ -101,7 +106,7 @@ def test_a_tool_call_in_a_stream(world, provider, counts):
     choices = [piece.choices[0] for piece in stream]
     parts = [part for choice in choices for part in choice.delta.tool_calls or []]
     assert {part.index for part in parts} == {0}
-    # W&B Inference sends the arguments in nine pieces, the others in one.
+    # W&B Inference sends the arguments in nine pieces, OpenRouter in two, the others in one.
     assert json.loads("".join(part.function.arguments for part in parts)) == {"city": "Köln"}
     assert choices[-1].finish_reason == "tool_calls"
     assert world.settled(customer) == cost(*counts)
@@ -109,10 +114,10 @@ def test_a_tool_call_in_a_stream(world, provider, counts):
 
 @pytest.mark.parametrize(
     ("provider", "prompt", "text"),
-    [("groq", 79, "Snail"), ("wandb", 75, "snail"), ("nvidia", 25, "")],
+    [("groq", 79, "Snail"), ("wandb", 75, "snail"), ("nvidia", 25, ""), ("openrouter", 25, "")],
 )
 def test_an_answer_that_reaches_its_limit(world, provider, prompt, text):
-    """NVIDIA's model used all 60 tokens for its thoughts. The app sees why the answer is empty."""
+    """Both models of NVIDIA used all 60 tokens to think. The app sees why the answer is empty."""
     customer = customer_of(world, provider)
     stream = ask(world, customer, provider, "cut_off_stream", stream=True)
     choices = [piece.choices[0] for piece in stream]
@@ -129,24 +134,36 @@ def test_a_stop_word(world):
 
 @pytest.mark.parametrize("provider", RECORDED)
 def test_an_unknown_model(world, provider):
-    """Each says it in another form: Groq like OpenAI, W&B without "error", NVIDIA as text."""
-    with pytest.raises(openai.NotFoundError) as problem:
+    """Groq answers like OpenAI, W&B without "error", NVIDIA with text, OpenRouter with 400."""
+    expected = openai.BadRequestError if provider == "openrouter" else openai.NotFoundError
+    with pytest.raises(expected) as problem:
         ask(world, customer_of(world, provider), provider, "unknown_model")
     assert "may not know this model" in problem.value.message
 
 
-@pytest.mark.parametrize("provider", ["groq", "wandb"])
+def test_a_field_that_no_seller_supports(world):
+    """OpenRouter refuses it with 404, but it does know the model."""
+    with pytest.raises(openai.NotFoundError) as problem:
+        ask(world, customer_of(world, "openrouter"), "openrouter", "one_tool_at_a_time")
+    assert "supports every field" in problem.value.message
+    assert "may not know" not in problem.value.message
+
+
+@pytest.mark.parametrize("provider", ["groq", "wandb", "openrouter"])
 def test_an_answer_in_json(world, provider):
     choice = ask(world, customer_of(world, provider), provider, "sent_json_object").choices[0]
     assert json.loads(choice.message.content).keys() == {"name", "age"}
 
 
-def test_a_large_schema(world):
-    """W&B Inference ignored the schema and wrote blanks up to the limit. The app sees "length"
-    and pays for all of it."""
-    choice = ask(world, customer_of(world, "groq"), "groq", "sent_large_schema").choices[0]
+@pytest.mark.parametrize("provider", ["groq", "openrouter"])
+def test_a_large_schema(world, provider):
+    choice = ask(world, customer_of(world, provider), provider, "sent_large_schema").choices[0]
     Order.model_validate_json(choice.message.content)
 
+
+def test_an_answer_that_gets_stuck(world):
+    """W&B Inference began with the right fields, then wrote blanks up to the limit. The app sees
+    "length" and pays for all of it."""
     customer = customer_of(world, "wandb")
     choice = ask(world, customer, "wandb", "sent_large_schema").choices[0]
     assert choice.finish_reason == "length"

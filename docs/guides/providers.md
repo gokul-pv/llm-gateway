@@ -13,7 +13,7 @@ models: any model works that your key can use.
 | Gemini | `gemini/gemini-helium` | [list](https://aistudio.google.com/docs/models) | Recorded answers |
 | NVIDIA | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | [list](https://build.nvidia.com/models) | Ten recorded answers |
 | Groq | `groq/openai/gpt-oss-20b` | [list](https://console.groq.com/docs/models) | 15 recorded answers |
-| OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | Only one error, 429 |
+| OpenRouter | `openrouter/openai/gpt-...` | [list](https://openrouter.ai/models) | 15 recorded answers |
 | W&B Inference (CoreWeave) | `wandb/openai/gpt-oss-120b` | [list](https://docs.coreweave.com/products/inference/serverless/models) | 15 recorded answers |
 
 **Providers switch old models off.** NVIDIA did that with `openai/gpt-oss-120b` on 3 September 2026, and answers
@@ -58,9 +58,9 @@ models: OpenAI's search and research models, Groq's `compound`, and at OpenRoute
 
 A provider can support a field for some of its models only. Then its own error tells you.
 
-**Check JSON from W&B Inference yourself.** With `gpt-oss-20b` it accepted a large schema but did not follow it: the
-answer was mostly blanks, up to the output limit, and a paid key pays for them. Set a low `max_tokens`
-([recorded](../../backend/tests/recordings/wandb/sent_large_schema.body) on 30 December 2026).
+**Set `max_tokens` when you ask for JSON.** With a large schema, `gpt-oss-20b` at W&B Inference began correctly, then
+wrote only blanks up to the output limit. A paid key pays for them. The end reason is `length`
+([recorded](../../backend/tests/recordings/wandb/sent_large_schema.body) on 30 December 2026). Groq finished the same request.
 
 Fields for images, audio, web search and other extras are refused for every provider: they cost more than
 the tokens we can count. `n` can only be 1, and `service_tier` only `default`.
@@ -124,7 +124,8 @@ first answer we cannot send it,** because we don't know yet whether the call suc
 OpenRouter passes a call on to one of many sellers with different prices. For a paid key we send the
 price that we reserved for as the highest allowed one. If no seller is that cheap, OpenRouter refuses
 the call. We also ask only for sellers that support every field of the call, because the others would
-ignore a field silently, even the output limit.
+ignore a field silently, even the output limit. If no seller supports them all, you get status 404 and our message
+says so. Many free models do not support `stop` or `parallel_tool_calls`.
 
 We switch off the web search that you may have enabled for your whole OpenRouter account. **Other plugins
 of your account can still cost extra.** If OpenRouter then reports a higher cost than the tokens, we charge

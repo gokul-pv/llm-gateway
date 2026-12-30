@@ -1,0 +1,84 @@
+{
+  "recorded": "2026-12-30",
+  "request": {
+    "method": "POST",
+    "path": "/chat/completions",
+    "body": {
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Use the tool for both at once: the weather in Köln and in Bonn?"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Current weather in one city",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string",
+                  "description": "Name of the city, for example Köln"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        }
+      ],
+      "max_tokens": 3000,
+      "service_tier": "default",
+      "plugins": [
+        {
+          "id": "web",
+          "enabled": false
+        }
+      ],
+      "provider": {
+        "require_parameters": true,
+        "max_price": {
+          "prompt": "0.000000000",
+          "completion": "0.000000000",
+          "request": "0"
+        }
+      },
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "text/event-stream"
+  },
+  "headers_left_out": [
+    "access-control-allow-origin",
+    "access-control-expose-headers",
+    "alt-svc",
+    "cache-control",
+    "cf-ray",
+    "connection",
+    "date",
+    "permissions-policy",
+    "referrer-policy",
+    "server",
+    "strict-transport-security",
+    "transfer-encoding",
+    "x-content-type-options",
+    "x-generation-id",
+    "x-openrouter-release"
+  ],
+  "removed": {
+    "number": 45,
+    "long number": 45,
+    "id": 45,
+    "long id": 1
+  }
+}

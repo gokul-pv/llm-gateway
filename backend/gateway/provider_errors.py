@@ -30,6 +30,7 @@ class Detail(BaseModel):
     code: object = None
     param: object = None
     details: object = None  # only Gemini
+    message: object = None  # we look for known words in it, and never show it
 
 
 class Problem(BaseModel):
@@ -81,7 +82,11 @@ def provider_refusal(provider: str, answer: httpx2.Response, content: bytes) -> 
     field = next((name for name in ChatRequest.model_fields if name == detail.param), None)
     about = f" It is about the field {field}." if field else ""
     message = f"{provider} refused the call with status {status}.{about}"
-    if status in (404, 410):  # 410: NVIDIA switched the model off
+    # Both from recordings of OpenRouter (2026-12-30). We ask it only for sellers that support all.
+    said = str(detail.message)
+    if "can handle the requested parameters" in said:
+        message += " Nobody who sells this model supports every field of the call."
+    elif status in (404, 410) or "not a valid model" in said:  # 410: NVIDIA switched it off
         message += " It may not know this model, or the provider key may not use it."
     code = "provider_refused" if status < 500 else "provider_failed"
     return Refusal(status, code, message, param=field, headers=headers)

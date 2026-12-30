@@ -7,8 +7,7 @@ is saved as `error_503`.
 ## Record a provider
 
 `uv run python -m backend.tests.record <provider>` works for `gemini`, `nvidia`, `groq`, `openrouter` and
-`wandb`. Each needs a free key. **Use a key without a payment method.** So far all are
-complete except OpenRouter, which has one error.
+`wandb`. Each needs a free key. **Use a key without a payment method.** All of them are complete.
 
 | Provider | Key | Model | What a free key may do (checked 2026-12-29) |
 |---|---|---|---|
@@ -106,9 +105,9 @@ Each of these was seen in one or a few answers. It does not prove that Gemini al
 
 - Both accept everything that the gateway sends.
 - Our limit for input tokens held in all 28 good answers. The closest: W&B Inference counted 70, and we reserved 157.
-- **W&B Inference did not follow a large JSON schema.** It counted only 82 input tokens, so the model probably never saw
-  the schema. It wrote the beginning, then blanks up to our limit of 3,000 tokens. Groq answered the same request
-  correctly, in 304 tokens.
+- **W&B Inference got stuck in a large JSON schema.** It began with the right fields, then wrote blanks up to our limit
+  of 3,000 tokens. Blanks are allowed in JSON, so a schema does not forbid them. Groq finished the same request in 304
+  tokens.
 - An unknown model gets status 404 from both. W&B Inference leaves out the field `error` around it.
 - Asked for two cities at once, both called the tool for the first one only.
 - The stop word `five` changed nothing, because the model wrote `Five`.
@@ -129,11 +128,21 @@ Each of these was seen in one or a few answers. It does not prove that Gemini al
 - It had switched the model off that we chose first: status 410, and an error in its own form without the
   field `error`.
 
-**OpenRouter** answered 429 although the free limit was not reached: the seller
-behind the free model `z-ai/glm-5.3:free` was overloaded. It says so only in `metadata.raw`. We now record with
-`nvidia/nemotron-3.5-super-vl:free`. Our gateway accepts only sellers that list every field it sends. This one does not
-list `stop` and `parallel_tool_calls` ([list](https://openrouter.ai/api/v1/models), checked 2026-12-30), so
-OpenRouter should refuse the calls `settings` and `one_tool_at_a_time`.
+**OpenRouter** (2026-12-30, 15 answers and one error, from NVIDIA as the seller):
+
+- It accepts everything that the gateway sends, if the seller lists every field. This model does not list `stop` and
+  `parallel_tool_calls`, and both calls got status 404: "No endpoints found that can handle the requested parameters".
+- Our limit for input tokens held in all 12 answers with a text or a tool call. The closest: it counted 292, and we
+  reserved 625.
+- An unknown model gets status 400, not 404.
+- A stream gives its end reason twice, the second time together with the token counts.
+- Its thoughts come twice, in `reasoning` and in `reasoning_details`. It accepted the second one back after a tool.
+- It finished the large JSON schema.
+- It said nothing about rate limits.
+- Earlier it answered 429 although our own limit was not reached: the seller behind the free model
+  `z-ai/glm-5.3:free` was overloaded. It says so only in `metadata.raw`.
+- One answer id was only partly removed at first, because the filter took out the number in its middle. It is
+  repaired in the file and in the command.
 
 ## What we took from Google's pages
 
