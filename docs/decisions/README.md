@@ -26,6 +26,7 @@ called an ADR (architecture decision record).
 | [18](0018-providers-in-the-first-release.md) | Which providers are in the first release | Human (project owner); the agent advised | Accepted; built, four without a real answer yet |
 | [19](0019-prices-months-and-refusals.md) | How the cost of a call is counted: prices, months, refused and lost calls | Agent (Claude); the owner chose the month and that any model can be used | Accepted; built and tested, no real bill compared yet |
 | [20](0020-how-failover-works.md) | Failover in detail: one backup, early stream errors, two records | Agent (Claude) | Accepted; built and tested |
+| [22](0022-the-web-page.md) | The web page: served by the control API, with a strict policy | Agent (Claude); the owner chose the calm style | Accepted; built and tested in a real browser, pretend services |
 
 ## Add one
 

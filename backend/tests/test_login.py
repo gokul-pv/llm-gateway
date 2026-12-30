@@ -35,11 +35,14 @@ from experiments.common.processes import (
 PUBLIC = "http://127.0.0.1:1"  # what browsers would use; the tests know the real port
 SAME = {"Origin": PUBLIC}
 
+GATEWAY = "https://api.example.com"
+
 
 def settings(database: str, github: str, public: str = PUBLIC) -> dict[str, str]:
     return {
         "LLM_GATEWAY_DATABASE_URL": database,
         "LLM_GATEWAY_PUBLIC_URL": public,
+        "LLM_GATEWAY_GATEWAY_URL": GATEWAY,
         "LLM_GATEWAY_ENCRYPTION_KEY": public_key_text(PRIVATE_KEY.public_key()),
         "LLM_GATEWAY_GITHUB_CLIENT_ID": CLIENT_ID,
         "LLM_GATEWAY_GITHUB_CLIENT_SECRET": SECRET,
@@ -129,7 +132,7 @@ def world(postgres_server, app_user, github) -> Iterator[World]:
 def test_first_login_makes_one_workspace_and_the_next_one_finds_it_again(world):
     first, second, other = world.browser(), world.browser(), world.browser()
     answer = first.sign_in("ann")
-    assert (answer.status_code, answer.headers["location"]) == (303, f"{PUBLIC}/me")
+    assert (answer.status_code, answer.headers["location"]) == (303, f"{PUBLIC}/")
     second.sign_in("ann")
     other.sign_in("ben")
     assert first.me().status_code == 200
@@ -256,7 +259,7 @@ def test_login_cannot_send_people_to_another_website(world):
     assert "evil" not in to_github
     way_back = httpx2.get(to_github, headers={"X-Person": "ann"}).headers["location"]
     answer = browser.get(f"{way_back.removeprefix(PUBLIC)}&{more}", headers=headers)
-    assert answer.headers["location"] == f"{PUBLIC}/me"
+    assert answer.headers["location"] == f"{PUBLIC}/"
     # A tidy-up redirect of the framework would use the caller's host name.
     assert browser.get("/me/", headers=headers).status_code == 404
 

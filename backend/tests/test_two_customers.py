@@ -43,6 +43,7 @@ ROUTES: dict[tuple[str, str], dict | None] = {
     ("POST", "/fallbacks"): FALLBACK,
     ("POST", "/fallbacks/{fallback_id}/remove"): None,
     ("GET", "/audit-log"): None,
+    ("GET", "/usage"): None,
     ("POST", "/account/delete"): None,
 }
 

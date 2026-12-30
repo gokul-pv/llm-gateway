@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-28
 - **Decided by:** Agent (Claude), open to challenge by the owner
-- **Status:** Accepted, not built
+- **Status:** Accepted and built ([decision 22](0022-the-web-page.md) says how it is served and protected)
 
 ## Question
 

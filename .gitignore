@@ -25,3 +25,7 @@ __pycache__/
 # Coding agent working files
 .claude/.cc-writes/
 .claude/worktrees/
+
+# Web page
+node_modules/
+frontend/dist/

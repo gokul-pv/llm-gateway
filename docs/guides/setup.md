@@ -1,6 +1,6 @@
 # Set up the project
 
-You can sign in with GitHub, make gateway keys and add provider keys, but there is no web page yet.
+You can sign in with GitHub and do everything on the web page.
 This gets the tests and the two programs running.
 
 ## You need
@@ -32,6 +32,16 @@ POSTGRES_SERVER="postgresql:///postgres?host=/tmp" uv run pytest
 
 Each test then makes a new database with a random name, `llm_gateway_test_...`, and
 removes only that one. A test run also makes a few database users with such names, and removes them too. Never name a production server: the tests put load on it.
+
+The tests of the web page use a real browser. Without the built page or the browser they are skipped, and
+`REQUIRE_BROWSER=1` turns that into a failure. This downloads a Chromium (about 100 MB) and runs them:
+
+```bash
+uv run playwright install --only-shell chromium
+REQUIRE_BROWSER=1 REQUIRE_POSTGRES=1 uv run pytest backend/tests/test_browser.py
+```
+
+In a sandbox where the browser cannot start, `CHROMIUM` can name an installed one that then runs as a single process.
 
 The compatibility test downloads OpenAI's API definition once (about 6 MB) and checks it against a fixed hash.
 
@@ -75,18 +85,26 @@ It prints two lines, `LLM_GATEWAY_DECRYPTION_KEY=...` and `LLM_GATEWAY_ENCRYPTIO
 them:** stored provider keys open only with the pair they were locked with. The first is secret and belongs
 to the gateway only. The second belongs to the control API. Each program refuses the other's half.
 
-The control API also needs to know its own address, and our app's registration at GitHub
-([see below](#sign-in-with-github)). To see it start, any text will do for the last two:
+Build the web page. You need Node 24 and pnpm. The control API serves the finished files, and says so in
+its log if there are none. Start it again after each build:
+
+```bash
+(cd frontend && pnpm install --frozen-lockfile && pnpm build)
+```
+
+The control API also needs to know its own address, the gateway's address, which it shows to people, and our app's registration at GitHub
+([see below](#sign-in-with-github)). To see it start, any text will do for the GitHub settings:
 
 ```bash
 LLM_GATEWAY_ENCRYPTION_KEY="public-..." \
 LLM_GATEWAY_PUBLIC_URL="http://127.0.0.1:8001" \
+LLM_GATEWAY_GATEWAY_URL="http://127.0.0.1:8002" \
 LLM_GATEWAY_GITHUB_CLIENT_ID="fake-id" \
 LLM_GATEWAY_GITHUB_CLIENT_SECRET="fake-secret" \
   uv run uvicorn backend.control.app:app --port 8001
 ```
 
-Give these four to the control API only. The gateway and the database changes refuse to run with them.
+Give these five to the control API only. The gateway and the database changes refuse to run with them.
 
 The gateway gets the half that opens:
 
@@ -114,16 +132,15 @@ checked 2026-12-28):
 5. Register it, then make a client secret on the app's page.
 
 Start the control API with the client id and the client secret instead of the fake values. Never put the
-secret in a file of this repository. Then open `http://127.0.0.1:8001/login/github`, exactly like this and
-not with `localhost`: the address must be the same as in `LLM_GATEWAY_PUBLIC_URL`. After login you see
-the id of your workspace.
+secret in a file of this repository. Then open `http://127.0.0.1:8001/`, exactly like this and
+not with `localhost`: the address must be the same as in `LLM_GATEWAY_PUBLIC_URL`.
 
 For a real server use a second OAuth app and an `https://` address.
 
 ## Add a provider key
 
-The routes are for the future page. Until then, a program can use them with your session cookie and an
-`Origin` header with the public address. All bodies are JSON:
+The page does all of this for you. It uses these routes, and a program can use them too, with your session
+cookie and an `Origin` header with the public address. All bodies are JSON:
 
 | Request | Body | What happens |
 |---|---|---|

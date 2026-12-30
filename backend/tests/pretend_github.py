@@ -14,7 +14,7 @@ from starlette.responses import JSONResponse, PlainTextResponse, RedirectRespons
 from starlette.routing import Route
 
 CLIENT_ID, SECRET = "fake-id", "planted-github-secret"
-IDS = {"ann": 101, "ben": 102, "cat": 103}
+IDS = {"ann": 101, "ben": 102, "cat": 103, "dan": 104}
 codes: dict[str, dict[str, str]] = {}
 tokens: dict[str, str] = {}
 seen: list[str] = []

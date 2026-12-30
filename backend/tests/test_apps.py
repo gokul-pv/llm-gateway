@@ -16,6 +16,7 @@ KEY = {"LLM_GATEWAY_DECRYPTION_KEY": private_key_text(PRIVATE_KEY)}
 GITHUB = {
     "LLM_GATEWAY_ENCRYPTION_KEY": public_key_text(PRIVATE_KEY.public_key()),
     "LLM_GATEWAY_PUBLIC_URL": "https://gateway.example.com",
+    "LLM_GATEWAY_GATEWAY_URL": "https://api.example.com",
     "LLM_GATEWAY_GITHUB_CLIENT_ID": "fake-id",
     "LLM_GATEWAY_GITHUB_CLIENT_SECRET": "fake-secret",
 }

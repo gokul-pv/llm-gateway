@@ -44,6 +44,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A call costs nothing if the provider was not reached, or if the provider says that it does not bill it.
 - A user can choose a backup from another provider for a model. It gets the call if the first provider fails before it answers.
 - The header `X-Gateway-Model` says which model answered.
+- A web page: sign in, keys and caps, models and prices, backups, spending and calls, cost of each app, list of changes, and deleting the account. In light and dark.
+- `GET /usage` gives the numbers of the dashboard for today, 7 days, this month or last month.
+- A strict content security policy on every answer of the control API.
 - A test of the limit for input tokens with the tokenizers of three open model families.
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 
