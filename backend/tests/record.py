@@ -37,11 +37,13 @@ KEPT_HEADERS = {"content-type", "retry-after"}  # and each one with "ratelimit" 
 PRIVATE = {
     "project": rb"(?i)(?<=projects/)[\w-]+|(?<=project=)[\w-]+|(?<=project )\d+",
     "account": rb"[\w.-]+@[\w.-]+\.gserviceaccount\.com",
+    # A time, for example. A word in its place would not be JSON any more.
+    "number": rb'(?:(?<=":)|(?<=": ))\d{10,}(?=\s*[,}\]])',
     "long number": rb"(?<![\w.])\d{10,}(?![\w.])",
     "answer id": rb'(?<="responseId": ")[^"]+|(?<="responseId":")[^"]+',
     # The other providers name an answer, a request, an organization or a user like this.
     "id": rb"\b(?:chatcmpl|cmpl|gen|req|org|user|proj)[-_](?=[\w-]*[0-9])[\w-]{6,}",
-    "long id": rb"(?i)\b[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}\b",
+    "long id": rb"(?i)(?<![0-9a-z])[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}\b",
     "continuation token": rb'(?<="continuationToken": ")[^"]+|(?<="continuationToken":")[^"]+',
 }
 
@@ -244,12 +246,16 @@ FOR_ALL: dict[str, tuple[dict, dict]] = {
 }
 
 
+def effort(provider: str) -> str:
+    """The lowest that the model for these recordings knows."""
+    return "medium" if provider == "nvidia" else "low"
+
+
 def through_the_gateway(provider: str, model: str) -> list[Call]:
     """Each body is exactly what the gateway would send for this provider."""
     speaks, calls = PROVIDERS[provider], []
     for name, (request, more) in FOR_ALL.items():
-        # The models for these recordings know low, medium and high.
-        request = request | {"model": f"{provider}/any", "reasoning_effort": "low"}
+        request = request | {"model": f"{provider}/any", "reasoning_effort": effort(provider)}
         request |= {"stream": more.get("stream", False)}
         question = read_request(json.dumps(request).encode())
         named = "does-not-exist" if name == "unknown_model" else model
@@ -279,10 +285,13 @@ SOURCES = {
         "Use a key from a project without billing. With billing, these calls cost money.",
     )
 }
+# It has to know reasoning_effort: https://build.nvidia.com/nim/nemotron-3-ultra-550b-a55b/apireference
+# (checked 2026-12-30). NVIDIA switches older models off, then every call gets status 410.
+NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 # Model, pause and page of keys. Groq publishes 10 free calls a minute, OpenRouter 20 (checked
 # 2026-12-29). For the other two we found no official number.
 for provider, model, pause, keys in (
-    ("nvidia", "openai/gpt-oss-120b", 5.0, "https://build.nvidia.com/settings/api-keys"),
+    ("nvidia", NVIDIA_MODEL, 5.0, "https://build.nvidia.com/settings/api-keys"),
     ("groq", "openai/gpt-oss-20b", 8.0, "https://console.groq.com/keys"),
     ("openrouter", "z-ai/glm-5.3:free", 5.0, "https://openrouter.ai/settings/keys"),
     ("wandb", "openai/gpt-oss-20b", 5.0, "https://forge.coreweave.com/settings"),
@@ -301,7 +310,7 @@ def go_on(call: Call, answer: bytes, provider: str) -> Call:
         ]
     except (ValueError, LookupError, TypeError):
         raise Stop(NO_CALL) from None
-    request = ASK_ONE_CITY | {"model": f"{provider}/any", "reasoning_effort": "low"}
+    request = ASK_ONE_CITY | {"model": f"{provider}/any", "reasoning_effort": effort(provider)}
     request["messages"] = [*request["messages"], said, *results]
     try:
         question = read_request(json.dumps(request).encode())
@@ -338,7 +347,7 @@ def continued(body: dict, answer: bytes, keep_signature: bool) -> dict:
 def without_private(data: bytes) -> tuple[bytes, dict[str, int]]:
     removed = {}
     for what, pattern in PRIVATE.items():
-        data, count = re.subn(pattern, b"removed", data)
+        data, count = re.subn(pattern, b"0" if what == "number" else b"removed", data)
         if count:
             removed[what] = count
     return data, removed
@@ -440,13 +449,22 @@ def compared(found: Recording) -> str:
 
 def explain(found: Recording) -> str:
     try:
-        error = json.loads(found.body)["error"]
-        words = f"{error.get('status') or error.get('code')}: {error['message']}"
+        said = json.loads(found.body)
+        if "error" in said:
+            error = said["error"]
+            words = f"{error.get('status') or error.get('code')}: {error['message']}"
+            # OpenRouter: what the seller behind it said.
+            words += f" {(error.get('metadata') or {}).get('raw', '')}".rstrip()
+        else:
+            words = said["detail"]  # NVIDIA
     except (ValueError, KeyError, TypeError, AttributeError):
         words = "(no readable message)"
     first = f"The provider refused {found.call.name} with status {found.status}."
     if found.status == 429:
-        first = "A limit of the free tier is reached. Try again later; the rest is still to do."
+        first = (
+            "A limit of the free tier is reached, or the model is overloaded. Try again later; the "
+            "rest is still to do."
+        )
     return f"{first}\n  It says: {words}"
 
 

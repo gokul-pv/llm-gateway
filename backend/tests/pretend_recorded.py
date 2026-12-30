@@ -87,13 +87,28 @@ async def answer(request: Request) -> Response:
 
 
 # As the real ones look, but invented. None of them may end up in a file.
-IDS = ("chatcmpl-0a1b2c3d4e", "org_01jx2y3z4a5b", "req_01ab2cd3ef", "gen-1700000000-AbCdEf")
+TOOL_ID = "0a1b2c3d-0b18-42c0-ad5d-1e22d40daf27"
+CREATED = "1700000123"
+IDS = ("chatcmpl-0a1b2c3d4e", "org_01jx2y3z4a5b", "req_01ab2cd3ef", "gen-1700000000-AbCdEf") + (
+    TOOL_ID,
+    CREATED,
+)
 
 
 async def like_openai(request: Request) -> Response:
     key = request.headers.get("authorization", "")
     body = await request.json()
     seen.append({"address": str(request.url), "key": key, "body": body})
+    if request.path_params["way"] == "gone":  # as NVIDIA says it
+        gone = {"title": "Gone", "status": 410, "detail": "The model has reached its end of life."}
+        return JSONResponse(gone, 410)
+    if request.path_params["way"] == "overloaded":  # as OpenRouter says it
+        error = {
+            "message": "Provider returned error",
+            "code": 429,
+            "metadata": {"raw": "Too busy."},
+        }
+        return JSONResponse({"error": error}, 429)
     if body["model"] == "does-not-exist":
         error = {"message": f"No such model for {IDS[1]}", "code": "model_not_found"}
         return JSONResponse({"error": error}, 404)
@@ -103,9 +118,10 @@ async def like_openai(request: Request) -> Response:
     if "Use the tool" in text:
         function = {"name": "get_weather", "arguments": '{"city": "Köln"}'}
         message["content"] = None
-        message["tool_calls"] = [{"id": "call_1", "type": "function", "function": function}]
+        message["tool_calls"] = [{"id": f"fc_{TOOL_ID}", "type": "function", "function": function}]
     said = {
         "id": IDS[0],
+        "created": int(CREATED),
         "x_groq": {"id": IDS[2], "other": IDS[3]},
         "choices": [{"index": 0, "message": message, "finish_reason": reason or "stop"}],
         "usage": {"prompt_tokens": 1, "completion_tokens": 2},

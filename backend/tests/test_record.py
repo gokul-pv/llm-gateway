@@ -247,6 +247,24 @@ def test_recording_another_provider(run, tmp_path, provider):
     assert "reasoning" not in talk[1]
 
 
+@pytest.mark.parametrize("provider", OTHERS)
+def test_a_recording_is_still_json(run, tmp_path, provider):
+    run(provider=provider)
+    said = json.loads(files(tmp_path)["one_tool.body"])
+    assert (said["created"], said["id"]) == (0, "removed")
+    assert said["choices"][0]["message"]["tool_calls"][0]["id"] == "fc_removed"
+
+
+@pytest.mark.parametrize(
+    ("way", "provider", "says"),
+    [("gone", "nvidia", "end of life"), ("overloaded", "openrouter", "Too busy.")],
+)
+def test_the_owner_sees_why_a_provider_refused(run, way, provider, says):
+    code, printed, seen = run(way, provider=provider)
+    assert (code, len(seen)) == (1, 1)
+    assert says in printed
+
+
 def test_what_a_provider_refuses_is_not_recorded():
     names = {name: {c.name for c in record.SOURCES[name].calls} for name in OTHERS}
     assert names["groq"] - names["nvidia"] == {
