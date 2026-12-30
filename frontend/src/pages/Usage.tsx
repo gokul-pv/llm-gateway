@@ -2,11 +2,10 @@ import { useState } from "react";
 import { type GatewayKey, type Me, type ProviderKey, type Usage as Sums, useLoad } from "../api";
 import { byModel, months } from "../chart";
 import { dollars } from "../money";
-import { Called, Money, Show, Table, count, delay, meaning, plural } from "../parts";
+import { Called, Money, Show, Table, compact, count, day, delay, meaning, plural } from "../parts";
+import { BarChart } from "./BarChart";
 import { Cap } from "./Cap";
-import { DayChart } from "./DayChart";
 
-const SHORT = new Intl.NumberFormat("en", { notation: "compact" });
 const MONTH = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 const VIEWS = { cost: "Cost", activity: "Activity" };
 type View = keyof typeof VIEWS;
@@ -139,9 +138,10 @@ function Costs({ me, usage }: { me: Me; usage: Sums }) {
   return (
     <section>
       <h2>Where the money went</h2>
-      <DayChart
+      <BarChart
         title="Cost for each day"
-        days={usage.days.map((each) => each.day)}
+        first="Day"
+        steps={usage.days.map((each) => day(each.day))}
         series={byModel(usage, "cost_nanos")}
         write={dollars}
         empty="No cost in this month."
@@ -209,7 +209,7 @@ function Costs({ me, usage }: { me: Me; usage: Sums }) {
 
 function Activity({ me, usage }: { me: Me; usage: Sums }) {
   const { total } = usage;
-  const days = usage.days.map((each) => each.day);
+  const days = usage.days.map((each) => day(each.day));
   const tokens = [
     { name: "Out", colour: "var(--ink)", values: usage.days.map((each) => each.output_tokens) },
     { name: "In", colour: "var(--edge)", values: usage.days.map((each) => each.input_tokens) },
@@ -220,20 +220,22 @@ function Activity({ me, usage }: { me: Me; usage: Sums }) {
     <section>
       <h2>What your apps did</h2>
       <div className="two">
-        <DayChart
+        <BarChart
           title="Calls for each day"
-          days={days}
+          first="Day"
+          steps={days}
           series={byModel(usage, "calls")}
           write={count}
-          short={(value) => SHORT.format(value)}
+          short={compact}
           empty="No calls in this month."
         />
-        <DayChart
+        <BarChart
           title="Tokens for each day"
-          days={days}
+          first="Day"
+          steps={days}
           series={tokens}
           write={count}
-          short={(value) => SHORT.format(value)}
+          short={compact}
           empty="No provider counted tokens in this month."
         />
       </div>

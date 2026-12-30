@@ -41,9 +41,18 @@ SELECT workspace_id, id, 'openai', 'm', 200, 0, 1500000000,
     this_month()::timestamp AT TIME ZONE 'UTC' - interval '1 hour'
 FROM gateway_keys WHERE name = $1
 """
+SAID = """
+INSERT INTO calls (workspace_id, provider_key_id, provider, model, status, amount_nanos,
+    charged_nanos, requests_left, requests_limit)
+SELECT k.workspace_id, k.id, k.provider, $2, 200, 0, 0, $3, $4
+FROM provider_keys k JOIN users u ON u.workspace_id = k.workspace_id
+WHERE k.provider = $1 ORDER BY k.created_at DESC LIMIT 1
+"""
 # Each page, and the link at the top that leads to it.
 PAGES = {
     "Usage": "Dashboard",
+    "Metrics": "Dashboard",
+    "Rate limits": "Dashboard",
     "Logs": "Dashboard",
     "Apps": "Keys",
     "Provider keys": "Keys",
@@ -368,6 +377,18 @@ def test_older_and_newer_calls(somebody, site):
     cat.page.get_by_label("App").select_option("busy")  # a filter begins with the newest again
     expect(rows).to_have_count(50)
 
+    # The same calls, all refused, in short steps of time.
+    cat.open("Metrics")
+    chart = cat.page.get_by_role("figure").filter(has_text="Calls by result")
+    expect(chart).to_contain_text("Refused (404)")
+    for period in ("6 hours", "24 hours", "7 days", "30 minutes"):
+        cat.page.get_by_text(period, exact=True).click()
+        chart.get_by_text("Show as a table").click()
+        counts = chart.get_by_role("row").get_by_role("cell").nth(-1)
+        expect(counts).to_be_visible()
+        cells = chart.locator("tbody td:last-child").all_inner_texts()
+        assert sum(int(each) for each in cells) == 60, period
+
 
 def test_another_month(somebody, site):
     """The list goes back to the first call, and keeps its place while a month loads."""
@@ -442,7 +463,7 @@ def test_a_planted_script_does_not_run_and_cannot_send_anything(somebody):
     person.errors.clear()
 
 
-def test_the_form_sends_the_provider_that_it_shows(somebody):
+def test_the_form_sends_the_provider_that_it_shows(somebody, site):
     person = somebody("dan")
     person.add_key("Groq", None)  # not the first one of the list
     form = person.page.get_by_role("form", name="Add a provider key")
@@ -452,6 +473,23 @@ def test_the_form_sends_the_provider_that_it_shows(somebody):
     form.get_by_label("No, it is a free key").check()
     form.get_by_role("button", name="Add key").click()
     expect(person.page.get_by_role("article", name=shown)).to_be_visible()
+
+    # Both keys on the page of limits: the closest one is first, and what is not told is said.
+    person.open("Rate limits")
+    expect(person.page.get_by_text("No calls in the last 24 hours.")).to_be_visible()
+    for provider, model, left in (("groq", "far", 90), ("groq", "near", 5), ("openai", "m", None)):
+        site.one(SAID, provider, model, left, left and 100)
+    person.press("Refresh")
+    rows = person.page.get_by_role("region", name="Rate limits").locator("tbody tr")
+    expect(rows).to_have_count(3)
+    expect(rows.nth(0)).to_contain_text("groq/near")
+    expect(rows.nth(0)).to_contain_text("95 of 100")
+    expect(rows.nth(0)).to_contain_text("for each day")
+    expect(rows.nth(0).get_by_role("meter")).to_have_attribute("aria-valuenow", "95")
+    expect(rows.nth(1)).to_contain_text("10 of 100")
+    dot = "each => getComputedStyle(each, '::before').content"  # the dot of a good call in the logs
+    assert rows.nth(1).get_by_role("meter").evaluate(dot) == "none"
+    expect(rows.nth(2)).to_contain_text("The provider did not tell its limits.")
 
 
 def test_a_login_that_ended_leads_to_the_start(somebody, site):

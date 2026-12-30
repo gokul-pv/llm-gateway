@@ -18,14 +18,21 @@ export interface ProviderKey {
   spent_nanos: number;
   reserved_nanos: number;
   notice: string | null;
-  provider_limits: {
-    model: string | null;
-    at: string;
-    requests_left: number | null;
-    requests_limit: number | null;
-    tokens_left: number | null;
-    tokens_limit: number | null;
-  } | null;
+}
+
+/** The provider's own numbers with its last answer, and our highest minute. */
+export interface ModelLimits {
+  provider: string;
+  model: string;
+  most_calls: number;
+  most_tokens: number;
+  at: string | null;
+  requests_left: number | null;
+  requests_limit: number | null;
+  requests_window: "minute" | "day" | null;
+  tokens_left: number | null;
+  tokens_limit: number | null;
+  tokens_window: "minute" | "day" | null;
 }
 
 export interface GatewayKey {
@@ -93,6 +100,21 @@ export interface Usage {
   apps: (Sums & { id: string | null; name: string | null; cancelled: boolean })[];
   models: (Sums & { provider: string | null; model: string | null; median_ms: number | null })[];
   statuses: { status: number | null; calls: number }[];
+}
+
+/** Short steps of time. The last one is still running. */
+export interface Metrics {
+  step_seconds: number;
+  steps: string[];
+  statuses: { at: string; status: number | null; running: boolean; calls: number }[];
+  models: {
+    at: string;
+    provider: string;
+    model: string;
+    calls: number;
+    input_tokens: number;
+    output_tokens: number;
+  }[];
 }
 
 export class Problem extends Error {

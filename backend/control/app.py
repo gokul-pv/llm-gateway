@@ -16,8 +16,10 @@ from backend.control import (
     gateway_keys,
     login,
     logs,
+    metrics,
     prices,
     provider_keys,
+    rate_limits,
     usage,
 )
 from backend.control.page import FOLDER, Page, problem_answer, read_page
@@ -73,4 +75,6 @@ app.include_router(fallbacks.router)
 app.include_router(account.router)
 app.include_router(usage.router)
 app.include_router(logs.router)
+app.include_router(rate_limits.router)
+app.include_router(metrics.router)
 app.add_route("/health", health)

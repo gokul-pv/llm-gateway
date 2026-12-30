@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { Usage } from "./api";
-import { byModel, months, ticks } from "./chart";
+import type { Metrics, Usage } from "./api";
+import { byModel, byOutcome, months, ofEachModel, ticks } from "./chart";
 
 const nothing = { calls: 0, errors: 0, cost_nanos: 0, input_tokens: 0, output_tokens: 0 };
 
@@ -44,4 +44,36 @@ test("months go back to the first call, also over a new year", () => {
   const now = new Date("2027-01-31T23:59:59Z");
   expect(months("2026-11-30", now)).toEqual(["2027-01", "2026-12", "2026-11"]);
   expect(months(null, now)).toEqual(["2027-01"]);
+});
+
+test("each call is in one outcome, and in the charts of its model", () => {
+  const steps = ["2026-12-30T05:15:00Z", "2026-12-30T05:16:00Z"];
+  const [first = "", last = ""] = steps;
+  const ended = [200, 402, 404, 499, 502, null].map((status) => ({ at: last, status, running: false, calls: 1 }));
+  const named = { provider: "groq", input_tokens: 0, output_tokens: 0 };
+  const metrics: Metrics = {
+    step_seconds: 60,
+    steps,
+    statuses: [...ended, { at: first, status: null, running: true, calls: 2 }],
+    models: [
+      { ...named, at: first, model: "few", calls: 1 },
+      { ...named, at: first, model: "many", calls: 2, input_tokens: 83, output_tokens: 23 },
+      { ...named, at: last, model: "many", calls: 3 },
+    ],
+  };
+  const told = byOutcome(metrics).map(({ name, values }) => [name, values]);
+  expect(told).toEqual([
+    ["Good (200)", [0, 1]],
+    ["Running, or the app left (499)", [2, 1]],
+    ["Refused (402, 404)", [0, 2]],
+    ["Failed (502, no end)", [0, 2]],
+  ]);
+  const [many, few] = ofEachModel(metrics);
+  expect([many?.name, few?.name]).toEqual(["groq/many", "groq/few"]);
+  expect(many?.calls[0]?.values).toEqual([2, 3]);
+  expect(many?.tokens.map(({ name, values }) => [name, values])).toEqual([
+    ["Out", [23, 0]],
+    ["In", [83, 0]],
+  ]);
+  expect(few?.tokens).toEqual([]);
 });

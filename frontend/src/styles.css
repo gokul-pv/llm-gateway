@@ -129,6 +129,11 @@ code {
   overflow-wrap: anywhere;
 }
 
+h2 > code {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 pre {
   max-width: 100%;
   margin: 0;
@@ -886,6 +891,12 @@ td.number {
   opacity: 0.5;
 }
 
+.limit {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 9rem;
+}
+
 .amounts {
   font-variant-numeric: tabular-nums;
 }
@@ -984,6 +995,24 @@ td.number {
   right: 0;
   left: 0;
   border-top: 1px solid var(--line);
+}
+
+/* The limit of the provider: told by its form, because red means that something is wrong now. */
+.most {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  border-top: 2px dashed var(--ink);
+  pointer-events: none;
+}
+
+.dash {
+  display: inline-block;
+  width: 1.25rem;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+  border-top: 2px dashed var(--ink);
 }
 
 .slot {
