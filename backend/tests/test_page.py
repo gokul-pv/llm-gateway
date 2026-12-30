@@ -42,6 +42,7 @@ def test_every_answer_has_the_headers(page):
     assert page.get("/me").headers["cache-control"] == "no-store"
     policy = HEADERS["Content-Security-Policy"]
     assert "unsafe" not in policy
+    assert "font-src 'self'" in policy.split("; ")  # our own files, and no other website
     assert policy.startswith("default-src 'none';")
 
 
