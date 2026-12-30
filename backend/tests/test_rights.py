@@ -36,6 +36,8 @@ SELECT workspace_id, id, 'gateway_key_created', gen_random_uuid() FROM u
         "DELETE FROM workspaces",
         "TRUNCATE workspaces CASCADE",
         "DELETE FROM users",
+        # An account that belongs to somebody else from now on.
+        "UPDATE users SET github_id = 2",
         # An entry with a false time.
         "INSERT INTO audit_log (workspace_id, user_id, action, subject_id, created_at) "
         "SELECT workspace_id, id, 'gateway_key_created', id, '2020-01-01' FROM users",

@@ -54,6 +54,7 @@ def test_nothing_of_a_deleted_account_stays(world):
         *("calls", "audit_log", "own_prices", "fallbacks"),
     }
     assert world.fetch(NUMBER, IDS["ann"])
+    assert rows_with(world, "ann@example.com")
     second = world.browser()
     second.http.cookies.set("session", browser.token())
 
@@ -64,6 +65,7 @@ def test_nothing_of_a_deleted_account_stays(world):
     (trace,) = rows_with(world, user.workspace)
     assert trace.startswith("deleted_accounts: ")
     assert not world.fetch(NUMBER, IDS["ann"])
+    assert rows_with(world, "ann@example.com") == []
     assert rows_with(world, other.workspace) == others
 
     browser.sign_in("ann")

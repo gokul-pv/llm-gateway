@@ -62,7 +62,8 @@ def somebody_new(world: World) -> Browser:
     query(
         world.database,
         "WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id), "
-        "u AS (INSERT INTO users (workspace_id, github_id) SELECT id, $1 FROM w RETURNING *) "
+        "u AS (INSERT INTO users (workspace_id, github_id, login) "
+        "SELECT id, $1, 'somebody' FROM w RETURNING *) "
         "INSERT INTO sessions (token_hash, user_id, workspace_id, expires_at) "
         "SELECT $2, id, workspace_id, now() + interval '1 hour' FROM u",
         secrets.randbits(60),

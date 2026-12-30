@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocketClose
 
+from backend.control.github import Person
 from backend.shared.service import WORKSPACE
 from backend.shared.settings import ControlSettings
 
@@ -103,18 +104,23 @@ async def database(
         raise HTTPException(503, "The database does not answer. Please try again.") from None
 
 
-async def start_session(connection: asyncpg.Connection, github_id: int, old_token: str) -> str:
-    """The first login also makes the user's workspace."""
+async def start_session(connection: asyncpg.Connection, person: Person, old_token: str) -> str:
+    """The first login also makes the user's workspace. Each one brings the profile up to date."""
     # Two first logins at the same moment wait for each other here, until the transaction ends.
-    await connection.execute("SELECT pg_advisory_xact_lock($1)", github_id)
-    find = "SELECT id, workspace_id FROM users WHERE github_id = $1"
-    user = await connection.fetchrow(find, github_id)
+    await connection.execute("SELECT pg_advisory_xact_lock($1)", person.id)
+    profile = (person.id, person.login, person.name, person.email)
+    user = await connection.fetchrow(
+        "UPDATE users SET login = $2, name = $3, email = $4 WHERE github_id = $1 "
+        "RETURNING id, workspace_id",
+        *profile,
+    )
     if not user:
         user = await connection.fetchrow(
             "WITH w AS (INSERT INTO workspaces DEFAULT VALUES RETURNING id) "
-            "INSERT INTO users (workspace_id, github_id) SELECT id, $1 FROM w "
+            "INSERT INTO users (workspace_id, github_id, login, name, email) "
+            "SELECT id, $1, $2, $3, $4 FROM w "
             "RETURNING id, workspace_id",
-            github_id,
+            *profile,
         )
     # The browser forgets its old session now, so nobody could end it later.
     await connection.execute(

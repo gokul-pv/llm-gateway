@@ -12,7 +12,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
 
-from backend.control.github import CALLBACK, find_github_id, sign_in_address
+from backend.control.github import CALLBACK, find_person, sign_in_address
+from backend.control.page import PHOTOS
 from backend.control.sessions import (
     SESSION,
     SESSION_TIME,
@@ -88,9 +89,9 @@ async def callback(request: Request) -> Response:
         raise HTTPException(400, "GitHub did not complete the sign-in. Please start again.")
 
     request.app.state.attempts.one_more(network(request.client.host if request.client else ""))
-    github_id = await find_github_id(request.app.state.github, settings, asked["code"], verifier)
+    person = await find_person(request.app.state.github, settings, asked["code"], verifier)
     async with database(request) as connection:
-        token = await start_session(connection, github_id, read_cookie(request, SESSION))
+        token = await start_session(connection, person, read_cookie(request, SESSION))
     response = RedirectResponse(settings.public_url + AFTER_LOGIN, 303)
     set_cookie(response, settings, SESSION, token, SESSION_TIME)
     remove_cookie(response, settings, ATTEMPT)
@@ -105,6 +106,10 @@ class ProviderName(BaseModel):
 
 class Me(BaseModel):
     workspace: UUID
+    login: str  # the user name at GitHub
+    name: str | None
+    email: str | None
+    photo: str
     gateway_url: str
     providers: list[ProviderName]
 
@@ -112,8 +117,19 @@ class Me(BaseModel):
 @router.get("/me")
 async def me(request: Request) -> Me:
     """What the web page needs before it can show anything."""
+    async with database(request) as connection:
+        user = await connection.fetchrow(
+            "SELECT github_id, login, name, email FROM users WHERE id = $1",
+            request.state.login.user,
+        )
+    if not user:  # deleted a moment ago
+        raise HTTPException(401, "Please sign in.")
     return Me(
         workspace=request.state.login.workspace,
+        login=user["login"],
+        name=user["name"],
+        email=user["email"],
+        photo=f"{PHOTOS}{user['github_id']}?v=4&s=96",
         gateway_url=request.app.state.settings.gateway_url,
         providers=[
             ProviderName(id=id, name=each.name, company=each.company)

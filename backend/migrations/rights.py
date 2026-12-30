@@ -17,7 +17,8 @@ from backend.shared.service import TOO_POWERFUL
 # the whole account of a valid session.
 RIGHTS = """
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %1$I;
-GRANT SELECT, INSERT ON workspaces, users TO %1$I;
+GRANT SELECT, INSERT ON workspaces TO %1$I;
+GRANT SELECT, INSERT, UPDATE (login, name, email) ON users TO %1$I;
 GRANT SELECT, INSERT, DELETE ON sessions TO %1$I;
 GRANT SELECT, INSERT, UPDATE (cancelled_at) ON gateway_keys TO %1$I;
 GRANT SELECT, INSERT (workspace_id, user_id, action, subject_id) ON audit_log TO %1$I;
