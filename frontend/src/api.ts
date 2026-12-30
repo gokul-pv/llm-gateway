@@ -18,14 +18,21 @@ export interface ProviderKey {
   spent_nanos: number;
   reserved_nanos: number;
   notice: string | null;
-  provider_limits: {
-    model: string | null;
-    at: string;
-    requests_left: number | null;
-    requests_limit: number | null;
-    tokens_left: number | null;
-    tokens_limit: number | null;
-  } | null;
+}
+
+/** The provider's own numbers with its last answer, and our highest minute. */
+export interface ModelLimits {
+  provider: string;
+  model: string;
+  most_calls: number;
+  most_tokens: number;
+  at: string | null;
+  requests_left: number | null;
+  requests_limit: number | null;
+  requests_window: "minute" | "day" | null;
+  tokens_left: number | null;
+  tokens_limit: number | null;
+  tokens_window: "minute" | "day" | null;
 }
 
 export interface GatewayKey {

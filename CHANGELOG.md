@@ -56,6 +56,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Weekly pull requests for package and CI updates. A new version must be 7 days old first.
 - A page with every call, the newest first: model, app, status, times, tokens, cost, and what went wrong. It can show one model, one app or only errors.
 - The time until the last piece of an answer is stored for each new call.
+- The page Rate limits: how close each model came to the limits of its provider in the last 24 hours, in the provider's own numbers.
 
 ### Changed
 
@@ -64,6 +65,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Fixed
 
+- The bar of a cap no longer begins with a green dot.
 - On a phone, the page Backups was wider than the screen once there was a backup.
 - An answer that the gateway cannot read is an error now. It went to the app as it was, and could contain the provider key.
 - The gateway no longer writes full addresses into its log, and no error repeats a strange name.

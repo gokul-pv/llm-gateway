@@ -886,6 +886,12 @@ td.number {
   opacity: 0.5;
 }
 
+.limit {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 9rem;
+}
+
 .amounts {
   font-variant-numeric: tabular-nums;
 }

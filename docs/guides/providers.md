@@ -108,10 +108,17 @@ the most that the call could have cost ([sources](../decisions/0019-prices-month
 
 ## Rate limits
 
-With each call we keep what the provider says about its own limits. Your key's entry shows the last numbers,
-or nothing if the provider said nothing within a day. OpenAI and Groq send them. Gemini did not in our recordings.
-At Groq, requests are counted for a day and tokens for a minute
-([source](https://console.groq.com/docs/rate-limits), checked 2026-12-29).
+With each call we keep what the provider says about its own limits. The page **Rate limits** shows the last
+numbers of each model, or that the provider said nothing within a day. OpenAI and Groq send them. Gemini did
+not in our recordings.
+
+| Provider | Requests | Tokens |
+|---|---|---|
+| Groq | for a day | for a minute |
+| OpenAI | not documented for these headers | not documented for these headers |
+
+**We only name a time window that the provider documents** ([Groq](https://console.groq.com/docs/rate-limits#rate-limit-headers),
+[OpenAI](https://developers.openai.com/api/docs/guides/rate-limits#rate-limits-in-headers), both checked 2026-12-30).
 
 ## Silent streams
 

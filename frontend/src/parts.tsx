@@ -16,6 +16,28 @@ export function Called(props: { me: Me; provider: string | null; model: string |
   return `${me.providers.find((each) => each.id === provider)?.name ?? provider}, model not known`;
 }
 
+export const fullness = (used: number, most: number) =>
+  used >= most ? "full" : used >= most * 0.8 ? "near" : "room";
+
+/** The used part of a limit. The numbers stand beside it as text. */
+export function Meter(props: { label: string; most: number; used: number; held?: number }) {
+  const { label, most, used, held = 0 } = props;
+  const share = (part: number) => Math.min(100, (part / most) * 100);
+  return (
+    <div
+      className={`meter ${fullness(used + held, most)}`}
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(share(used + held))}
+    >
+      <span style={{ width: `${share(used)}%` }} />
+      <span className="held" style={{ width: `${Math.min(share(held), 100 - share(used))}%` }} />
+    </div>
+  );
+}
+
 export function Notice({ kind, children }: { kind: "info" | "warn" | "bad"; children: ReactNode }) {
   return (
     <div className={`notice ${kind}`} role={kind === "bad" ? "alert" : undefined}>

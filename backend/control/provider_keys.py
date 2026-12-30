@@ -11,7 +11,6 @@ import asyncpg
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import (
     AfterValidator,
-    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -38,19 +37,6 @@ PAYMENT = (
 )
 ADD = f'Send "provider" ({", ".join(PROVIDERS)}), "key", and {PAYMENT}'
 REPLACE = 'Send {"key": "..."} with the complete new key and nothing else.'
-
-
-# One step into the index of calls for each key. Only calls of the last day: older numbers say
-# nothing about now, and a provider that never sends them must not make us read every call.
-LAST_LIMITS = """
-SELECT last.* FROM provider_keys k CROSS JOIN LATERAL (
-    SELECT provider_key_id, model, created_at AS at, requests_left, requests_limit,
-        tokens_left, tokens_limit
-    FROM calls c WHERE c.provider_key_id = k.id AND c.created_at > now() - interval '1 day'
-        AND (c.requests_limit IS NOT NULL OR c.tokens_limit IS NOT NULL)
-    ORDER BY c.created_at DESC LIMIT 1
-) last WHERE k.workspace_id = $1
-"""
 
 
 def looks_like_a_key(key: SecretStr) -> SecretStr:
@@ -92,15 +78,6 @@ class Replacement(Strict):
     key: Key
 
 
-class ProviderLimits(BaseModel):
-    model: str | None
-    at: AwareDatetime
-    requests_left: int | None
-    requests_limit: int | None
-    tokens_left: int | None
-    tokens_limit: int | None
-
-
 class ProviderKey(BaseModel):
     id: UUID
     provider: str
@@ -110,8 +87,6 @@ class ProviderKey(BaseModel):
     cap_nanos: int | None
     spent_nanos: int
     reserved_nanos: int
-    # What the provider said with the last call that had these numbers. None: not known yet.
-    provider_limits: ProviderLimits | None
 
     @computed_field
     def notice(self) -> str | None:
@@ -124,10 +99,6 @@ class ProviderKey(BaseModel):
 
 
 async def find(connection: asyncpg.Connection, login: Login) -> list[ProviderKey]:
-    limits = {
-        row["provider_key_id"]: ProviderLimits(**row)
-        for row in await connection.fetch(LAST_LIMITS, login.workspace)
-    }
     rows = await connection.fetch(
         "SELECT k.id, k.provider, k.last_four, k.encrypted_key IS NULL AS removed, k.free, "
         "CASE WHEN NOT k.free THEN b.cap_nanos END AS cap_nanos, "
@@ -138,7 +109,7 @@ async def find(connection: asyncpg.Connection, login: Login) -> list[ProviderKey
         "WHERE k.workspace_id = $1 ORDER BY k.provider",
         login.workspace,
     )
-    return [ProviderKey(**row, provider_limits=limits.get(row["id"])) for row in rows]
+    return [ProviderKey(**row) for row in rows]
 
 
 async def lock(connection: asyncpg.Connection, login: Login, key_id: UUID) -> asyncpg.Record | None:
