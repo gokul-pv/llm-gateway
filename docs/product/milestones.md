@@ -76,7 +76,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
 | 4.1 | Sign in, add a key, choose free or paid | Frontend | L | **Built and tested** in a real browser with a pretend GitHub: the [whole path](../../backend/tests/test_browser.py). The owner did it with the real GitHub on 2026-12-30, up to a first real call. The page shows who is signed in and has a switch for light and dark ([decision 24](../decisions/0024-name-photo-and-theme.md)) |
-| 4.2 | Cap for paid keys; rate limits for both | Frontend | M | **Built and tested:** the page and the API both refuse a paid key without a cap. Google shows its rate limits only in AI Studio, so the page links to it |
+| 4.2 | Cap for paid keys; rate limits for both | Frontend | M | **Built and tested:** the page and the API both refuse a paid key without a cap. Google shows its rate limits only in AI Studio, so people copy them from there into the page |
 | 4.3 | Dashboard: spending, calls, errors, delay | Frontend | L | **Built and tested:** the numbers equal a direct database query, for each month and each day (UTC) |
 | 4.4 | Strict content security policy | Security | S | **Built and tested:** a planted script does not run and cannot send anything ([decision 22](../decisions/0022-the-web-page.md)) |
 | 4.5 | Accessibility | Design | M | **Built and tested:** the automatic check finds no problem in light, dark and at 320 pixels. One path was tested with the keyboard only. **Not yet used with a screen reader** |

@@ -16,13 +16,15 @@ NEWEST = 500
 # A price or a backup that was removed later is still in its table, so every entry has its name.
 ENTRIES = """
 SELECT a.created_at AS at, a.action, coalesce(
-    g.name, k.provider, p.provider || '/' || p.model, f.model || ' -> ' || f.backup
+    g.name, k.provider, p.provider || '/' || p.model, f.model || ' -> ' || f.backup,
+    l.model
 ) AS subject
 FROM audit_log a
 LEFT JOIN gateway_keys g ON g.id = a.subject_id AND g.workspace_id = $1
 LEFT JOIN provider_keys k ON k.id = a.subject_id AND k.workspace_id = $1
 LEFT JOIN own_prices p ON p.id = a.subject_id AND p.workspace_id = $1
 LEFT JOIN fallbacks f ON f.id = a.subject_id AND f.workspace_id = $1
+LEFT JOIN own_limits l ON l.id = a.subject_id AND l.workspace_id = $1
 WHERE a.workspace_id = $1 ORDER BY a.created_at DESC, a.id LIMIT $2
 """
 

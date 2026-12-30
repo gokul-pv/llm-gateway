@@ -946,6 +946,10 @@ td.number {
   min-width: 9rem;
 }
 
+.limit + .limit {
+  margin-top: 0.75rem;
+}
+
 .amounts {
   font-variant-numeric: tabular-nums;
 }

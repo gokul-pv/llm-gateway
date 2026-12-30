@@ -120,6 +120,17 @@ says what each provider publishes:
 [W&B Inference](https://docs.coreweave.com/products/inference/serverless/usage-limits), checked 2026-12-30. Those are general
 numbers and not those of your account, so no bar is drawn from them.
 
+**For a provider that sends none, enter your limits on that page.** For Gemini they are in
+[AI Studio](https://aistudio.google.com/rate-limit), for each project and model. The page then compares them with
+our own count, which does not know calls outside the gateway:
+
+- **A day** begins at midnight in California for Gemini ([its rule](https://aistudio.google.com/docs/rate-limits),
+  checked 2026-12-30). For the others we count the last 24 hours.
+- **A minute** is the busiest one of the last 24 hours. For Gemini, only the input counts for its tokens.
+
+These numbers only show how close you are. No call is stopped because of them. If the provider sends its
+limits, those count.
+
 | Provider | Requests | Tokens |
 |---|---|---|
 | Groq | for a day | for a minute |

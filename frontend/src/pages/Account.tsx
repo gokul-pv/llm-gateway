@@ -14,6 +14,8 @@ const ACTIONS: Record<string, string> = {
   own_price_removed: "Removed a price",
   fallback_set: "Chose a backup",
   fallback_removed: "Removed a backup",
+  own_limits_set: "Entered rate limits",
+  own_limits_removed: "Removed rate limits",
 };
 
 export function Account({ me }: { me: Me }) {

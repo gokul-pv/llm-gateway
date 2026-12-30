@@ -19,6 +19,7 @@ FILL = """
 WITH u AS (INSERT INTO users (workspace_id, github_id) VALUES ($1, $2) RETURNING *),
      p AS (INSERT INTO own_prices (workspace_id, provider, model) VALUES ($1, 'openai', 'x')),
      f AS (INSERT INTO fallbacks (workspace_id, model) VALUES ($1, 'openai/x')),
+     l AS (INSERT INTO own_limits (workspace_id, model) VALUES ($1, 'gemini/x')),
      c AS (INSERT INTO calls (workspace_id, provider_key_id, amount_nanos, month)
            VALUES ($1, $3, 1, this_month()))
 INSERT INTO audit_log (workspace_id, user_id, action, subject_id)

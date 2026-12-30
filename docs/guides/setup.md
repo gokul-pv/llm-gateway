@@ -186,6 +186,14 @@ the date from which it counts; never change a line. A line with empty prices end
 | `POST /fallbacks` | `{"model": "openai/...", "backup": "groq/..."}` | If the first model's provider fails, the second gets the call. One backup for each model; a new one replaces the old |
 | `POST /fallbacks/{id}/remove` | | No backup any more |
 
+## Rate limits
+
+| Request | Body | What happens |
+|---|---|---|
+| `GET /rate-limits` | | How close each model of the last 24 hours came to its limits |
+| `POST /own-limits` | `{"model": "gemini/...", "calls_a_minute": 10, "tokens_a_minute": 250000, "calls_a_day": 20}` | Limits that you copied from the provider. At least one; leave out what has no limit. New ones replace the old |
+| `POST /own-limits/{id}/remove` | | The model has no entered limits any more |
+
 ## The account
 
 | Request | What happens |

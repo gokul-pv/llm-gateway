@@ -61,6 +61,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - The page shows who is signed in: photo, name, username and email from GitHub. Everybody has to sign in once more, and GitHub asks for one more permission.
 - A switch for light and dark. The page follows the system until somebody uses it.
 - The page Rate limits says what each provider publishes about its limits, because most of them send no numbers with an answer.
+- Rate limits that a provider does not send, such as those of Gemini, can be entered on that page. It compares them with the calls through the gateway.
 
 ### Changed
 

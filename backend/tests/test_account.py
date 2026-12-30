@@ -44,6 +44,8 @@ def test_nothing_of_a_deleted_account_stays(world):
     user = User(world, browser=browser)
     user.choose("openai/says", SECOND)
     set_price(browser, "own-model")
+    limits = {"model": "gemini/g", "calls_a_day": 20}
+    assert browser.post("/own-limits", json=limits).status_code == 201
     assert user.call("openai/says", wants(500)).status_code == 200
     assert user.call(n=2).status_code == 400
     other.call()
@@ -51,7 +53,7 @@ def test_nothing_of_a_deleted_account_stays(world):
     tables = {row.partition(":")[0] for row in rows_with(world, user.workspace)}
     assert tables == {
         *("workspaces", "users", "sessions", "gateway_keys", "provider_keys", "budgets"),
-        *("calls", "audit_log", "own_prices", "fallbacks"),
+        *("calls", "audit_log", "own_prices", "fallbacks", "own_limits"),
     }
     assert world.fetch(NUMBER, IDS["ann"])
     assert rows_with(world, "ann@example.com")

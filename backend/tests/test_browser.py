@@ -348,6 +348,12 @@ def test_every_page_is_accessible_in_light_and_dark_and_on_a_phone(somebody, sit
     page.get_by_label("Groq may get these texts").check()
     ben.press("Use this backup")
     expect(page.get_by_role("cell", name="groq/m")).to_be_visible()
+    ben.open("Rate limits")
+    page.get_by_role("combobox", name="Model").fill("gemini/a-model")
+    page.get_by_label("Calls a minute").fill("10")
+    page.get_by_label("Tokens a minute").fill("250K")
+    ben.press("Save the limits")
+    expect(page.get_by_text("0 of 250,000")).to_be_visible()
     source = AXE.read_text()
 
     def check(name: str) -> None:
@@ -510,6 +516,27 @@ def test_the_form_sends_the_provider_that_it_shows(somebody, site):
     dot = "each => getComputedStyle(each, '::before').content"  # the dot of a good call in the logs
     assert rows.nth(1).get_by_role("meter").evaluate(dot) == "none"
     expect(rows.nth(2)).to_contain_text("OpenAI did not send its limits.")
+
+    # Gemini sends none, so the user copies them.
+    person.add_key("Gemini", None)
+    site.one(SAID, "gemini", "g", None, None)
+    person.open("Rate limits")
+    gemini = rows.filter(has_text="gemini/g")
+    gemini.get_by_role("button", name="Enter them").click()
+    form = person.page.get_by_role("form", name="Enter the limits of a model")
+    expect(form.get_by_label("Model")).to_have_value("gemini/g")
+    form.get_by_label("Calls a day").fill("a lot")
+    expect(form.get_by_text("Write a whole number")).to_be_visible()
+    expect(form.get_by_role("button", name="Save the limits")).to_be_disabled()
+    form.get_by_label("Calls a day").fill("20")
+    form.get_by_label("Tokens a minute").fill("250K")
+    form.get_by_role("button", name="Save the limits").click()
+    expect(gemini).to_contain_text("1 of 20")
+    expect(gemini).to_contain_text("0 of 250,000")
+    expect(gemini).to_contain_text("since midnight in California")
+    gemini.get_by_role("button", name="Remove").click()
+    gemini.get_by_role("button", name="Remove the limits").click()
+    expect(gemini).to_contain_text("Gemini did not send its limits.")
     published = person.page.get_by_role("region", name="What each provider publishes")
     expect(published.get_by_role("row", name="NVIDIA")).to_contain_text("40 calls a minute")
     expect(published.locator("tbody tr")).to_have_count(6)

@@ -26,6 +26,8 @@ async def record(
         "own_price_removed",
         "fallback_set",
         "fallback_removed",
+        "own_limits_set",
+        "own_limits_removed",
     ],
     subject: UUID,
 ) -> None:

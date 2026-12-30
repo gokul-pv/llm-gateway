@@ -36,7 +36,7 @@ People type provider keys into this page. How do we keep a planted script from t
 - The dashboard reads every call of its period. A million calls take about 2 seconds on a laptop, and after 15 seconds the page shows an error. A table with daily sums would be faster, but nobody needs it yet.
 - An automatic check finds only a part of all accessibility problems. Nobody has used the page with a screen reader yet.
 - Trusted types work only in browsers that know them. The rest of the policy works in all current ones.
-- Google does not send its rate limits with an answer, so the page links to AI Studio instead.
+- Google does not send its rate limits with an answer. People copy them from AI Studio into the page, and a copied number gets old without a warning.
 
 ## What would change our mind
 
