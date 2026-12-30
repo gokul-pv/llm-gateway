@@ -223,7 +223,7 @@ FOR_ALL: dict[str, tuple[dict, dict]] = {
     "tool_result": (ASK_ONE_CITY, {"follows": "one_tool"}),
     "two_tools_stream": (
         asked(user("Use the tool for both at once: the weather in Köln and in Bonn?"), **ONE_TOOL),
-        {"stream": True, "shows": '"tool_calls"'},
+        {"stream": True, "shows": '"get_weather"', "times": 2},
     ),
     "cut_off_stream": (
         asked(user("Tell a long story about a snail."), max_tokens=60),
@@ -243,6 +243,7 @@ FOR_ALL: dict[str, tuple[dict, dict]] = {
     "one_tool_at_a_time": (ASK_ONE_CITY | {"parallel_tool_calls": False}, {}),
     "unknown_model": (asked(user("Hello")), {"status": 404, "shows": '"error"'}),
     **{name: (REQUESTS[name], {}) for name in REQUESTS if name != "sent_plain"},
+    "sent_many_tools": (REQUESTS["sent_many_tools"], {"shows": '"tool_calls"'}),
 }
 
 
@@ -288,12 +289,15 @@ SOURCES = {
 # It has to know reasoning_effort: https://build.nvidia.com/nim/nemotron-3-ultra-550b-a55b/apireference
 # (checked 2026-12-30). NVIDIA switches older models off, then every call gets status 410.
 NVIDIA_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+# Free, and its seller lists every field that we send. We only accept such sellers, so another free
+# model can refuse every call: https://openrouter.ai/api/v1/models (checked 2026-12-30).
+OPENROUTER_MODEL = "particle-ai/particle-1:free"
 # Model, pause and page of keys. Groq publishes 10 free calls a minute, OpenRouter 20 (checked
 # 2026-12-29). For the other two we found no official number.
 for provider, model, pause, keys in (
     ("nvidia", NVIDIA_MODEL, 5.0, "https://build.nvidia.com/settings/api-keys"),
     ("groq", "openai/gpt-oss-20b", 8.0, "https://console.groq.com/keys"),
-    ("openrouter", "z-ai/glm-5.3:free", 5.0, "https://openrouter.ai/settings/keys"),
+    ("openrouter", OPENROUTER_MODEL, 5.0, "https://openrouter.ai/settings/keys"),
     ("wandb", "openai/gpt-oss-20b", 5.0, "https://forge.coreweave.com/settings"),
 ):
     calls = through_the_gateway(provider, model)
