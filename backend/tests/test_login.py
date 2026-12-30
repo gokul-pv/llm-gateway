@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import http.client
+import secrets
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -12,7 +13,9 @@ from urllib.parse import parse_qs, urlsplit
 import asyncpg
 import httpx2
 import pytest
+from fastapi import HTTPException
 
+from backend.control.login import Attempts, network
 from backend.shared.keys import public_key_text
 from backend.tests.customer import PRIVATE_KEY
 from backend.tests.database import dump, prepare
@@ -45,10 +48,15 @@ def settings(database: str, github: str, public: str = PUBLIC) -> dict[str, str]
 
 
 class Browser:
-    """Keeps cookies like a browser, and lets the test look at every redirect."""
+    """Keeps cookies like a browser, and lets the test look at every redirect.
 
-    def __init__(self, url: str):
-        self.http = httpx2.Client(base_url=url, follow_redirects=False)
+    Each one has an address of its own, which a proxy would pass on like this.
+    """
+
+    def __init__(self, url: str, address: str = ""):
+        address = address or f"10.{secrets.randbits(8)}.{secrets.randbits(8)}.{secrets.randbits(8)}"
+        headers = {"X-Forwarded-For": address}
+        self.http = httpx2.Client(base_url=url, follow_redirects=False, headers=headers)
 
     def get(self, path: str, **more) -> httpx2.Response:
         return self.http.get(path, **more)
@@ -102,9 +110,10 @@ def github() -> Iterator[str]:
 
 
 @contextlib.contextmanager
-def running_control(database: str, user: str, github: str) -> Iterator[World]:
+def running_control(database: str, user: str, github: str, **more: str) -> Iterator[World]:
     ours = prepare(database, user)
-    with running_app("backend.tests.pretend_control:app", 1, **settings(ours, github)) as url:
+    env = settings(ours, github) | more
+    with running_app("backend.tests.pretend_control:app", 1, **env) as url:
         yield World(database, ours, github, url)
 
 
@@ -422,3 +431,44 @@ def test_without_the_database_nobody_is_signed_in(postgres_server, database_url,
         on_postgres(postgres_server, DISCONNECT.format(name=name))
         assert browser.me().status_code == 503
         assert browser.get(way_back).status_code == 503
+
+
+def test_one_address_cannot_sign_in_without_end(world):
+    """Each finished attempt makes us ask GitHub, also with a code that is not real."""
+    at_home = Browser(world.url, "2001:db8:1:1::1")
+    for _ in range(Attempts.MOST):
+        assert at_home.sign_in("ann").status_code == 303
+    neighbour = Browser(world.url, "2001:db8:1:1:ffff::2")  # in the same network
+    refused = neighbour.sign_in("ben")
+    assert (refused.status_code, "session" in neighbour.http.cookies) == (429, False)
+    assert "wait a minute" in refused.json()["detail"]
+    assert Browser(world.url, "2001:db8:1:2::1").sign_in("ben").status_code == 303
+    assert at_home.me().status_code == 200  # who is signed in stays signed in
+
+
+def test_after_a_minute_an_address_can_sign_in_again(monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr("backend.control.login.time.monotonic", lambda: now)
+    attempts = Attempts()
+    for _ in range(Attempts.MOST):
+        attempts.one_more("a")
+    now += Attempts.SECONDS - 1
+    with pytest.raises(HTTPException):
+        attempts.one_more("a")
+    now += 1
+    attempts.one_more("a")
+    assert attempts.found == {"a": 1}
+
+
+@pytest.mark.parametrize(
+    ("address", "counted_as"),
+    [
+        ("192.0.2.1", "192.0.2.1"),
+        ("::ffff:192.0.2.1", "192.0.2.1"),
+        ("2001:db8:1:1::1", "2001:db8:1:1::/64"),
+        ("not an address", "not an address"),
+        ("", ""),
+    ],
+)
+def test_what_counts_as_one_address(address, counted_as):
+    assert network(address) == counted_as

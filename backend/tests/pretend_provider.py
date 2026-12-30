@@ -34,6 +34,8 @@ async def completions(request: Request) -> Response:
         }
     )
     match body["model"]:
+        case name if "sk-" in name:  # a key in the wrong place is not the name of a model
+            return JSONResponse({"error": {"message": f"no model {name}"}}, 404)
         case "redirect":
             return RedirectResponse("/elsewhere", 307)
         case "bad-key":
@@ -51,7 +53,7 @@ async def completions(request: Request) -> Response:
             # Longer than the limit in test_limits.py.
             if not body.get("stream"):
                 await asyncio.sleep(3)
-                return JSONResponse({})
+                return JSONResponse({"choices": []})
 
             async def half() -> AsyncIterator[str]:
                 yield event({"content": "half"})
@@ -71,6 +73,16 @@ async def completions(request: Request) -> Response:
             # Far more than the buffers between here and the app can hold.
             many = [event({"content": "x" * 60_000})] * 500
             return StreamingResponse(iter([*many, "data: [DONE]\n\n"]))
+        case "not-json" | "odd-error" | "other-shape":
+            key = request.headers["authorization"]
+            text = f"Bad key: {key}"
+            if body["model"] == "odd-error":  # with numbers that we cannot read either
+                text = json.dumps({"error": {"message": text}, "usage": {"prompt_tokens": "?"}})
+            if body["model"] == "other-shape":
+                text = json.dumps({"message": text})
+            if body.get("stream"):
+                return StreamingResponse(iter([event({"content": "x"}), f"data: {text}\n\n"]))
+            return Response(text)
         case "error-in-200" | "error-in-choice":
             error = {"error": {"message": f"Bad key: {request.headers['authorization']}"}}
             if body["model"] == "error-in-choice":  # as OpenRouter describes it
@@ -131,6 +143,9 @@ async def gemini(request: Request) -> Response:
         wanted = json.loads(seen[-1]["body"]["contents"][0]["parts"][0]["text"])
         return Response(wanted["body"], wanted["status"])
     info, body = files_of(model)
+    if not info.exists():
+        error = {"code": 404, "message": f"models/{model} is not found", "status": "NOT_FOUND"}
+        return JSONResponse({"error": error}, 404)
     about, data = json.loads(info.read_bytes()), body.read_bytes()
     # In small parts, which also cut through the middle of letters and lines.
     parts = iter([data[at : at + 50] for at in range(0, len(data), 50)])

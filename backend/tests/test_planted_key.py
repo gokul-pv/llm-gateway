@@ -47,8 +47,8 @@ def test_a_planted_key_never_comes_back(database_url, app_user, capfd):
             browser: Browser = world.browser()
             browser.sign_in("ann")
             for (method, path), body in ROUTES.items():
-                if path == "/logout":
-                    continue  # it reads nothing, and would end the login
+                if path in ("/logout", "/account/delete"):
+                    continue  # they read nothing, and would end the login
                 here = path.format(**things(browser, path))
                 planted = re.sub(r"\{\w+\}", PLANTED, path)
                 wrong = [

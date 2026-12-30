@@ -10,13 +10,21 @@ import contextlib
 import json
 import logging
 import time
+from collections import Counter
 from collections.abc import AsyncIterator
+from typing import Annotated
 from uuid import UUID
 
 import asyncpg
 import httpx2
 from cryptography.exceptions import InvalidTag
-from pydantic import BaseModel, SecretStr, ValidationError
+from pydantic import (
+    BaseModel,
+    SecretStr,
+    ValidationError,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
@@ -57,11 +65,19 @@ ORDER BY p.above_tokens
 FIND_BACKUP = "SELECT backup FROM current_fallbacks WHERE workspace_id = $1 AND model = $2"
 
 
+def or_nothing(value: object, check: ValidatorFunctionWrapHandler) -> object:
+    try:
+        return check(value)
+    except ValidationError:
+        return None
+
+
 class Answer(BaseModel):
     """The parts we read from a provider's answer, or from one piece of a stream."""
 
     choices: list | None = None
-    usage: Usage | None = None
+    # With numbers that cannot be right the cost stays unknown, so the call is charged in full.
+    usage: Annotated[Usage | None, WrapValidator(or_nothing)] = None
     error: object = None
 
     @property
@@ -72,11 +88,13 @@ class Answer(BaseModel):
         return bool(self.error or any(inside))
 
 
-def read_answer(data: bytes) -> Answer | None:
+def read_answer(data: bytes) -> Answer:
+    """What failed never goes to the app, because its text can contain the key. That includes
+    everything that we do not understand."""
     try:
         return Answer.model_validate_json(data)
     except ValidationError:
-        return None  # the cost stays unknown, so the call is charged in full
+        return Answer(error="not an answer")
 
 
 @contextlib.asynccontextmanager
@@ -117,8 +135,8 @@ async def find_route(
     row = rows[0]  # the others differ only in the price for longer requests
     if not row["free"] and row["input"] is None:
         message = (
-            f"We have no price for {name}, so its cost cannot be limited. Enter its price, or use "
-            "a key that is marked free."
+            f"We have no price for this model of {provider}, so its cost cannot be limited. Enter "
+            "its price, or use a key that is marked free."
         )
         raise Refusal(400, "model_without_price", message)
     try:
@@ -134,12 +152,33 @@ async def find_route(
     return row["id"], key, Price(tuple(Rates(*each[3:]) for each in rows))
 
 
-async def completions(request: Request) -> Response:
+class Completions:
+    """Not a plain function, because a call is open until the last piece of its answer is sent."""
+
+    def __init__(self) -> None:
+        self.open: Counter[UUID] = Counter()  # for each customer
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        began = time.monotonic()
+        request = Request(scope, receive)
+        app = await find_app(request.app.state.pool, request)
+        call = Call(request.app.state.ledger, app, began)
+        self.open[app.workspace] += 1
+        try:
+            answer = await answer_to(request, call, self.open[app.workspace])
+            await answer(scope, receive, send)
+        finally:
+            self.open[app.workspace] -= 1
+            if not self.open[app.workspace]:
+                del self.open[app.workspace]
+
+
+async def answer_to(request: Request, call: Call, open_calls: int) -> Response:
     """Every call of a known app gets a record, however it ends."""
-    began = time.monotonic()
-    app = await find_app(request.app.state.pool, request)
-    call = Call(request.app.state.ledger, app, began)
     try:
+        if open_calls > limits.OPEN_CALLS:
+            message = f"You have {limits.OPEN_CALLS} calls running already. Please try again soon."
+            raise Refusal(429, "too_many_open_calls", message)
         return await forward(request, call)
     except Refusal as refusal:
         if refusal.code != "database_unavailable":  # then we cannot write this down either
@@ -233,7 +272,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
             if answer.status_code == 200:
                 content = speaks.answer(content, model)
                 read = read_answer(content)
-                failed = bool(read and read.failed)
+                failed = read.failed or read.choices is None
     except httpx2.TimeoutException as problem:
         await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
@@ -251,7 +290,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
 
     refusal = None
     if failed:
-        refusal = Refusal(502, "provider_failed", f"{provider} reported an error.")
+        refusal = Refusal(502, "provider_failed", f"{provider} did not give a proper answer.")
     if answer.status_code != 200:
         refusal = provider_refusal(provider, answer, content)
     # With a key that the provider does not know, there is nobody whom it could bill.
@@ -278,7 +317,7 @@ async def begin(
         await asyncio.wait({first}, timeout=limits.KEEP_ALIVE_SECONDS)
         if first.done():
             data = first.result()
-            if data is None or ((piece := read_answer(data)) and piece.failed):
+            if data is None or (data not in (b"", b"[DONE]") and read_answer(data).failed):
                 await answer.aclose()
                 return None
     except BaseException:
@@ -379,10 +418,13 @@ class Relay(StreamingResponse):
                 if data == b"[DONE]":
                     self.finished = True
                     self.status = 200
-                elif piece := read_answer(data):
+                elif data:
+                    piece = read_answer(data)
                     if piece.failed:
-                        break  # our own error follows; the provider's can contain the key
+                        break  # our own error follows
                     self.usage = piece.usage or self.usage
+                    if piece.choices is None:
+                        continue  # not a piece of an answer, and its text can contain the key
                     if piece.usage and not piece.choices and not self.show_usage:
                         continue  # the app did not ask for it and may not expect it
                 self.call.answered = self.call.answered or time.monotonic()

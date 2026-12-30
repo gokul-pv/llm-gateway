@@ -12,6 +12,7 @@ charged.
 
 import asyncio
 import json
+import re
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -268,6 +269,10 @@ def as_json(body: dict) -> bytes:
         raise Refusal(400, "invalid_request", message) from None
 
 
+# Longer than each field we know, and shorter than a key of any provider.
+FIELD = re.compile(r"\w{1,30}", re.ASCII)
+
+
 async def read_body(request: Request) -> bytes:
     """Counts while reading, because a caller can leave the size out or lie about it."""
     body = bytearray()
@@ -292,10 +297,14 @@ def read_request(body: bytes) -> ChatRequest:
     try:
         return ChatRequest.model_validate_json(body)
     except ValidationError as problem:
-        first = problem.errors(include_url=False, include_context=False, include_input=False)[0]
-    where = ".".join(str(part) for part in first["loc"])
+        first = problem.errors(include_url=False, include_input=False)[0]
+    # A field that we do not know has the caller's own name, and that could be a key.
+    names = [str(part) if FIELD.fullmatch(str(part)) else "?" for part in first["loc"]]
+    where = ".".join(names)
     what = first["msg"]
     if first["type"] == "extra_forbidden":
         what = "The gateway does not know or does not support this field."
-    field = str(first["loc"][0]) if first["loc"] else None
+    if first["type"] == "union_tag_invalid":  # Pydantic's own text repeats what was sent
+        what = f"Input should be one of {first['ctx']['expected_tags']}"
+    field = names[0] if names else None
     raise Refusal(400, "invalid_request", f"{where}: {what}" if where else what, param=field)

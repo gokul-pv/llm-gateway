@@ -13,14 +13,13 @@ from collections import defaultdict
 from collections.abc import Awaitable
 
 import asyncpg
-from alembic import command
 
 from backend.gateway.forward import FIND_APP, FIND_ROUTE
 from backend.gateway.ledger import RESERVE, SETTLE
 from backend.migrations.prices import load_prices
-from backend.migrations.run import config
 from backend.shared.keys import hash_gateway_key
 from backend.tests.customer import Customer, add_customer
+from backend.tests.database import naming, new_user, prepare
 from experiments.common.processes import new_database
 
 CUSTOMERS, CALLS, WARM_UP = 50, 1500, 100
@@ -31,7 +30,7 @@ SELECT id, workspace_id, 1, 1, 200, this_month() FROM provider_keys, generate_se
 """
 
 
-async def measure(url: str, customers: list[Customer]) -> dict[str, list[float]]:
+async def measure(url: str, ours: str, customers: list[Customer]) -> dict[str, list[float]]:
     await load_prices(url)
     times: dict[str, list[float]] = defaultdict(list)
 
@@ -41,9 +40,12 @@ async def measure(url: str, customers: list[Customer]) -> dict[str, list[float]]
         times[name].append((time.perf_counter() - begin) * 1000)
         return found
 
-    async with asyncpg.create_pool(url, min_size=10, max_size=10) as pool:
-        await pool.execute(OLD_CALLS)
-        await pool.execute("ANALYZE")
+    owner = await asyncpg.connect(url)
+    await owner.execute(OLD_CALLS)
+    await owner.execute("ANALYZE")
+    await owner.close()
+
+    async with asyncpg.create_pool(ours, min_size=10, max_size=10) as pool:
 
         async def call(who: Customer) -> None:
             key = hash_gateway_key(who.gateway_key)
@@ -64,10 +66,12 @@ async def measure(url: str, customers: list[Customer]) -> dict[str, list[float]]
 
 
 def main() -> None:
-    with new_database(os.environ["POSTGRES_SERVER"]) as url:
-        command.upgrade(config(url), "head")
+    server = os.environ["POSTGRES_SERVER"]
+    with new_user(server) as user, new_database(server) as url:
+        # The gateway's own user, because Postgres checks the rules for rows only for that one.
+        ours = naming(prepare(url, user), "*")
         customers = [add_customer(url, cap=10**12) for _ in range(CUSTOMERS)]
-        times = asyncio.run(measure(url, customers))
+        times = asyncio.run(measure(url, ours, customers))
     print(f"{'milliseconds':28}{'p50':>6}{'p99':>6}")
     for name, all_times in times.items():
         found = sorted(all_times[WARM_UP:])

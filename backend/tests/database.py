@@ -11,6 +11,7 @@ from alembic import command
 
 from backend.migrations.rights import give_rights
 from backend.migrations.run import config
+from backend.shared.service import WORKSPACE
 from experiments.common.processes import on_postgres
 
 
@@ -35,6 +36,11 @@ def as_user(url: str, user: str) -> str:
     return f"{parts.scheme}://{user}@{host}{parts.path}" + (
         f"?{parts.query}" if parts.query else ""
     )
+
+
+def naming(url: str, workspace: object) -> str:
+    """Name a customer, as the programs do. "*" means all of them."""
+    return f"{url}{'&' if '?' in url else '?'}{WORKSPACE}={workspace}"
 
 
 def prepare(url: str, user: str) -> str:

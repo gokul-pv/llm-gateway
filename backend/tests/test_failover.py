@@ -4,6 +4,7 @@ import json
 import socket
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 import asyncpg
@@ -27,8 +28,8 @@ WHERE workspace_id = $1 ORDER BY created_at
 """
 
 
-@pytest.fixture(scope="module")
-def world(postgres_server, app_user) -> Iterator[Both]:
+@contextmanager
+def every_provider(postgres_server: str, app_user: str) -> Iterator[Both]:
     """W&B Inference is down: nothing listens at its address."""
     with (
         running_app("backend.tests.pretend_github:app") as github,
@@ -46,12 +47,20 @@ def world(postgres_server, app_user) -> Iterator[Both]:
             check_books(database)
 
 
+@pytest.fixture(scope="module")
+def world(postgres_server, app_user) -> Iterator[Both]:
+    with every_provider(postgres_server, app_user) as found:
+        yield found
+
+
 class User:
     """With a paid key for each provider, and one app."""
 
-    def __init__(self, world: Both, caps: dict[str, int] | None = None):
+    def __init__(
+        self, world: Both, caps: dict[str, int] | None = None, browser: Browser | None = None
+    ):
         self.world = world
-        self.browser: Browser = somebody_new(world)
+        self.browser = browser or somebody_new(world)
         self.workspace = self.browser.me().json()["workspace"]
         self.app = create(self.browser)["key"]
         for provider in ("openai", "groq", "wandb", "nvidia"):
@@ -222,7 +231,7 @@ def test_a_first_try_that_was_never_sent_costs_nothing(world):
     [
         ({"groq": 1}, SECOND, {}, "could go over the spending cap"),
         ({}, "openrouter/m", {}, "no stored key for openrouter"),
-        ({}, "groq/unknown", {}, "no price for groq/unknown"),
+        ({}, "groq/unknown", {}, "no price for this model of groq"),
         ({}, SECOND, {"seed": 1, "logprobs": True}, "logprobs"),  # Groq has no such field
         ({}, "groq/says", {}, "groq refused the call with status 503"),
     ],

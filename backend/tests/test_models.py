@@ -12,8 +12,8 @@ from experiments.common.processes import new_database
 
 
 @pytest.fixture(scope="module")
-def world(postgres_server) -> Iterator[World]:
-    with new_database(postgres_server) as database, running(database) as found:
+def world(postgres_server, app_user) -> Iterator[World]:
+    with new_database(postgres_server) as database, running(database, app_user) as found:
         yield found
 
 

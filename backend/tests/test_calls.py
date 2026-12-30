@@ -9,10 +9,8 @@ from urllib.parse import urlsplit
 
 import httpx2
 import pytest
-from alembic import command
 
 from backend.gateway.calls import CALLER_LEFT
-from backend.migrations.run import config
 from backend.tests.customer import (
     INPUT_PRICE,
     OUTPUT_PRICE,
@@ -22,7 +20,7 @@ from backend.tests.customer import (
     gateway_settings,
     query,
 )
-from backend.tests.database import check_books, dump
+from backend.tests.database import check_books, dump, prepare
 from backend.tests.test_apps import DISCONNECT
 from backend.tests.test_first_call import DOLLAR, HELLO, REAL_COST, World, post, running
 from experiments.common.processes import free_port, new_database, on_postgres, running_app
@@ -37,8 +35,8 @@ TOKENS = ("input_tokens", "output_tokens", "cached_tokens", "thinking_tokens")
 
 
 @pytest.fixture(scope="module")
-def world(postgres_server) -> Iterator[World]:
-    with new_database(postgres_server) as database, running(database) as found:
+def world(postgres_server, app_user) -> Iterator[World]:
+    with new_database(postgres_server) as database, running(database, app_user) as found:
         yield found
 
 
@@ -159,11 +157,11 @@ def test_a_refusal_that_the_provider_does_not_bill_costs_nothing(world, provider
     assert world.settled(customer) == found["charged_nanos"]
 
 
-def test_a_call_that_never_reached_the_provider_costs_nothing(postgres_server):
+def test_a_call_that_never_reached_the_provider_costs_nothing(postgres_server, app_user):
     with new_database(postgres_server) as database:
-        command.upgrade(config(database), "head")
+        ours = prepare(database, app_user)
         nobody = f"http://127.0.0.1:{free_port()}"
-        settings = gateway_settings(database, nobody)
+        settings = gateway_settings(ours, nobody)
         with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
             world = World(database, nobody, url)
             for stream in (False, True):
@@ -176,7 +174,7 @@ def test_a_call_that_never_reached_the_provider_costs_nothing(postgres_server):
         check_books(database)
 
 
-def test_a_call_whose_connection_breaks_after_sending_is_charged_in_full(postgres_server):
+def test_a_call_whose_connection_breaks_after_sending_is_charged_in_full(postgres_server, app_user):
     """The provider got it, so it may bill it."""
     arrived = []
 
@@ -189,9 +187,9 @@ def test_a_call_whose_connection_breaks_after_sending_is_charged_in_full(postgre
         socketserver.TCPServer(("127.0.0.1", 0), HangUp) as provider,
     ):
         threading.Thread(target=provider.serve_forever, daemon=True).start()
-        command.upgrade(config(database), "head")
+        ours = prepare(database, app_user)
         address = f"http://127.0.0.1:{provider.server_address[1]}"
-        settings = gateway_settings(database, address)
+        settings = gateway_settings(ours, address)
         with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
             world = World(database, address, url)
             customer = world.customer()
@@ -332,9 +330,9 @@ def test_no_text_and_no_key_is_in_the_database(world):
 
 
 @pytest.mark.parametrize("free", [False, True])
-def test_the_database_stops_in_the_middle_of_a_call(postgres_server, free):
+def test_the_database_stops_in_the_middle_of_a_call(postgres_server, free, app_user):
     """The app gets its answer, because the call is already counted: at its highest cost."""
-    with new_database(postgres_server) as database, running(database) as world:
+    with new_database(postgres_server) as database, running(database, app_user) as world:
         customer = free_customer(world) if free else world.customer()
         answers: list[httpx2.Response] = []
         body = {"model": "openai/silent", "messages": HELLO}  # the answer takes 3 seconds
