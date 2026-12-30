@@ -151,7 +151,7 @@ async def gemini(request: Request) -> Response:
     if model == "says":
         # An answer that we could not record. The message holds it, as JSON.
         wanted = json.loads(seen[-1]["body"]["contents"][0]["parts"][0]["text"])
-        return Response(wanted["body"], wanted["status"])
+        return Response(wanted.get("body", ""), wanted["status"])
     if not files_of(model)[0].exists():
         error = {"code": 404, "message": f"models/{model} is not found", "status": "NOT_FOUND"}
         return JSONResponse({"error": error}, 404)
