@@ -1,0 +1,87 @@
+{
+ "measured": "2026-12-31T19:25:52+00:00",
+ "machine": "Linux-6.8.0-1076-aws-x86_64-with-glibc2.39",
+ "provider": "pretend provider",
+ "sent": 6,
+ "answered": 6,
+ "off_after": 3,
+ "calls": [
+  {
+   "status": 200,
+   "by": "first",
+   "ms": 95.0
+  },
+  {
+   "status": 200,
+   "by": "first",
+   "ms": 69.0
+  },
+  {
+   "status": 200,
+   "by": "first",
+   "ms": 83.5
+  },
+  {
+   "status": 200,
+   "by": "backup",
+   "ms": 78.0
+  },
+  {
+   "status": 200,
+   "by": "backup",
+   "ms": 69.7
+  },
+  {
+   "status": 200,
+   "by": "backup",
+   "ms": 71.0
+  }
+ ],
+ "tries": [
+  {
+   "provider": "openai",
+   "status": 200,
+   "charged_nanos": 750150
+  },
+  {
+   "provider": "openai",
+   "status": 200,
+   "charged_nanos": 750150
+  },
+  {
+   "provider": "openai",
+   "status": 200,
+   "charged_nanos": 750150
+  },
+  {
+   "provider": "openai",
+   "status": 502,
+   "charged_nanos": 0
+  },
+  {
+   "provider": "groq",
+   "status": 200,
+   "charged_nanos": 750150
+  },
+  {
+   "provider": "openai",
+   "status": 502,
+   "charged_nanos": 0
+  },
+  {
+   "provider": "groq",
+   "status": 200,
+   "charged_nanos": 750150
+  },
+  {
+   "provider": "openai",
+   "status": 502,
+   "charged_nanos": 0
+  },
+  {
+   "provider": "groq",
+   "status": 200,
+   "charged_nanos": 750150
+  }
+ ]
+}

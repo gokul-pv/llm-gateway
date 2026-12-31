@@ -29,3 +29,6 @@ __pycache__/
 # Web page
 node_modules/
 frontend/dist/
+
+# The video, built by demo/make.py
+demo/out/
