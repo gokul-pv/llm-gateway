@@ -501,7 +501,12 @@ def test_a_wrong_request_changes_nothing_and_gets_a_clear_error(world, user, wro
     assert dump(world.database) == before
 
 
-@pytest.mark.parametrize("left_out", [*[{name} for name in PAID], {"free", "cap_nanos"}], ids=str)
+# Sorted, because a set has no fixed order and each parallel process must use the same names.
+@pytest.mark.parametrize(
+    "left_out",
+    [*[{name} for name in PAID], {"free", "cap_nanos"}],
+    ids=lambda names: " and ".join(sorted(names)),
+)
 def test_a_missing_field_is_refused(world, user, left_out):
     """Above all: a forgotten cap or a forgotten "free" never makes a key without a limit."""
     body = {name: value for name, value in PAID.items() if name not in left_out}
