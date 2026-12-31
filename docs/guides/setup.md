@@ -145,12 +145,12 @@ Other places: `make dev CONTROL_ENV=... GATEWAY_ENV=...`. Only you should be abl
 
 ## On a server
 
-A container and a Helm chart are built, and run on a [test cluster](cluster.md). AWS is planned, tasks 6.4 to 6.8 of the [milestones](../product/milestones.md).
+A container and a Helm chart are built, and run on a [test cluster](cluster.md). The files for AWS are written, and nothing has run there yet: see [the guide](aws.md).
 On 2026-12-31 both programs ran behind a small HTTPS test proxy on a laptop: sign-in, streams, the address of
 the caller and a stop in the middle of a stream worked. For the real setup this means:
 
-- Something in front of the programs must do HTTPS. On AWS that is the load balancer. It needs a certificate,
-  and so a domain name. Outside `localhost` and `127.0.0.1` the control API accepts only `https://` addresses.
+- Something in front of the programs must do HTTPS. On AWS that is
+  CloudFront, which brings an address of its own. Outside `localhost` and `127.0.0.1` the control API accepts only `https://` addresses.
 - The control API must be told to trust the load balancer's address (`--forwarded-allow-ips`, see
   [the account](#the-account)). Otherwise all people share one limit for sign-ins.
 - While a single gateway restarts, running streams finish, but new calls fail. Two copies avoid that.

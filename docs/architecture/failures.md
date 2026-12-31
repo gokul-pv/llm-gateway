@@ -28,6 +28,7 @@ A refused call is annoying. An uncapped one can cost real money.
 | The month changes while a call runs | The call counts in the month in which it started. The new month begins at zero | Nothing | Tested |
 | No connection to the provider | Releases the reservation, because nothing was sent | 502, or 504 after 10 seconds | Tested for 502 |
 | Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
+| On AWS: an answer without streaming is silent for more than 120 seconds | CloudFront cuts it. The gateway goes on and charges the real cost ([details](../guides/aws.md#a-silent-call-is-cut-after-120-seconds)) | 504 from CloudFront. OpenAI's library tries again, and each try costs money | From AWS's documents, not tested |
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
@@ -43,8 +44,8 @@ A refused call is annoying. An uncapped one can cost real money.
 ## Two details that are easy to miss
 
 **Silence can break a stream.** A model may think for a long time without sending
-anything. AWS's load balancer closes a connection after 60 silent seconds by default
-([idle timeout](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html),
+anything. On AWS, CloudFront closes the connection after 120 silent seconds, and the load balancer
+after 310. We set both; the load balancer's default is 60 ([idle timeout](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html),
 checked 2026-12-28). The gateway sends a small comment line every 15 seconds.
 Clients ignore these.
 
