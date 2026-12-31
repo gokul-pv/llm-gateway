@@ -14,9 +14,9 @@ steps 3 and 5, step 7 without the network rule, the encryption of step 4, signin
 | 1 | Typed into the web page | A malicious script on the page | Strict content security policy; no outside scripts; field is never filled again ([decision 22](../decisions/0022-the-web-page.md), built and tested in a browser) | M4 |
 | 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address | M1 |
 | 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
-| 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the master key is in the key service, not in the database | M1 |
+| 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the key that opens them is not in the database | M1 |
 | 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
-| 6 | In the gateway's memory | Someone who breaks into the gateway | Opened for each call and not kept; container without a shell, read-only and not root | M1, M6 |
+| 6 | In the gateway's memory | Someone who breaks into the gateway | Each provider key is opened for one call and not kept. The key that opens them all is in memory the whole time; container without a shell, read-only and not root | M1, M6 |
 | 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
 | 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; planted-key search in CI | M1 |
 | 9 | After the user deletes it, or the whole account | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
@@ -67,18 +67,24 @@ except a random number and the time.
 
 **Today** there is a key pair: one half only locks, the other half opens. The control API gets the
 half that locks, the gateway the half that opens. The owner's id is part of the lock
-([decision 12](../decisions/0012-key-pair.md)). Someone who steals the gateway's settings *and* the
-database can read every stored key. That is why the next step is needed before real use.
+([decision 12](../decisions/0012-key-pair.md)). Someone who steals the opening half *and* the
+database can read every stored key.
 
-**From M6**, with a cloud key service:
+**On AWS** the opening half is itself locked, by a key that never leaves KMS, Amazon's key service. The
+gateway asks KMS once, when it starts, and then keeps the opened half in memory
+([decision 26](../decisions/0026-kms-opens-the-key-once.md)). **Tested** with a pretend KMS only.
 
-Each provider key is locked with its own small key (a *data key*). That small key is
-locked by a master key that never leaves the cloud's key service. This is called
-*envelope encryption*. The owner's id is part of the lock
-([encryption context](https://docs.aws.amazon.com/kms/latest/developerguide/encrypt_context.html)).
+| Someone has | Without KMS | With KMS |
+|---|---|---|
+| The database and a copy of the gateway's settings, for example from a backup of the cluster | All provider keys | Nothing they can open |
+| The right to start a program in our namespace as the gateway, or control over a running gateway | All provider keys | **The same: all provider keys** |
 
-On a developer's laptop the key pair stays. The program will refuse to start in production
-without the key service.
+So KMS protects a *stored* copy, not a running gateway. It notes in AWS's log each time that somebody
+opens the half, but not which provider key was used. Switching the KMS key off stops new copies of the
+gateway; running ones go on until they are stopped.
+
+On a developer's laptop and on a test cluster the half stays an ordinary setting. **The program does
+not notice a server that is set up like this.** Real customers' keys need the KMS way.
 
 ## Recording real answers
 
