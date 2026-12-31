@@ -1,0 +1,12 @@
+# On AWS. What Terraform knows is added by deploy/aws/install.sh: both addresses, whom to trust as a
+# proxy, where Postgres is, and the target groups of the load balancer.
+
+gateway:
+  egress:
+    # Gives this pod its identity at AWS, so that KMS opens its key. Not 169.254.169.254, which would
+    # give it the identity of the whole machine.
+    - to: [{ ipBlock: { cidr: 169.254.170.23/32 } }]
+      ports: [{ port: 80, protocol: TCP }]
+
+monitoring:
+  enabled: true
