@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-28
 - **Decided by:** Agent (Claude), open to challenge by the owner
-- **Status:** Accepted, not built
+- **Status:** Replaced by [26](0026-kms-opens-the-key-once.md) before it was built
 
 ## Question
 
