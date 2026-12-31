@@ -22,7 +22,8 @@ A refused call is annoying. An uncapped one can cost real money.
 | Postgres is down | Refuses all calls. The cap cannot be checked | 503 with "try again" | Tested |
 | Postgres fails **in the middle** of a call | Passes the answer on. The reservation stays and counts against the cap, and the log has the real cost | The answer | Tested |
 | The real cost is higher than the reservation | Charges all of it, also above the cap. The next call is refused | The answer | Tested |
-| Key service is down | Uses keys already in memory for up to 5 minutes, then refuses | Nothing, then 503 | Planned, M6. There is no key service before that |
+| AWS KMS refuses or does not answer **when a gateway starts** | This copy does not start, and says why. It gives up after about 20 seconds; Kubernetes tries again | Nothing, while other copies run | Tested with a pretend KMS |
+| AWS KMS is down **later** | Nothing. The opened key is in memory, and no call asks KMS | Nothing | Tested: many requests, one question to KMS |
 | A slow call ends after it was charged in full | Replaces that charge with the real cost | The answer | Tested |
 | The month changes while a call runs | The call counts in the month in which it started. The new month begins at zero | Nothing | Tested |
 | No connection to the provider | Releases the reservation, because nothing was sent | 502, or 504 after 10 seconds | Tested for 502 |
@@ -36,6 +37,7 @@ A refused call is annoying. An uncapped one can cost real money.
 | A provider key is removed, replaced or marked free while a call uses it | Finishes the call with the old key and charges it to the same budget | Nothing | Tested |
 | A key marked free becomes paid at the moment a call starts | Sends nothing. A free call that is already running stays free | 409 `provider_key_changed`; the library tries again | Tested |
 | A model has no known price | Refuses it on a paid key, until the user enters a price | An error naming the provider | Tested |
+| Nobody takes the traces, or the port for numbers is taken | Drops what does not fit in memory, or goes on without numbers | Nothing | Tested |
 | A new version is being rolled out | Old copies take no new calls and get 10 minutes to finish open ones ([how](../decisions/0027-how-a-new-version-goes-out.md)) | Nothing | Built, not tested under load |
 
 ## Two details that are easy to miss

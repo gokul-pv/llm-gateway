@@ -112,11 +112,25 @@ LLM_GATEWAY_DECRYPTION_KEY="..." \
   uv run uvicorn backend.gateway.app:app --port 8002
 ```
 
+On AWS, `LLM_GATEWAY_LOCKED_DECRYPTION_KEY` and `LLM_GATEWAY_KMS_KEY` replace this setting: the half is then
+locked by AWS KMS ([why](../decisions/0026-kms-opens-the-key-once.md)). The gateway accepts exactly one of the two ways.
+
 Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
 because without that change they would work again. Undoing change 0005 keeps the costs of removed provider
 keys, but forgets which keys were marked free. After change 0016, everybody has to sign in again.
+
+### Numbers and traces
+
+Both programs can show how they run. This is off unless you set it, and never holds a text, a key or a name
+([decision 25](../decisions/0025-telemetry.md)):
+
+| Setting | What it does |
+|---|---|
+| `LLM_GATEWAY_METRICS_PORT` | A port of its own with numbers for Prometheus, for example `9464`. It listens on every address of the computer and asks for no password, so never open it to the internet. Each program needs another port |
+| `LLM_GATEWAY_TRACES_URL` | Where the gateway sends traces, for example `http://127.0.0.1:4318` for a [Jaeger](https://www.jaegertracing.io/docs/latest/getting-started/) on your computer. A trace shows the steps of one call and how long each took. The control API accepts the setting, but has no steps to show yet |
+| `LLM_GATEWAY_VERSION` | The version that the numbers and traces name |
 
 ### Shorter, with make
 

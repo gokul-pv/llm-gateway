@@ -77,12 +77,12 @@ class World:
 
 
 @contextlib.contextmanager
-def running(database: str, user: str, limits: dict | None = None) -> Iterator[World]:
+def running(database: str, user: str, limits: dict | None = None, **more: str) -> Iterator[World]:
     ours = prepare(database, user)
     with running_app("backend.tests.pretend_provider:app") as provider:
         settings = gateway_settings(ours, provider)
         settings["PRETEND_LIMITS"] = json.dumps(limits or {})
-        with running_app("backend.tests.pretend_gateway:app", 1, **settings) as url:
+        with running_app("backend.tests.pretend_gateway:app", 1, **settings, **more) as url:
             yield World(database, provider, url)
             check_books(database)
 

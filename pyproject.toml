@@ -6,9 +6,13 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
+    "botocore>=1.45.8",
     "cryptography>=51.0.1",
     "fastapi>=0.168.4",
     "httpx2>=2.18.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
+    "prometheus-client>=0.27.0",
     "pydantic>=2.14.4",
     "sqlalchemy[asyncio]>=2.1.10",
     "starlette>=1.11.2",

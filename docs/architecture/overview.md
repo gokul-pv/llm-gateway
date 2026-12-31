@@ -2,8 +2,8 @@
 
 **Status: the gateway makes complete calls to all six providers. All but OpenAI are tested with recorded real
 answers. Login, gateway keys and their audit log work in the control API, which also serves the web page
-([decision 22](../decisions/0022-the-web-page.md)). The key service in the picture is planned for M6. Until then,
-each program gets its half of the key pair as a setting.**
+([decision 22](../decisions/0022-the-web-page.md)). Each program gets its half of the key pair as a setting. The
+gateway's half can be locked by AWS KMS, Amazon's key service; tested with a pretend one only.**
 
 ```mermaid
 flowchart LR
@@ -11,8 +11,7 @@ flowchart LR
     A[Your app] -->|gateway key| G[Gateway]
     C -->|encrypted keys, caps| P[(Postgres)]
     G -->|reserve and settle| P
-    C -->|encrypt only| K[Key service]
-    G -->|decrypt only| K
+    G -->|once, at the start| K[AWS KMS, only on AWS]
     G --> O[OpenAI, NVIDIA, Groq,<br>OpenRouter, W&B Inference]
     G --> M[Gemini]
 ```
@@ -39,7 +38,7 @@ Four kinds of keys, and each opens only one thing:
 |---|---|---|
 | **Provider key**, such as Groq's `gsk_...` | You type it into the page once. Stored locked | Pays for calls at the provider |
 | **Encryption key**, `public-...` | Control API | Locks provider keys. It cannot open them, so it is no secret |
-| **Decryption key** | Gateway only | Opens provider keys. The most important secret |
+| **Decryption key** | Gateway only | Opens provider keys. The most important secret. On AWS its setting is locked, and KMS opens it when the gateway starts ([why](../decisions/0026-kms-opens-the-key-once.md)) |
 | **Gateway key**, `llmgw_...` | Your app | Lets the app call the gateway. We store only its hash |
 
 An example: Ann adds her Groq key, and her app "chatbot" makes one call.
@@ -84,6 +83,7 @@ What somebody gets who steals:
 | The database | Locked provider keys and hashes, which cannot be used. But also names, email addresses and costs |
 | The control API with its settings | Cannot open stored provider keys. Could catch keys that are typed in from then on |
 | The database **and** the decryption key | All provider keys. So they must never be kept in the same place |
+| The database and the **locked** decryption key | Nothing more than the database alone, without the right to use the key in KMS |
 
 If the decryption key is lost, nobody can open the stored provider keys. Everyone has to enter them again.
 
@@ -91,7 +91,7 @@ If the decryption key is lost, nobody can open the stored provider keys. Everyon
 
 1. **Check the gateway key.** Look up its hash. Unknown key: stop.
 2. **Read the request once** into a strict object.
-3. **Find the provider key.** Decrypt it for this call. With a key service (M6), a copy stays in memory for at most 5 minutes.
+3. **Find the provider key.** Decrypt it for this call, and do not keep it.
 4. **Reserve** the most this call can cost. Does not fit under the cap: stop with a clear error.
 5. **Translate and send.** The provider's address comes from our own list.
 6. **Pass the answer back** piece by piece, translated to OpenAI's format.
@@ -163,6 +163,7 @@ We use the common Python choice for each job, and write our own only where a tes
 | Database | `asyncpg` with plain SQL. The cap depends on one exact statement, so we want to see it |
 | Database changes | Alembic |
 | Encryption | `cryptography` |
+| Numbers and traces, off by default | `prometheus-client` and OpenTelemetry, by hand in [`watch.py`](../../backend/gateway/watch.py) and not automatic ([decision 25](../decisions/0025-telemetry.md)) |
 | Tests, format, types, packages | pytest, Ruff, mypy, uv |
 
 **Not used: `pydantic-settings`.** It accepted a misspelled setting name without a word
@@ -178,6 +179,8 @@ Pydantic do that.
 - **Registry:** `PROVIDERS` is the only list of providers. One entry holds the address and the differences, so
   another OpenAI-compatible provider is one entry, and the same tests run for it.
 - **Separate layers:** routes, rules and SQL stay apart (`forward.py`, `calls.py`, `ledger.py`).
+- **Null object:** `Watch` in [`watch.py`](../../backend/gateway/watch.py) does nothing, and stands in while telemetry
+  is off. So the code of a call never asks whether it is on.
 - **Reserve and settle:** as with a hotel deposit, hold first and charge the real amount later.
 
 We avoid factories, base classes, plug-in systems and message queues until something needs them.
