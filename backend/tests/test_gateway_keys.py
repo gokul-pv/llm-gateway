@@ -169,7 +169,10 @@ def test_without_an_entry_there_is_no_change(database_url, app_user, github):
         assert browser.get("/gateway-keys").json() == [made]  # not cancelled either
 
 
-@pytest.mark.parametrize("key_id", [str(uuid4()), "00000000-0000-0000-0000-000000000000"])
+# Fixed names: tests that run in parallel must have the same name in every process.
+@pytest.mark.parametrize(
+    "key_id", [str(uuid4()), "00000000-0000-0000-0000-000000000000"], ids=["random", "zeros"]
+)
 def test_cancelling_an_unknown_key_changes_nothing(world, ann, key_id):
     before = world.fetch("SELECT count(*) FROM audit_log")
     assert ann.post(f"/gateway-keys/{key_id}/cancel").status_code == 404

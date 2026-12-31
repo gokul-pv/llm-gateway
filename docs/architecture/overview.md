@@ -1,8 +1,9 @@
 # Architecture
 
-**Status: the gateway makes complete calls to OpenAI, NVIDIA, Groq, OpenRouter and W&B Inference, tested
-only with a pretend provider, and to Gemini, tested with recorded real answers. Login, gateway keys and their audit
-log work in the control API, which also serves the web page ([decision 22](../decisions/0022-the-web-page.md)).**
+**Status: the gateway makes complete calls to all six providers. All but OpenAI are tested with recorded real
+answers. Login, gateway keys and their audit log work in the control API, which also serves the web page
+([decision 22](../decisions/0022-the-web-page.md)). The key service in the picture is planned for M6. Until then,
+each program gets its half of the key pair as a setting.**
 
 ```mermaid
 flowchart LR
@@ -29,6 +30,62 @@ flowchart LR
 The split is mainly for security. Login pages and forms are the easiest part to
 attack. If someone breaks into the control API, they still cannot read stored
 provider keys, because it has no right to decrypt them.
+
+## Which key does what
+
+Four kinds of keys, and each opens only one thing:
+
+| Key | Who has it | What it is for |
+|---|---|---|
+| **Provider key**, such as Groq's `gsk_...` | You type it into the page once. Stored locked | Pays for calls at the provider |
+| **Encryption key**, `public-...` | Control API | Locks provider keys. It cannot open them, so it is no secret |
+| **Decryption key** | Gateway only | Opens provider keys. The most important secret |
+| **Gateway key**, `llmgw_...` | Your app | Lets the app call the gateway. We store only its hash |
+
+An example: Ann adds her Groq key, and her app "chatbot" makes one call.
+
+```mermaid
+sequenceDiagram
+    actor Ann
+    participant C as Control API, port 8001
+    participant P as Postgres
+    participant App as Ann's chatbot
+    participant G as Gateway, port 8002
+    participant Q as Groq
+
+    Note over Ann,P: Once, on the web page
+    Ann->>C: My Groq key is gsk_123
+    C->>C: Lock it with the encryption key
+    C->>P: Store the locked key
+    Ann->>C: Make a gateway key for "chatbot"
+    C->>P: Store only the hash of llmgw_abc
+    C-->>Ann: llmgw_abc, shown this one time
+    Ann->>App: Put llmgw_abc into its settings
+
+    Note over App,Q: For every call
+    App->>G: llmgw_abc, model groq/openai/gpt-oss-20b, "Hello"
+    G->>P: Whose hash is this?
+    P-->>G: Ann's chatbot
+    G->>P: Ann's locked Groq key and the price
+    P-->>G: The locked key
+    G->>G: Open it with the decryption key
+    G->>P: Reserve the most this call can cost
+    G->>Q: gsk_123, model openai/gpt-oss-20b, "Hello"
+    Q-->>G: The answer and its number of tokens
+    G-->>App: The answer
+    G->>P: Settle with the real cost
+```
+
+What somebody gets who steals:
+
+| Stolen | Result |
+|---|---|
+| The gateway key | Can make calls up to the cap until Ann cancels it. Never sees the Groq key |
+| The database | Locked provider keys and hashes, which cannot be used. But also names, email addresses and costs |
+| The control API with its settings | Cannot open stored provider keys. Could catch keys that are typed in from then on |
+| The database **and** the decryption key | All provider keys. So they must never be kept in the same place |
+
+If the decryption key is lost, nobody can open the stored provider keys. Everyone has to enter them again.
 
 ## One call, step by step
 

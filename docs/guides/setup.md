@@ -72,8 +72,7 @@ export LLM_GATEWAY_DATABASE_URL="postgresql://llm_gateway_app@/llm_gateway_dev?h
 
 For database changes, use your own address again. **Repeat the `rights` step after every change:**
 a new table is closed to the programs until then. On a real server, give the user a password
-(`createuser --pwprompt`). The control API does not start with a user who can change the audit log.
-**The gateway does not check this yet**, so give it the same address.
+(`createuser --pwprompt`). Neither program starts with a user who can change the audit log.
 
 Provider keys are locked with a key pair: one half locks, the other opens. Make a pair:
 
@@ -118,6 +117,29 @@ the database, otherwise 503. To undo the last database change, use `downgrade -1
 deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
 because without that change they would work again. Undoing change 0005 keeps the costs of removed provider
 keys, but forgets which keys were marked free. After change 0016, everybody has to sign in again.
+
+### Shorter, with make
+
+`make` lists the commands. `make migrate` does the database change, the prices and the rights in one step,
+with your own address in `LLM_GATEWAY_DATABASE_URL`. `make dev` runs both programs. It reads their settings
+from two files outside the repository, one line `NAME=value` for each setting:
+
+- `~/.config/llm-gateway/control.settings`: the database address and the five settings of the control API
+- `~/.config/llm-gateway/gateway.settings`: the database address and `LLM_GATEWAY_DECRYPTION_KEY`
+
+Other places: `make dev CONTROL_ENV=... GATEWAY_ENV=...`. Only you should be able to read them (`chmod 600`).
+
+## On a server
+
+Not built yet. The plan is AWS with Kubernetes, tasks 6.1 to 6.8 of the [milestones](../product/milestones.md).
+On 2026-12-31 both programs ran behind a small HTTPS test proxy on a laptop: sign-in, streams, the address of
+the caller and a stop in the middle of a stream worked. For the real setup this means:
+
+- Something in front of the programs must do HTTPS. On AWS that is the load balancer. It needs a certificate,
+  and so a domain name. Outside `localhost` and `127.0.0.1` the control API accepts only `https://` addresses.
+- The control API must be told to trust the load balancer's address (`--forwarded-allow-ips`, see
+  [the account](#the-account)). Otherwise all people share one limit for sign-ins.
+- While a single gateway restarts, running streams finish, but new calls fail. Two copies avoid that.
 
 ## Sign in with GitHub
 

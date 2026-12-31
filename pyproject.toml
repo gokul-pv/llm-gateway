@@ -22,6 +22,7 @@ dev = [
     "pre-commit",
     "pytest",
     "pytest-asyncio",
+    "pytest-xdist>=3.9.0",
     "ruff",
 ]
 experiments = [
@@ -68,6 +69,8 @@ explicit_package_bases = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# A test that hangs prints where, instead of ending without a word when CI gives up.
+faulthandler_timeout = 120
 asyncio_default_fixture_loop_scope = "function"
 # Two test files may have the same name in different folders.
 addopts = "--import-mode=importlib"

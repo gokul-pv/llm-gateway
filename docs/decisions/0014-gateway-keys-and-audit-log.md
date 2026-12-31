@@ -51,8 +51,8 @@ itself, and fails when a route is not described in it.
 - **Someone who controls the control API can still add false entries**, and make, cancel or bring back
   keys without an entry. They cannot remove the entries that are there.
 - The owner of the tables and the server's administrators can change everything.
-- Both programs share one user, so the gateway could also make keys. **The gateway does not check at its
-  start** that it runs as this user.
+- Both programs share one user, so the gateway could also make keys. *Update, 2026-12-31:* the
+  gateway now also refuses to start as a user who can change the audit log.
 - A secret scanner needs our pattern to find a key anywhere. Without it, gitleaks 8.30.1 found a key next
   to a name such as `api_key`, but not one that stood alone (tried 2026-12-29).
 - A call that already runs when its key is cancelled is finished.

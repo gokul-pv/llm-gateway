@@ -6,7 +6,7 @@ You need [uv](https://docs.astral.sh/uv/) and, for the full spending-cap tests,
 PostgreSQL. See [the setup guide](docs/guides/setup.md).
 
 ```bash
-uv sync
+make setup
 uv run pre-commit install
 ```
 
@@ -17,7 +17,7 @@ uv run pre-commit install
 3. Run the checks:
 
    ```bash
-   uv run ruff check . && uv run ruff format --check . && uv run mypy backend experiments && uv run pytest
+   make check test
    ```
 
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org):
