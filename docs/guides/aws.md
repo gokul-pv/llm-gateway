@@ -49,7 +49,8 @@ Once for an AWS account:
 
 For each test:
 
-1. Start the workflow **Deploy to AWS** with the version and digest of a release, and approve the job `create`.
+1. Start the workflow **Deploy to AWS** and approve the job `create`. It asks for the commit on
+   `main` that you want, and for the digest (`sha256:...`) in the summary of that commit's **Release** run.
    From now on it costs money. We expect about 30 minutes.
 2. The summary of the job shows two addresses. Enter them in the OAuth app.
 3. In CloudShell, run `./llm-gateway/deploy/aws/send-secrets.sh`. It asks for the client ID and the client secret.

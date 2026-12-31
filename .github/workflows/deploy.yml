@@ -5,10 +5,10 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version of the image, for example 0.1.0
+        description: The commit on main that the image was made from, all 40 characters
         required: true
       digest:
-        description: Its digest, sha256:..., as the release shows it
+        description: The image's digest, sha256:..., from the summary of that commit's Release run
         required: true
 
 permissions: {}

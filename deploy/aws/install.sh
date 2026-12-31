@@ -63,6 +63,10 @@ helm upgrade --install llm-gateway deploy/chart --namespace llm-gateway \
   --values deploy/chart/values-aws.yaml --values "$WORK/values.yaml" \
   --set-string "image.tag=$VERSION" --set-string "image.digest=$DIGEST" --timeout 10m
 kubectl --namespace llm-gateway rollout status deployment/control --timeout 5m
+# Until the controller has seen the change, "Healthy" is still about the old version.
+kubectl --namespace llm-gateway wait rollout/gateway --timeout 2m --for \
+  jsonpath='{.status.observedGeneration}'="$(kubectl --namespace llm-gateway get rollout gateway \
+    --output jsonpath='{.metadata.generation}')"
 # An update goes step by step and checks itself, so it takes longer than the first installation.
 kubectl --namespace llm-gateway wait rollout/gateway --for jsonpath='{.status.phase}'=Healthy --timeout 25m
 
