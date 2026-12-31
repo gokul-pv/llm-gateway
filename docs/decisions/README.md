@@ -12,10 +12,10 @@ called an ADR (architecture decision record).
 | [4](0004-postgres-before-redis.md) | Keep budgets in Postgres and leave Redis out at first | Agent (Claude) | Accepted; the cap is proven on Postgres, the speed is open at p99 |
 | [5](0005-openai-format-only.md) | Apps always use OpenAI's format | Human (project owner); the agent interpreted the details | Accepted |
 | [6](0006-refuse-when-unsure.md) | Refuse a call when the cap cannot be checked | Agent (Claude) | Accepted |
-| [7](0007-envelope-encryption.md) | Encrypt each provider key with its own data key | Agent (Claude) | Accepted, not built |
+| [7](0007-envelope-encryption.md) | Encrypt each provider key with its own data key | Agent (Claude) | Replaced by [26](0026-kms-opens-the-key-once.md) before it was built |
 | [8](0008-github-login.md) | Sign in with GitHub, without access to code | Human (project owner) chose GitHub; the agent chose the details | Accepted; built, tested with a pretend GitHub; the real one works |
 | [9](0009-react-frontend.md) | React, TypeScript and Vite for the web page | Agent (Claude) | Accepted, not built |
-| [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted; the chart is built, AWS is not |
+| [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted; the chart is built, the files for AWS are written |
 | [11](0011-failover.md) | Switch to another provider only when the user allowed it | Human (project owner) asked for failover; the agent chose the rules | Accepted; built and tested |
 | [12](0012-key-pair.md) | Lock provider keys with a key pair until there is a cloud key service | Agent (Claude) | Accepted; built and tested |
 | [13](0013-login-details.md) | Login details: one day, a short public list, the attempt in a cookie | Agent (Claude) | Accepted; built, tested with a pretend GitHub; the real one works |
@@ -31,6 +31,7 @@ called an ADR (architecture decision record).
 | [23](0023-the-look-of-the-page.md) | The look of the page: a neutral console, where colour means something | Human (project owner) chose the direction; the agent chose the details | Accepted; built and tested |
 | [24](0024-name-photo-and-theme.md) | Show who is signed in, and let people choose light or dark | Human (project owner); the agent chose the details | Accepted; built and tested with a pretend GitHub; the real one works |
 | [25](0025-telemetry.md) | Numbers and traces that say nothing about a customer | Agent (Claude) | Accepted; built and tested |
+| [26](0026-kms-opens-the-key-once.md) | AWS KMS opens the decryption key once, when the gateway starts | Human (project owner) chose the way; the agent chose the details | Accepted; built and tested with a pretend KMS |
 | [27](0027-how-a-new-version-goes-out.md) | How a new version goes out, and what may run | Human (project owner) chose the tools and the steps; the agent chose the details | Accepted; built, tested on the test cluster |
 
 ## Add one
