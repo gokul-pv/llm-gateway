@@ -24,7 +24,7 @@ docker build --quiet --file deploy/Dockerfile --target pretend --tag llm-gateway
 TAG=dev-$(docker image inspect --format '{{.Id}}' llm-gateway-pretend:dev | cut -c8-19)
 docker tag llm-gateway-pretend:dev "llm-gateway-pretend:$TAG"
 
-if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+if ! kind get clusters 2>/dev/null | grep -x "$CLUSTER" >/dev/null; then
   echo "== cluster"
   kind create cluster --name "$CLUSTER" --config deploy/kind/cluster.yaml --kubeconfig "$KUBECONFIG" --wait 120s
 fi
