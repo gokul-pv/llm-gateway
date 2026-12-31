@@ -13,9 +13,9 @@ from starlette.routing import Route
 from backend.gateway import limits
 from backend.gateway.errors import Refusal, mistake_answer, refusal_answer, routing_answer
 from backend.gateway.forward import Completions
+from backend.gateway.kms import decryption_key
 from backend.gateway.ledger import Ledger
 from backend.gateway.models import models
-from backend.shared.keys import private_key_from_text
 from backend.shared.service import health, log_no_addresses, open_pool
 from backend.shared.settings import GatewaySettings, load_settings
 
@@ -24,7 +24,7 @@ from backend.shared.settings import GatewaySettings, load_settings
 async def lifespan(app: Starlette) -> AsyncIterator[None]:
     settings = load_settings(os.environ, GatewaySettings)
     log_no_addresses()
-    app.state.private_key = private_key_from_text(settings.decryption_key.get_secret_value())
+    app.state.private_key = decryption_key(settings)
     timeout = httpx2.Timeout(
         limits.PROVIDER_SILENCE_SECONDS,
         connect=limits.CONNECT_SECONDS,
