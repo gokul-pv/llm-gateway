@@ -1,0 +1,315 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Scenes of the video</title>
+<!-- The colours and fonts of the web page itself. -->
+<link rel="stylesheet" href="../frontend/node_modules/@fontsource-variable/inter/wght.css" />
+<link rel="stylesheet" href="../frontend/node_modules/@fontsource-variable/space-grotesk/wght.css" />
+<link rel="stylesheet" href="../frontend/src/styles.css" />
+<style>
+  body { width: 1920px; height: 1080px; overflow: hidden; font-size: 36px; line-height: 1.35; }
+  section { display: none; position: absolute; margin: 0; inset: 0 0 180px; padding: 70px 110px; }
+  section.now { display: block; }
+  section.middle.now { display: grid; place-content: center; justify-items: center; gap: 36px; }
+  h1 { font-size: 132px; }
+  h2 { font-size: 56px; }
+  p { max-width: none; }
+  .muted { color: var(--muted); }
+  .big { font: 600 80px var(--title); }
+  .box { background: var(--surface); border: 3px solid var(--line); border-radius: 24px; }
+  .chip { padding: 4px 22px; border-radius: 14px; background: var(--raised); }
+  .chip.ours { color: var(--accent); background: var(--soft); font-weight: 600; }
+  .none { color: var(--warn); }
+  #captions { position: absolute; inset: 900px 0 0; background: var(--surface); border-top: 3px solid var(--line); }
+  #captions p { position: absolute; inset: 0; display: grid; place-content: center; background: var(--surface); font-size: 56px; font-weight: 600; }
+  #captions p.todo { background: var(--warn-soft); color: var(--warn); }
+
+  #calls { display: grid; grid-template-columns: repeat(8, 104px); gap: 16px; }
+  #calls div { position: relative; height: 104px; border-radius: 18px; background: var(--line); }
+  #calls span { position: absolute; inset: 0; display: grid; place-content: center; border-radius: 18px; color: var(--on-accent); font-size: 34px; font-weight: 600; }
+  .answered { background: var(--accent); }
+  .refused { background: var(--series-3); }
+  #cap .side { position: absolute; left: 1150px; right: 110px; top: 70px; }
+  .count { display: flex; align-items: center; gap: 24px; font-size: 48px; margin-bottom: 16px; }
+  .count i { width: 44px; height: 44px; border-radius: 10px; }
+  .bar { height: 72px; margin: 14px 0; border: 3px solid var(--edge); border-radius: 14px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); transform-origin: left; }
+  .note { position: absolute; bottom: 28px; font-size: 32px; color: var(--muted); }
+
+  #six svg { position: absolute; inset: 0; }
+  #six line { stroke: var(--edge); stroke-width: 4; }
+  #six line.ours { stroke: var(--accent); stroke-width: 8; }
+  #six .box { position: absolute; display: grid; place-content: center; text-align: center; }
+  #six .provider { left: 1240px; width: 580px; height: 104px; display: flex; align-items: center; gap: 14px; padding: 0 28px; }
+  #six .provider b { flex: 1; text-align: left; font-weight: 600; white-space: nowrap; }
+  #six .provider span span { position: absolute; inset: 0; display: grid; place-content: center; padding: 0; }
+
+  #code pre { margin: 0; padding: 44px 60px; font: 40px/1.65 "DejaVu Sans Mono", monospace; }
+  #code .swap { display: block; position: relative; height: 1.65em; margin: 0 -24px; padding: 0 24px; }
+  #code .swap span { position: absolute; inset: 0; padding: 0 24px; background: var(--surface); }
+  #code .swap .new { background: var(--soft); color: var(--accent); border-radius: 10px; }
+
+  #steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+  #steps .box { position: relative; height: 420px; padding: 40px 36px; }
+  #steps .box::before { content: attr(data-n); font: 600 64px var(--title); color: var(--muted); }
+  #steps .light { position: absolute; inset: -3px; border: 8px solid var(--accent); border-radius: 24px; }
+  #way .rule { margin-top: 64px; text-align: center; font-size: 50px; font-weight: 600; }
+
+  #tries { display: grid; grid-template-columns: 420px repeat(6, 1fr); gap: 28px 20px; align-items: center; }
+  #tries h2 { font-size: 46px; }
+  #tries .try { height: 100%; display: grid; place-content: center; text-align: center; color: var(--on-accent); font-size: 40px; font-weight: 600; border-radius: 24px; background: var(--accent); }
+  #tries .empty { height: 210px; border: 3px dashed var(--line); border-radius: 24px; }
+  #tries .off { color: var(--bad); font-weight: 600; }
+
+  .todo-box { width: 1500px; padding: 90px; text-align: center; border: 6px dashed var(--warn); border-radius: 32px; background: var(--warn-soft); }
+  #rows { display: grid; grid-template-columns: 1fr auto; gap: 0 60px; }
+  #rows > * { padding: 30px 0; border-bottom: 3px solid var(--line); align-content: center; }
+  #rows .big { text-align: right; }
+
+  #page.now { padding: 0; }
+  #page img { position: absolute; top: 0; left: 0; width: 1920px; height: 900px; }
+  #pointer { position: absolute; left: -28px; top: -28px; width: 56px; height: 56px; border-radius: 50%; border: 6px solid var(--accent); background: rgb(11 107 87 / 0.2); }
+</style>
+
+<section id="cap">
+  <div id="calls"></div>
+  <div class="side">
+    <p class="big" id="limit" style="margin-bottom: 40px"></p>
+    <p class="count"><i class="answered"></i><span id="answered"></span></p>
+    <p class="count"><i class="refused"></i><span id="refused"></span></p>
+    <div data-in="9">
+      <p style="margin-top: 50px">The provider's bill</p>
+      <p class="big" id="bill"></p>
+      <div class="bar"><div id="used"></div></div>
+      <p style="text-align: right">cap</p>
+    </div>
+  </div>
+  <p class="note">A real run through the real gateway, shown slower than it happened. The provider is a pretend one.</p>
+</section>
+
+<section id="six"><svg width="1920" height="900"></svg></section>
+
+<section id="title" class="middle">
+  <img src="../frontend/public/favicon.svg" width="170" alt="" />
+  <h1>LLM Gateway</h1>
+  <p class="muted" style="font-size: 60px">built by Gokul</p>
+</section>
+
+<section id="page"></section>
+
+<section id="code">
+  <pre class="box">from openai import OpenAI
+
+client = OpenAI(
+<span class="swap"><span>    base_url="https://api.openai.com/v1",</span><span class="new" data-in="1.5">    base_url="https://gateway.example.com/v1",</span></span><span class="swap"><span>    api_key="YOUR OPENAI KEY",</span><span class="new" data-in="2.5">    api_key="YOUR GATEWAY KEY",</span></span>)
+answer = client.chat.completions.create(
+<span class="swap"><span>    model="gpt-6.2-sol",</span><span class="new" data-in="4.7">    model="openai/gpt-6.2-sol",</span></span>    messages=[{"role": "user", "content": "Hello"}],
+)</pre>
+</section>
+
+<section id="way">
+  <div id="steps">
+    <div class="box" data-n="1"><h2>Check</h2><p>The app's key, and the request.</p></div>
+    <div class="box" data-n="2"><h2>Reserve</h2><p>The most it can cost. No room: refused.</p></div>
+    <div class="box" data-n="3"><h2>Forward</h2><p>To the provider, with your own key.</p></div>
+    <div class="box" data-n="4"><h2>Settle</h2><p>With the real cost.</p></div>
+  </div>
+  <p class="rule" data-in="3">spent + reserved + the most this call can cost ≤ cap</p>
+  <p class="muted" data-in="3" style="text-align: center; font-size: 40px">
+    One database statement checks and reserves.
+  </p>
+</section>
+
+<section id="backup">
+  <div id="tries"></div>
+  <p class="note">Calls 1 to 6 in the order they were sent. Both providers are pretend ones.</p>
+</section>
+
+<section id="numbers"><div id="rows"></div></section>
+
+<section id="link" class="middle">
+  <img src="../frontend/public/favicon.svg" width="130" alt="" />
+  <h1 style="font-size: 96px">LLM Gateway</h1>
+  <p style="font-size: 64px; font-weight: 600; color: var(--accent)">github.com/gokul-pv/llm-gateway</p>
+</section>
+
+<section id="todo" class="middle">
+  <div class="todo-box"><p class="big none">PLACEHOLDER</p><h2 id="what"></h2></div>
+</section>
+
+<div id="captions"></div>
+
+<script>
+  const one = (id) => document.getElementById(id);
+  const NOT_YET = "not measured yet";
+  const dollars = (nanos) => `$${(nanos / 1e9).toFixed(4)}`;
+  let moves = [];
+  let before = -1;
+
+  function add(parent, tag, text = "", kind = "") {
+    const made = document.createElement(tag);
+    made.textContent = text;
+    made.className = kind;
+    parent.append(made);
+    return made;
+  }
+
+  const fade = (element, from, to, seconds, length = 300) =>
+    element.animate([{ opacity: from }, { opacity: to }], {
+      delay: seconds * 1000,
+      duration: length,
+      fill: from ? "forwards" : "both",
+    });
+
+  const draw = {
+    cap({ results: { cap } }) {
+      if (!cap.calls) return (one("bill").textContent = NOT_YET);
+      const order = [...cap.calls].sort((a, b) => a.end_ms - b.end_ms);
+      for (const call of cap.calls) {
+        const good = call.status === 200;
+        const done = add(add(one("calls"), "div"), "span", call.status, good ? "answered" : "refused");
+        fade(done, 0, 1, 4.2 + (4 * order.indexOf(call)) / order.length);
+      }
+      one("answered").textContent = `${cap.answered} answered (200)`;
+      one("refused").textContent = `${cap.refused} refused (402)`;
+      for (const id of ["answered", "refused"]) fade(one(id).parentElement, 0, 1, 8.3);
+      one("bill").textContent = dollars(cap.bill_nanos);
+      one("limit").textContent = `Cap: $${cap.cap_nanos / 1e9}`;
+      const share = Math.min(1, cap.bill_nanos / cap.cap_nanos);
+      one("used").animate([{ transform: "scaleX(0)" }, { transform: `scaleX(${share})` }], {
+        delay: 9300, duration: 1200, easing: "ease-out", fill: "both",
+      });
+    },
+
+    six() {
+      const lines = one("six").querySelector("svg");
+      const line = (x1, y1, x2, y2, kind = "") => {
+        const made = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        for (const [name, value] of Object.entries({ x1, y1, x2, y2, class: kind }))
+          made.setAttribute(name, value);
+        lines.append(made);
+        return made;
+      };
+      const box = (text, kind, place) => {
+        const made = add(one("six"), "div", text, `box ${kind}`);
+        Object.assign(made.style, place);
+        return made;
+      };
+      ["OpenAI", "Gemini", "NVIDIA", "Groq", "OpenRouter", "W&B Inference"].forEach((name, i) => {
+        const y = 60 + i * 132;
+        const row = box("", "provider", { top: `${y}px` });
+        add(row, "b", name);
+        const key = add(row, "span", "", "chip");
+        key.style.cssText = "position: relative; width: 110px; height: 57px";
+        fade(add(key, "span", "key"), 1, 0, 4);
+        fade(add(key, "span", "cap", "chip ours"), 0, 1, 4.3);
+        add(row, "span", "bill", "chip");
+        fade(line(430, 450, 1240, y + 52), 1, 0, 4);
+        fade(line(1000, 450, 1240, y + 52), 0, 1, 4.3);
+      });
+      fade(line(430, 450, 660, 450, "ours"), 0, 1, 4.3);
+      box("Your apps", "", { left: "100px", top: "370px", width: "330px", height: "160px", fontSize: "48px", fontWeight: 600 });
+      const ours = box("", "", { left: "620px", top: "330px", width: "440px", height: "240px", borderColor: "var(--accent)" });
+      add(ours, "h2", "LLM Gateway");
+      add(ours, "p", "one address");
+      fade(ours, 0, 1, 4.3);
+    },
+
+    page({ shots, captions }) {
+      let start = 0;
+      const places = [];
+      captions.forEach(([, seconds], part) => {
+        const mine = shots.filter((shot) => shot.part === part);
+        const all = mine.reduce((sum, shot) => sum + shot.hold, 0);
+        for (const shot of mine) {
+          const image = add(one("page"), "img");
+          image.src = `out/page/${shot.file}`;
+          fade(image, 0, 1, start, 1);
+          places.push({ at: start, x: shot.x * 1920, y: shot.y * 900 });
+          start += (seconds * shot.hold) / all;
+        }
+      });
+      const pointer = add(one("page"), "div");
+      pointer.id = "pointer";
+      const place = ({ x, y }) => `translate(${x}px, ${y}px)`;
+      places.slice(1).forEach((to, i) => {
+        if (place(to) === place(places[i])) return;
+        pointer.animate([{ transform: place(places[i]) }, { transform: place(to) }], {
+          delay: to.at * 1000, duration: 250, easing: "ease-in-out", fill: i ? "forwards" : "both",
+        });
+      });
+      pointer.style.transform = place(places[0]);
+    },
+
+    way({ captions }) {
+      let start = 0;
+      [...one("steps").children].forEach((step, i) => {
+        const light = add(step, "div", "", "light");
+        fade(light, 0, 1, start);
+        start += captions[i][1];
+        if (i < 3) fade(light, 1, 0, start);
+      });
+    },
+
+    backup({ results: { backup } }) {
+      const all = one("tries");
+      if (!backup.calls) return add(all, "h2", NOT_YET);
+      for (const [by, name] of [["first", "First provider"], ["backup", "Backup"]]) {
+        const label = add(all, "div");
+        add(label, "h2", name);
+        if (by === "first") fade(add(label, "p", "switched off", "off"), 0, 1, 3.5);
+        backup.calls.forEach((call, i) => {
+          const place = add(all, "div", "", "empty");
+          if (call.by !== by) return;
+          const done = add(place, "div", `call ${i + 1}`, "try");
+          add(done, "span", `${Math.round(call.ms)} ms`);
+          fade(done, 0, 1, i < backup.off_after ? 0.4 + i * 0.8 : 4.4 + (i - backup.off_after) * 0.8);
+        });
+      }
+    },
+
+    numbers({ results: { cap, backup, added_ms } }) {
+      const rows = [
+        ["40 calls at once: the provider's bill", cap.calls && `${Math.round((100 * cap.bill_nanos) / cap.cap_nanos)}% of the cap`],
+        ["A provider is switched off: calls answered", backup.calls && `${backup.answered} of ${backup.sent}`],
+        ["Forwarding alone adds, at the median (on a laptop, without the database)", added_ms && `${added_ms} ms`],
+        ["The same on AWS", null],
+      ];
+      for (const [what, value] of rows) {
+        add(one("rows"), "p", what).style.fontSize = "44px";
+        add(one("rows"), "p", value || NOT_YET, value ? "big" : "big none");
+      }
+    },
+  };
+
+  async function show(data) {
+    const placeholder = !one(data.scene);
+    one(placeholder ? "todo" : data.scene).classList.add("now");
+    if (placeholder) one("what").textContent = data.captions[0][0].replace("PLACEHOLDER: ", "");
+    draw[data.scene]?.(data);
+    for (const element of document.querySelectorAll(".now [data-in]"))
+      fade(element, 0, 1, Number(element.dataset.in));
+    let start = 0;
+    for (const [text, seconds] of data.captions) {
+      const caption = add(one("captions"), "p", text, text.startsWith("PLACEHOLDER") ? "todo" : "");
+      if (start) fade(caption, 0, 1, start, 200);
+      start += seconds;
+    }
+    moves = document.getAnimations();
+    for (const move of moves) move.pause();
+    await document.fonts.ready;
+    await Promise.all([...document.images].map((image) => image.decode()));
+    if (!document.fonts.check('600 20px "Inter Variable"')) throw new Error("the fonts are missing");
+  }
+
+  /** Sets the clock. Says whether anything moved since the picture before. */
+  function seek(ms) {
+    let moved = before < 0;
+    for (const move of moves) {
+      const { delay, endTime } = move.effect.getComputedTiming();
+      if (ms > delay && before < endTime) moved = true;
+      move.currentTime = ms;
+    }
+    before = ms;
+    return moved;
+  }
+</script>
