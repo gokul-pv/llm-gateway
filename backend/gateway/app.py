@@ -15,9 +15,11 @@ from backend.gateway.errors import Refusal, mistake_answer, refusal_answer, rout
 from backend.gateway.forward import Completions
 from backend.gateway.ledger import Ledger
 from backend.gateway.models import models
+from backend.gateway.watch import NotWatching, Watcher
 from backend.shared.keys import private_key_from_text
 from backend.shared.service import health, log_no_addresses, open_pool
 from backend.shared.settings import GatewaySettings, load_settings
+from backend.shared.telemetry import open_telemetry
 
 
 @contextlib.asynccontextmanager
@@ -36,8 +38,13 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
         limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100),
         follow_redirects=False,
     )
-    async with open_pool(settings, "*") as app.state.pool, client as app.state.client:
-        app.state.ledger = Ledger(app.state.pool)
+    async with (
+        open_pool(settings, "*") as app.state.pool,
+        client as app.state.client,
+        open_telemetry(settings, "gateway", app.state.pool) as telemetry,
+    ):
+        app.state.watcher = Watcher(telemetry) if telemetry else NotWatching()
+        app.state.ledger = Ledger(app.state.pool, app.state.watcher.gave_up)
         giving_up = asyncio.create_task(app.state.ledger.give_up_forever())
         yield
         giving_up.cancel()
