@@ -1,0 +1,10 @@
+# HTTPS in front of both programs, for one server. See docs/guides/setup.md, "On a server".
+# Caddy gets the certificates by itself. It sends pieces of a stream on at once, and replaces a
+# caller's own X-Forwarded-For, so nobody can hide behind a false address.
+{$CONTROL_HOST} {
+	reverse_proxy 127.0.0.1:8001
+}
+
+{$GATEWAY_HOST} {
+	reverse_proxy 127.0.0.1:8002
+}

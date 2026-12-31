@@ -2,13 +2,11 @@
 
 One OpenAI-compatible address in front of several AI model providers, with encrypted provider keys and **spending caps that hold**.
 
-> **Status: just started.** The gateway makes complete calls with OpenAI's own library and
-> keeps them under a spending cap, unless the provider key is marked free. It speaks to
-> OpenAI-compatible providers and to Gemini, and records each call with its cost, but never the
-> text. Signing in with GitHub and managing keys work too. Gemini is tested with recorded answers
-> of the real one, the rest mostly with a pretend provider and a pretend GitHub. One person has signed in with the
-> real GitHub and made a first real call on their own computer. It is not ready to be used for real. A web page for keys, caps, models and costs is built and tested in a
-> real browser.
+> **Status: works on one computer, not yet on a server.** Sign-in with GitHub, keys, spending caps,
+> backups and the web page are built and tested. Gemini, Groq, NVIDIA, OpenRouter and W&B Inference are
+> tested with recorded real answers; OpenAI only with a pretend provider. One person has signed in with the
+> real GitHub and made a first real call. **Not proven yet:** our costs against a provider's real bill, a
+> server on the internet, and heavy load. Do not use it for real.
 
 ## The problem
 
@@ -36,7 +34,8 @@ uv sync
 uv run pytest
 ```
 
-More in the [setup guide](docs/guides/setup.md).
+Without PostgreSQL this skips about two thirds of the tests, also those of the spending cap. With
+PostgreSQL, Node 24 and pnpm installed, `make setup build test` runs them. `make` lists all commands. More in the [setup guide](docs/guides/setup.md).
 
 ## Documents
 
