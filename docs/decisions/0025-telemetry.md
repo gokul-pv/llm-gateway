@@ -24,7 +24,8 @@ show that without showing what customers ask, who they are, or a key?
 2. **The code that writes numbers and traces never gets** a request, a key, a name or an error. It gets fixed words:
    the step, the cause and the provider's name from our own list. The model is left out, because its name is the caller's text.
 3. **Causes:** `none`, `caller`, `cap`, `provider`, `gateway` (our mistake) and `database`. If our own code breaks in the
-   middle of a stream, the app is told that the provider stopped, but the cause is `gateway`. A stored key that does not open counts as `caller`.
+   middle of a stream, the app is told that the provider stopped, but the cause is `gateway`. A stored key
+   that does not open counts as `gateway` too: a new version with the wrong decryption key must be noticed.
 4. **The delay that the gateway adds** is the time until the answer, or the first piece of a stream, is ready, without the time in
    which we wait for a provider or for the caller's request. Only calls with an answer count. Refusals are quick and would hide slow calls.
 5. **Calls come first.** Traces wait in memory, at most 2048 steps, and a thread sends them. What does not fit is dropped.

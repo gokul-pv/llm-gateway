@@ -263,6 +263,20 @@ def test_more_causes(on):
         assert on.cause(before) == "provider"
 
 
+def test_a_stored_key_that_does_not_open_is_our_problem(on):
+    owner, other = on.world.customer(), on.world.customer()
+    query(
+        on.world.database,
+        "UPDATE provider_keys SET encrypted_key = "
+        "(SELECT encrypted_key FROM provider_keys WHERE id = $1) WHERE id = $2",
+        other.provider_key,
+        owner.provider_key,
+    )
+    before = on.numbers()
+    assert post(on.world, owner.gateway_key).status_code == 424
+    assert on.cause(before) == "gateway"
+
+
 def test_a_caller_who_leaves_a_stream(on):
     before = on.numbers()
     body = {"model": "openai/silent", "messages": HELLO, "stream": True}
