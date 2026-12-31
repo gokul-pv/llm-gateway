@@ -1,0 +1,57 @@
+# What both clusters share. values-kind.yaml and values-aws.yaml hold what differs.
+
+image:
+  repository: ghcr.io/gokul-pv/llm-gateway
+  tag: "" # required: the version, for people
+  digest: "" # sha256:... fixes the content. Required wherever the signature is checked
+
+# These Secrets must exist before the chart is installed. The chart never holds a secret value.
+#   llm-gateway-owner    LLM_GATEWAY_DATABASE_URL (owner of the tables), only for the migration
+#   llm-gateway-control  LLM_GATEWAY_DATABASE_URL and the five settings of the control API that
+#                        are not set below
+#   llm-gateway-gateway  LLM_GATEWAY_DATABASE_URL and LLM_GATEWAY_DECRYPTION_KEY
+
+appUser: llm_gateway_app # the programs' database user. It must exist and not own the tables
+
+gateway:
+  app: backend.gateway.app:app
+  copies: 4
+  mostCopies: 8
+  cpuPercent: 60 # above this the autoscaler adds a copy
+  stopSeconds: 600 # how long a copy that stops may finish its open streams
+  resources:
+    requests: { cpu: 250m, memory: 192Mi }
+    limits: { memory: 384Mi }
+  env: {} # more settings that are no secrets
+  egress: [] # more allowed targets, as rules of a NetworkPolicy
+
+control:
+  app: backend.control.app:app
+  publicUrl: "" # required, for example https://console.example.com
+  gatewayUrl: "" # required: the address that apps use
+  trustedProxies: "" # addresses whose X-Forwarded-For counts (uvicorn --forwarded-allow-ips)
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { memory: 384Mi }
+  env: {}
+  egress: []
+
+# Where Postgres is, as rules of a NetworkPolicy. Everything internal that is not named is closed.
+databaseEgress: []
+
+service:
+  type: ClusterIP
+  gatewayNodePort: null
+  controlNodePort: null
+
+# Only images that this repository's workflow signed may run in our namespace. Needs Kyverno.
+signedImages:
+  enabled: true
+  workflow: https://github.com/gokul-pv/llm-gateway/.github/workflows/release.yml@refs/heads/main
+  alsoAllowed: [] # exact image names without a signature. Only for a local test cluster
+
+# Prometheus, Grafana and Jaeger. The check of a new version reads Prometheus, so without it a new
+# version waits for a person after the first copy.
+monitoring:
+  enabled: false
+  namespace: monitoring
