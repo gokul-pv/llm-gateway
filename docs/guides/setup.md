@@ -131,22 +131,15 @@ Other places: `make dev CONTROL_ENV=... GATEWAY_ENV=...`. Only you should be abl
 
 ## On a server
 
-**Not tried yet on a real server.** On 2026-12-31 both programs ran behind a small HTTPS test proxy on a
-laptop: sign-in, streams, the address of the caller and a stop in the middle of a stream worked. The
-[Caddyfile](../../deploy/Caddyfile) itself has not run.
+Not built yet. The plan is AWS with Kubernetes, tasks 6.1 to 6.8 of the [milestones](../product/milestones.md).
+On 2026-12-31 both programs ran behind a small HTTPS test proxy on a laptop: sign-in, streams, the address of
+the caller and a stop in the middle of a stream worked. For the real setup this means:
 
-You need a server with ports 80 and 443 open, PostgreSQL, [Caddy](https://caddyserver.com/docs/install), and
-two names that point to the server, such as `llm.example.com` and `api.llm.example.com`.
-
-1. Do the steps above on the server. `LLM_GATEWAY_PUBLIC_URL` is `https://llm.example.com`, and
-   `LLM_GATEWAY_GATEWAY_URL` is `https://api.llm.example.com`.
-2. Make a second OAuth app at GitHub with the `https://` address, and use its id and secret.
-3. Start both programs with `make dev`. They listen only on the server itself, so only Caddy reaches them.
-4. Start Caddy: `CONTROL_HOST=llm.example.com GATEWAY_HOST=api.llm.example.com caddy run --config deploy/Caddyfile`
-5. From a phone without Wi-Fi, open `https://api.llm.example.com/health`. It must say `ok`.
-
-While the gateway restarts, running streams finish, but new calls get an error for that time. Nothing here
-starts the programs again after a crash or a restart of the server.
+- Something in front of the programs must do HTTPS. On AWS that is the load balancer. It needs a certificate,
+  and so a domain name. Outside `localhost` and `127.0.0.1` the control API accepts only `https://` addresses.
+- The control API must be told to trust the load balancer's address (`--forwarded-allow-ips`, see
+  [the account](#the-account)). Otherwise all people share one limit for sign-ins.
+- While a single gateway restarts, running streams finish, but new calls fail. Two copies avoid that.
 
 ## Sign in with GitHub
 
