@@ -5,12 +5,13 @@ setting was read differently in two places and left a route open, so we read set
 once, here. See docs/security/lessons-from-incidents.md, case 5.
 """
 
+import base64
 import re
 from collections.abc import Mapping
-from typing import Annotated
+from typing import Annotated, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 from backend.shared.keys import private_key_from_text, public_key_from_text
 
@@ -28,6 +29,8 @@ PUBLIC_URL = re.compile(
 )
 # No password can be in it, because the library may write the address into the log.
 TRACES_URL = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?")
+
+KMS_KEY = r"arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+"
 
 
 class Settings(BaseModel):
@@ -101,9 +104,15 @@ class ControlSettings(Settings):
 
 
 class GatewaySettings(Settings):
-    """Only the gateway has this one. The control API refuses to start with it."""
+    """Only the gateway has these. The control API refuses to start with one of them.
 
-    decryption_key: SecretStr
+    The key that opens provider keys comes in exactly one of two ways: as it is, or locked by a key
+    of AWS KMS. See backend/gateway/kms.py.
+    """
+
+    decryption_key: SecretStr | None = None
+    locked_decryption_key: str | None = None
+    kms_key: Annotated[str, Field(pattern=f"^{KMS_KEY}$")] | None = None
 
     @field_validator("decryption_key")
     @classmethod
@@ -113,6 +122,29 @@ class GatewaySettings(Settings):
         except ValueError:
             raise ValueError(MAKE_KEYS) from None
         return value
+
+    @field_validator("locked_decryption_key")
+    @classmethod
+    def is_base64(cls, value: str) -> str:
+        try:
+            locked = base64.b64decode(value, validate=True)
+        except ValueError:
+            raise ValueError("must be base64") from None
+        # The length of a key as it is. Somebody may have put it here by mistake.
+        if len(locked) <= 32:
+            raise ValueError("too short for a locked key")
+        return value
+
+    @model_validator(mode="after")
+    def one_way(self) -> Self:
+        plain = self.decryption_key is not None
+        locked = self.locked_decryption_key is not None
+        if plain == locked or locked != (self.kms_key is not None):
+            raise ValueError(
+                "needs either LLM_GATEWAY_DECRYPTION_KEY, or both "
+                "LLM_GATEWAY_LOCKED_DECRYPTION_KEY and LLM_GATEWAY_KMS_KEY"
+            )
+        return self
 
 
 def load_settings[S: Settings](environment: Mapping[str, str], kind: type[S]) -> S:

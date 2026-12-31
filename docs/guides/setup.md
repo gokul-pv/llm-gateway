@@ -112,6 +112,9 @@ LLM_GATEWAY_DECRYPTION_KEY="..." \
   uv run uvicorn backend.gateway.app:app --port 8002
 ```
 
+On AWS, `LLM_GATEWAY_LOCKED_DECRYPTION_KEY` and `LLM_GATEWAY_KMS_KEY` replace this setting: the half is then
+locked by AWS KMS ([why](../decisions/0026-kms-opens-the-key-once.md)). The gateway accepts exactly one of the two ways.
+
 Both programs answer `GET /health`: 200 when they reach
 the database, otherwise 503. To undo the last database change, use `downgrade -1`. This
 deletes the data in the tables it removes. Undoing change 0004 also deletes the cancelled gateway keys,
