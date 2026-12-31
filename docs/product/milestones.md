@@ -97,7 +97,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 5.2 | Load test of the full gateway | Platform | M | Under 10 ms added at p99, with encryption and database |
 | 5.3 | Find the breaking point | Platform | M | A written number: calls per second for one copy and for one key |
 | 5.4 | Break things on purpose | Platform | M | Every row of [failures](../architecture/failures.md) has a passing test |
-| 5.5 | Alerts and what to do about them | Platform | S | Each alert is set off once on purpose. **Built** ([guide](../guides/alerts.md)). @@ALERTS@@ |
+| 5.5 | Alerts and what to do about them | Platform | S | Each alert is set off once on purpose. **Built** ([guide](../guides/alerts.md)). All five went off on purpose: two on the test cluster, three with the same programs in Docker |
 
 ## M6. Kubernetes and AWS
 
