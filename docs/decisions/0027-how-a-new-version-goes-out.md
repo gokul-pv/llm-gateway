@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-31
 - **Decided by:** Human (project owner) chose the tools and the steps: one copy, a check, half, all. The agent chose the details
-- **Status:** Accepted. Built; tested on a cluster on the development server. The check with Prometheus needs the monitoring part
+- **Status:** Accepted. Built; tested on a cluster on the development server. `make cluster-update` tries a good and a bad version there while calls arrive
 
 ## Question
 

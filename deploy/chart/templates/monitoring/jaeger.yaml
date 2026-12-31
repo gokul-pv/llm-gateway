@@ -1,0 +1,49 @@
+{{- if .Values.monitoring.enabled }}
+{{- $config := .Files.Get "monitoring/jaeger.yaml" }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {{- include "monitoring-meta" (list . "jaeger") | nindent 2 }}
+data:
+  jaeger.yaml: | {{- $config | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata: {{- include "monitoring-meta" (list . "jaeger") | nindent 2 }}
+spec:
+  selector: { app.kubernetes.io/name: jaeger }
+  ports:
+    - { name: traces, port: 4318, targetPort: traces }
+    - { name: http, port: 16686, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{- include "monitoring-meta" (list . "jaeger") | nindent 2 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: jaeger } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: jaeger }
+      annotations: { checksum/config: {{ sha256sum $config }} }
+    spec:
+      automountServiceAccountToken: false
+      {{- include "monitoring-pod-security" 10001 | nindent 6 }}
+      containers:
+        - name: jaeger
+          image: {{ .Values.monitoring.images.jaeger }}
+          {{- include "monitoring-container-security" . | nindent 10 }}
+          args: [--config=/etc/jaeger/jaeger.yaml]
+          env: [{ name: GOMEMLIMIT, value: 200MiB }] # below the limit, so that it cleans up in time
+          ports:
+            - { name: traces, containerPort: 4318 }
+            - { name: http, containerPort: 16686 }
+            - { name: health, containerPort: 13133 }
+          readinessProbe: { httpGet: { path: /status, port: health } }
+          livenessProbe: { httpGet: { path: /status, port: health }, failureThreshold: 6 }
+          resources: {{- toYaml .Values.monitoring.resources.jaeger | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/jaeger, readOnly: true }
+      volumes:
+        - { name: config, configMap: { name: jaeger } }
+{{- end }}

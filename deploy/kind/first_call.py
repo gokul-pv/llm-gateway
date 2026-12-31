@@ -30,15 +30,19 @@ def sign_in() -> httpx2.Client:
     return person
 
 
-def main() -> None:
+def app_key(cap: int) -> tuple[httpx2.Client, str]:
     sign_in().post("/account/delete").raise_for_status()  # what an earlier run left
     person = sign_in()
-    key = {"provider": "openai", "key": "fake-key-of-ann", "free": False, "cap_nanos": CAP}
+    key = {"provider": "openai", "key": "fake-key-of-ann", "free": False, "cap_nanos": cap}
     person.post("/provider-keys", json=key).raise_for_status()
-    app = person.post("/gateway-keys", json={"name": "first call"}).raise_for_status().json()
-    print(f"stored a pretend provider key with a cap of ${CAP / 1e9:.2f}, and made an app key")
+    app = person.post("/gateway-keys", json={"name": "test"}).raise_for_status().json()
+    print(f"stored a pretend provider key with a cap of ${cap / 1e9:.2f}, and made an app key")
+    return person, app["key"]
 
-    client = openai.OpenAI(base_url=f"{GATEWAY}/v1", api_key=app["key"], max_retries=0)
+
+def main() -> None:
+    person, key = app_key(CAP)
+    client = openai.OpenAI(base_url=f"{GATEWAY}/v1", api_key=key, max_retries=0)
     question = {"role": "user", "content": "Say hello"}
     pieces = 0
     print("streamed answer: ", end="")

@@ -33,7 +33,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 1.4 | Encrypt provider keys with a key pair: the control API has only the half that encrypts | Security | L | **Built and tested** ([decision 12](../decisions/0012-key-pair.md)): the standard's own test values pass, a key moved to another owner does not decrypt, and the control API does not start if it is given the half that decrypts |
 | 1.5 | Gateway keys: one per app, with a name; shown once and stored as a hash | Backend | S | **Built and tested** ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)): the key is not in a database dump. A cancelled key stops working at once, but its row and name stay. Its past costs stay too (3.8) |
 | 1.6 | Login needed on every route by default | Security | S | **Built and tested:** a test finds all routes itself, calls them without a login, and fails if a new one is public |
-| 1.7 | Planted-key search | Security | S | A fake key goes through every route, including errors; a search of logs, traces and a database dump finds nothing. **Built and tested** for the answers, log and database of both programs. There are no traces yet |
+| 1.7 | Planted-key search | Security | S | A fake key goes through every route, including errors; a search of logs, traces and a database dump finds nothing. **Built and tested** for the answers, log, database, numbers and traces of both programs |
 | 1.8 | Two customers kept apart | Security | M | **Built and tested** for the control API: for every route, customer A gets "not found" for B's data. The test finds the routes itself and fails for one that nobody described. Each later route must be added to it |
 | 1.9 | Audit log: who added, changed or removed a key, cap or backup list | Security | M | **Built and tested** for gateway keys, provider keys and caps ([decision 14](../decisions/0014-gateway-keys-and-audit-log.md)): each change adds exactly one entry, or fails together with it. The app has its own database user, and Postgres refuses when it tries to change or delete an entry. No entry contains a key. Backups and own prices are in it too. Neither program starts with a user who could change the log |
 | 1.10 | Limits, because strangers can sign up: size and time of a request, open calls per gateway key, stored keys per user, login attempts | Security | S | One test per limit: just below passes, just above gets a clear error. **Built and tested** ([details](../decisions/0021-accounts.md)). Open calls count for each customer, and one limit for changes covers all stored things |
@@ -93,11 +93,11 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
-| 5.1 | Traces, metrics and logs with OpenTelemetry | Platform | M | One call can be followed from start to end, without its text |
+| 5.1 | Traces, metrics and logs with OpenTelemetry | Platform | M | One call can be followed from start to end, without its text. **Traces and numbers are built and tested** ([decision 25](../decisions/0025-telemetry.md)); logs stay as they are |
 | 5.2 | Load test of the full gateway | Platform | M | Under 10 ms added at p99, with encryption and database |
 | 5.3 | Find the breaking point | Platform | M | A written number: calls per second for one copy and for one key |
 | 5.4 | Break things on purpose | Platform | M | Every row of [failures](../architecture/failures.md) has a passing test |
-| 5.5 | Alerts and what to do about them | Platform | S | Each alert is set off once on purpose |
+| 5.5 | Alerts and what to do about them | Platform | S | Each alert is set off once on purpose. **Built** ([guide](../guides/alerts.md)). All five went off on purpose: two on the test cluster, three with the same programs in Docker |
 
 ## M6. Kubernetes and AWS
 
@@ -112,7 +112,7 @@ little memory. The load tests of M5 run there too.
 | 6.2 | Helm chart on a cluster on the development server | Platform | M | One command from an empty cluster to a first call. **Built and tested**: `make cluster` ([guide](../guides/cluster.md)) |
 | 6.3 | Network rules | Security | S | From inside the gateway, an internal address cannot be reached. **Built and tested** on the test cluster: `make cluster-check` |
 | 6.4 | AWS with Terraform | Platform | L | Created and removed again with one command each; cost written down |
-| 6.5 | Update and go back without downtime | Platform | M | Neither breaks a call during a load test, including long streams |
+| 6.5 | Update and go back without downtime | Platform | M | Neither breaks a call during a load test, including long streams. **Built, and tested with few calls**: `make cluster-update`. The load test is open |
 | 6.6 | Restore a backup | Platform | S | Restored on a new database; time written down |
 | 6.7 | Signed releases without stored tokens | Security | M | An image that is not signed is refused. **Built and tested** on the test cluster. Our own signature exists only after the first merge |
 | 6.8 | Practise a leaked key | Security | S | Time from alarm to cancelled key is written down |
