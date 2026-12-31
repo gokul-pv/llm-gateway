@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs the tools for containers, Kubernetes and AWS on the development server, never on a laptop.
 #
-#   ./deploy/tools.sh
+#   ./deploy/tools.sh                 everything
+#   ./deploy/tools.sh kind kubectl    only these
 #
 # Needs no admin rights. Run it again after the server slept: it brings back only what is missing.
 # Programs go to ~/.local/share/llm-gateway-tools, with links in ~/.local/bin.
@@ -9,6 +10,7 @@
 # A new version: choose one that is at least 7 days old, and copy its checksum from the
 # publisher's own list. Each checksum here was compared with that list on 2026-12-31.
 set -euo pipefail
+ONLY=("$@")
 
 KIND=0.33.0
 KUBECTL=1.37.4 # at most one minor version away from the cluster
@@ -34,11 +36,17 @@ fail() {
   exit 1
 }
 
+# wanted NAME: true if the caller named no tools, or this one
+wanted() {
+  [[ ${#ONLY[@]} -eq 0 || " ${ONLY[*]} " == *" $1 "* ]]
+}
+
 # install_tool NAME VERSION CHECKSUM ADDRESS PROGRAM
 # PROGRAM is the path of the program inside the archive. Empty: the download is the program.
 install_tool() {
   local name=$1 version=$2 checksum=$3 address=$4 program=$5
   local folder="$STORE/$name-$version" new file sum=sha256sum
+  wanted "$name" || return 0
 
   if [[ ! -d $folder ]]; then
     echo "$name $version: downloading"
@@ -107,11 +115,13 @@ install_tool pnpm "$PNPM" \
 install_tool ffmpeg "$FFMPEG" 1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173 \
   "https://github.com/BtbN/FFmpeg-Builds/releases/download/$FFMPEG_BUILD/ffmpeg-$FFMPEG-linux64-gpl-9.1.tar.xz" \
   "ffmpeg-$FFMPEG-linux64-gpl-9.1/bin/ffmpeg"
-start_postgres
-
-echo "All tools are ready. Postgres for the tests:"
-echo "  POSTGRES_SERVER=postgresql://postgres@127.0.0.1:$POSTGRES_PORT/postgres make test"
-if [[ $(command -v kind) != "$BIN/kind" ]]; then
+echo "The tools are ready"
+if wanted postgres; then
+  start_postgres
+  echo "Postgres for the tests:"
+  echo "  POSTGRES_SERVER=postgresql://postgres@127.0.0.1:$POSTGRES_PORT/postgres make test"
+fi
+if [[ ":$PATH:" != *":$BIN:"* ]]; then
   echo "Put the tools on your PATH first:"
   echo "  export PATH=\"\$HOME/.local/bin:\$PATH\""
 fi
