@@ -11,8 +11,8 @@ export REQUIRE_POSTGRES = 1
 endif
 
 # Settings of the two programs, outside the repository. Each refuses the other's secret, so two files.
-CONTROL_ENV ?= $(HOME)/.config/llm-gateway/control.env
-GATEWAY_ENV ?= $(HOME)/.config/llm-gateway/gateway.env
+CONTROL_ENV ?= $(HOME)/.config/llm-gateway/control.settings
+GATEWAY_ENV ?= $(HOME)/.config/llm-gateway/gateway.settings
 # The database user of the programs. It must not own the tables.
 APP_USER ?= llm_gateway_app
 

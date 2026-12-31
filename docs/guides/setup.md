@@ -124,8 +124,8 @@ keys, but forgets which keys were marked free. After change 0016, everybody has 
 with your own address in `LLM_GATEWAY_DATABASE_URL`. `make dev` runs both programs. It reads their settings
 from two files outside the repository, one line `NAME=value` for each setting:
 
-- `~/.config/llm-gateway/control.env`: the database address and the five settings of the control API
-- `~/.config/llm-gateway/gateway.env`: the database address and `LLM_GATEWAY_DECRYPTION_KEY`
+- `~/.config/llm-gateway/control.settings`: the database address and the five settings of the control API
+- `~/.config/llm-gateway/gateway.settings`: the database address and `LLM_GATEWAY_DECRYPTION_KEY`
 
 Other places: `make dev CONTROL_ENV=... GATEWAY_ENV=...`. Only you should be able to read them (`chmod 600`).
 
