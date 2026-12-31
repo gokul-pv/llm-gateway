@@ -1,0 +1,37 @@
+# Runs before the programs of a new version start, while those of the old one still work. So a change
+# may only add things, see CONTRIBUTING.md. If it fails, Helm stops and the old version stays.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels: {{- include "labels" (list . "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: {{- include "labels" (list . "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "pod-security" . | nindent 6 }}
+      # The image has no shell, so each command is a container, and they run one after the other.
+      {{- $all := . }}
+      {{- $steps := list (list "upgrade" "head") (list "prices" "load") (list "user" .Values.appUser) (list "rights" .Values.appUser) }}
+      {{- range $at, $step := $steps }}
+      {{- if eq $at 0 }}
+      initContainers:
+      {{- else if eq $at 3 }}
+      containers:
+      {{- end }}
+        - name: {{ first $step }}
+          {{- include "container-security" $all | nindent 10 }}
+          args: [backend.migrations.run, {{ first $step }}, {{ last $step }}]
+          envFrom:
+            - secretRef: { name: llm-gateway-owner }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+      {{- end }}

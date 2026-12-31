@@ -5,7 +5,7 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8. Step 9 in part, see below.
+steps 3 and 5, step 7 with the network rule on a test cluster, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8. Step 9 in part, see below.
 
 ## Step by step
 
@@ -16,7 +16,7 @@ steps 3 and 5, step 7 without the network rule, the encryption of step 4, signin
 | 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
 | 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the key that opens them is not in the database | M1 |
 | 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
-| 6 | In the gateway's memory | Someone who breaks into the gateway | Each provider key is opened for one call and not kept. The key that opens them all is in memory the whole time; container without a shell, read-only and not root | M1, M6 |
+| 6 | In the gateway's memory | Someone who breaks into the gateway | Each provider key is opened for one call and not kept. The key that opens them all is in memory the whole time; container without a shell, read-only and not root (tested on the [test cluster](../guides/cluster.md)) | M1, M6 |
 | 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
 | 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; traces get only fixed words, never an error's text; planted-key search in CI | M1 |
 | 9 | After the user deletes it, or the whole account | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |

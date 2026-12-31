@@ -1,0 +1,42 @@
+# A test cluster on one machine, with pretend providers, a pretend GitHub and small limits. See
+# deploy/kind/. Never use this for real keys: the programs here send them to the pretend providers.
+
+image:
+  repository: docker.io/library/llm-gateway-pretend
+  tag: dev # deploy/kind/up.sh sets the real one
+
+gateway:
+  app: backend.tests.pretend_gateway:app
+  mostCopies: 5
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  env:
+    PRETEND_PROVIDER: http://provider.pretend:9000
+  egress: &pretend
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: pretend } } }]
+      ports: [{ port: 9000, protocol: TCP }]
+
+control:
+  app: backend.tests.pretend_control:app
+  publicUrl: http://127.0.0.1:8001
+  gatewayUrl: http://127.0.0.1:8002
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  env:
+    PRETEND_GITHUB: http://github.pretend:9000
+  egress: *pretend
+
+databaseEgress:
+  - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: postgres } } }]
+    ports: [{ port: 5432, protocol: TCP }]
+
+service:
+  type: NodePort
+  gatewayNodePort: 30002
+  controlNodePort: 30001
+
+# The image is built on this computer, so nobody signed it. Every other image still needs it.
+signedImages:
+  alsoAllowed: [docker.io/library/llm-gateway-pretend]

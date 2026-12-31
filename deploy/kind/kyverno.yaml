@@ -1,0 +1,6 @@
+# Only the part that checks new pods. One copy, because the test cluster has one machine.
+admissionController:
+  replicas: 1
+backgroundController: { enabled: false }
+cleanupController: { enabled: false }
+reportsController: { enabled: false }

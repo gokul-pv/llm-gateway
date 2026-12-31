@@ -57,6 +57,30 @@ jobs:
           PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH"
           make test-page
 
+  cluster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install the tools that we use on the server, in the same versions
+        run: |
+          ./deploy/tools.sh kind kubectl helm trivy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: make image scan
+      - name: From nothing to a first streamed answer
+        run: make cluster
+      - name: Network rules and unsigned images
+        run: make cluster-check
+      - name: What the cluster looked like
+        if: failure()
+        run: |
+          export KUBECONFIG="$HOME/.kube/kind-llm-gateway"
+          kubectl get pods --all-namespaces
+          kubectl get events --all-namespaces --sort-by .lastTimestamp | tail -50
+
   known-vulnerabilities:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

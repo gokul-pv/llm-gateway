@@ -145,7 +145,7 @@ Other places: `make dev CONTROL_ENV=... GATEWAY_ENV=...`. Only you should be abl
 
 ## On a server
 
-Not built yet. The plan is AWS with Kubernetes, tasks 6.1 to 6.8 of the [milestones](../product/milestones.md).
+A container and a Helm chart are built, and run on a [test cluster](cluster.md). AWS is planned, tasks 6.4 to 6.8 of the [milestones](../product/milestones.md).
 On 2026-12-31 both programs ran behind a small HTTPS test proxy on a laptop: sign-in, streams, the address of
 the caller and a stop in the middle of a stream worked. For the real setup this means:
 

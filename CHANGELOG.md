@@ -64,6 +64,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Rate limits that a provider does not send, such as those of Gemini, can be entered on that page. It compares them with the calls through the gateway.
 - A Makefile with the common commands, which CI calls too.
 - A picture of which key does what, traced through one call.
+- A small container image for both programs, and a Helm chart for any Kubernetes cluster. One command starts a test cluster with pretend providers.
+- Images are scanned and signed after each merge. The cluster refuses any other image.
 
 ### Changed
 

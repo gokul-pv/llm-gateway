@@ -127,6 +127,35 @@ def test_the_command_gives_the_rights(database_url, app_user):
     query(naming(as_user(database_url, app_user), "*"), ENTRY)
 
 
+def test_the_command_makes_the_user_once_and_changes_the_password(database_url, app_user):
+    fresh = f"{app_user}_2"
+    shown = "SELECT rolcanlogin, rolsuper, rolpassword FROM pg_authid WHERE rolname = $1"
+
+    def run(user: str, password: str) -> subprocess.CompletedProcess:
+        ours = f"postgresql://{user}:{password}@db.example.com/gateway"
+        addresses = {
+            "LLM_GATEWAY_DATABASE_URL": database_url,
+            "LLM_GATEWAY_APP_DATABASE_URL": ours,
+        }
+        command = [sys.executable, "-m", "backend.migrations.run", "user", fresh]
+        return subprocess.run(  # noqa: S603  our own program
+            command, cwd=ROOT, env=clean_env(**addresses), capture_output=True, text=True
+        )
+
+    try:
+        assert run(fresh, "planted%2Fone'").returncode == 0
+        first = query(database_url, shown, fresh)
+        assert first["rolcanlogin"] and not first["rolsuper"] and first["rolpassword"]
+        assert run(fresh, "planted-two").returncode == 0
+        assert query(database_url, shown, fresh)["rolpassword"] != first["rolpassword"]
+        # An address for somebody else is a mistake, and the message must not show the password.
+        wrong = run(app_user, "planted-three")
+        assert wrong.returncode and f"must name the user {fresh}" in wrong.stderr
+        assert "planted-three" not in wrong.stderr + wrong.stdout
+    finally:
+        on_postgres(database_url, f"DROP ROLE IF EXISTS {fresh}")
+
+
 @pytest.mark.parametrize(
     "right",
     [

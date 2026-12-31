@@ -1,0 +1,34 @@
+{{- if .Values.monitoring.enabled }}
+# Asks Prometheus whether the copies with the new version work. A fault sends the old version back
+# by itself. Too few calls to judge is neither good nor bad: then the update waits for a person.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: gateway-errors
+spec:
+  args: [{ name: revision }]
+  metrics:
+    - name: enough-calls
+      initialDelay: 100s
+      count: 1
+      successCondition: result[0] >= 20
+      failureCondition: result[0] < 0
+      provider:
+        prometheus:
+          address: http://prometheus.{{ .Values.monitoring.namespace }}:9090
+          query: sum(increase(llm_gateway_calls_total{revision="{{ "{{args.revision}}" }}"}[90s])) or vector(0)
+    # "database" counts too: a new version with wrong SQL shows up there.
+    - name: errors
+      initialDelay: 40s
+      interval: 20s
+      count: 4
+      failureLimit: 0
+      successCondition: result[0] < 0.05
+      failureCondition: result[0] >= 0.05
+      provider:
+        prometheus:
+          address: http://prometheus.{{ .Values.monitoring.namespace }}:9090
+          query: |
+            (sum(increase(llm_gateway_calls_total{revision="{{ "{{args.revision}}" }}",cause=~"gateway|database"}[90s])) or vector(0))
+            / clamp_min(sum(increase(llm_gateway_calls_total{revision="{{ "{{args.revision}}" }}"}[90s])) or vector(0), 1)
+{{- end }}
