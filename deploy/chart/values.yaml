@@ -13,6 +13,10 @@ image:
 
 appUser: llm_gateway_app # the programs' database user. It must exist and not own the tables
 
+# How long a connection without a call stays open. Longer than the load balancer keeps it (310 s in
+# values-aws.yaml), or a call could be sent into a connection that is just closing.
+keepAliveSeconds: 320
+
 gateway:
   app: backend.gateway.app:app
   copies: 4
@@ -48,7 +52,7 @@ service:
 signedImages:
   enabled: true
   workflow: https://github.com/gokul-pv/llm-gateway/.github/workflows/release.yml@refs/heads/main
-  alsoAllowed: [] # exact image names without a signature. Only for a local test cluster
+  alsoAllowed: [] # images that need no signature, without version. Only for a local test cluster
 
 # Prometheus, Grafana and Jaeger. The check of a new version reads Prometheus, so without it a new
 # version waits for a person after the first copy.
