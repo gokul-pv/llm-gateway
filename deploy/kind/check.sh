@@ -25,8 +25,8 @@ from() { # from NAMESPACE TARGET ADDRESS PORT
 }
 
 node=$(kubectl get nodes --output jsonpath='{.items[0].status.addresses[0].address}')
-gateway=$(kubectl --namespace llm-gateway get pods --output name \
-  --selector app.kubernetes.io/component=gateway --field-selector status.phase=Running | head -1)
+gateway=$(kubectl --namespace llm-gateway get pods --output jsonpath='{.items[0].metadata.name}' \
+  --selector app.kubernetes.io/component=gateway --field-selector status.phase=Running)
 targets=(
   "169.254.169.254 80 the cloud's own address for passwords"
   "kubernetes.default 443 the Kubernetes API"
