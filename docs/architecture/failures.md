@@ -36,6 +36,7 @@ A refused call is annoying. An uncapped one can cost real money.
 | A provider key is removed, replaced or marked free while a call uses it | Finishes the call with the old key and charges it to the same budget | Nothing | Tested |
 | A key marked free becomes paid at the moment a call starts | Sends nothing. A free call that is already running stays free | 409 `provider_key_changed`; the library tries again | Tested |
 | A model has no known price | Refuses it on a paid key, until the user enters a price | An error naming the provider | Tested |
+| Nobody takes the traces, or the port for numbers is taken | Drops what does not fit in memory, or goes on without numbers | Nothing | Tested |
 | A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
 
 ## Two details that are easy to miss

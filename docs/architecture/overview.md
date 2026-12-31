@@ -163,6 +163,7 @@ We use the common Python choice for each job, and write our own only where a tes
 | Database | `asyncpg` with plain SQL. The cap depends on one exact statement, so we want to see it |
 | Database changes | Alembic |
 | Encryption | `cryptography` |
+| Numbers and traces, off by default | `prometheus-client` and OpenTelemetry, by hand in [`watch.py`](../../backend/gateway/watch.py) and not automatic ([decision 25](../decisions/0025-telemetry.md)) |
 | Tests, format, types, packages | pytest, Ruff, mypy, uv |
 
 **Not used: `pydantic-settings`.** It accepted a misspelled setting name without a word
@@ -178,6 +179,8 @@ Pydantic do that.
 - **Registry:** `PROVIDERS` is the only list of providers. One entry holds the address and the differences, so
   another OpenAI-compatible provider is one entry, and the same tests run for it.
 - **Separate layers:** routes, rules and SQL stay apart (`forward.py`, `calls.py`, `ledger.py`).
+- **Null object:** `Watch` in [`watch.py`](../../backend/gateway/watch.py) does nothing, and stands in while telemetry
+  is off. So the code of a call never asks whether it is on.
 - **Reserve and settle:** as with a hotel deposit, hold first and charge the real amount later.
 
 We avoid factories, base classes, plug-in systems and message queues until something needs them.
