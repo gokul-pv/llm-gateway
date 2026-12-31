@@ -1,0 +1,146 @@
+# What each alert means and what to do: docs/guides/alerts.md
+#
+# Every question ends with "or vector(0)" where silence is no problem: without calls there are no
+# errors. If Prometheus itself does not answer, every alert shows an error. No message leaves Grafana,
+# because nobody has chosen yet where to send one. GATEWAY_COPIES is filled in by the chart.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: gateway
+    folder: LLM gateway
+    interval: 30s
+    rules:
+      - uid: gateway-errors
+        title: The gateway itself fails calls
+        condition: limit
+        for: 5m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: More than 5% of the calls fail because of the gateway or its database.
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: |
+                sum(rate(llm_gateway_calls_total{cause=~"gateway|database"}[2m]))
+                / (sum(rate(llm_gateway_calls_total[2m])) > 0)
+                or vector(0)
+          - refId: limit
+            datasourceUid: __expr__
+            model:
+              refId: limit
+              type: threshold
+              expression: value
+              conditions: [{ evaluator: { type: gt, params: [0.05] } }]
+      - uid: added-delay
+        title: The gateway makes calls slow
+        condition: limit
+        for: 10m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: For one call in a hundred, the gateway adds more than 10 milliseconds.
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              # Without calls the first part is "not a number", which ">= 0" removes.
+              expr: |
+                histogram_quantile(0.99,
+                  sum by (le) (rate(llm_gateway_added_delay_seconds_bucket[5m]))) >= 0
+                or vector(0)
+          - refId: limit
+            datasourceUid: __expr__
+            model:
+              refId: limit
+              type: threshold
+              expression: value
+              conditions: [{ evaluator: { type: gt, params: [0.01] } }]
+      - uid: database-gone
+        title: The database does not answer
+        condition: limit
+        for: 1m
+        noDataState: OK # no copy is there to ask it, and the next alert says so
+        execErrState: Error
+        annotations:
+          summary: At least one copy of a program cannot reach the database. The gateway refuses its calls.
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              expr: count(llm_gateway_database_up == 0) or vector(0)
+          - refId: limit
+            datasourceUid: __expr__
+            model:
+              refId: limit
+              type: threshold
+              expression: value
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: copy-gone
+        title: A copy of the gateway is gone
+        condition: limit
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: Fewer copies of the gateway answer than there should be.
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              # Copies that Kubernetes lists and that do not answer, and those missing from the
+              # smallest number. The autoscaler never goes below it, and a new version adds its
+              # first copy before an old one goes.
+              expr: |
+                (count(up{component="gateway"} == 0) or vector(0))
+                + clamp_min(GATEWAY_COPIES - (count(up{component="gateway"}) or vector(0)), 0)
+          - refId: limit
+            datasourceUid: __expr__
+            model:
+              refId: limit
+              type: threshold
+              expression: value
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: charged-in-full
+        title: A call never finished and was charged in full
+        condition: limit
+        for: 0s
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: In the last 15 minutes, a call was charged the most it could cost, because its end is unknown.
+        data:
+          - refId: value
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: value
+              instant: true
+              # A copy looks for such calls as soon as it starts, before anybody reads its numbers.
+              # So for a copy younger than 15 minutes the number itself counts, not its growth.
+              expr: |
+                sum(
+                  (increase(llm_gateway_charged_in_full_total[15m])
+                    and llm_gateway_charged_in_full_total offset 15m)
+                  or last_over_time(llm_gateway_charged_in_full_total[15m])
+                ) or vector(0)
+          - refId: limit
+            datasourceUid: __expr__
+            model:
+              refId: limit
+              type: threshold
+              expression: value
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
