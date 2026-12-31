@@ -552,6 +552,8 @@ def test_the_form_sends_the_provider_that_it_shows(somebody, site):
 
 def test_a_login_that_ended_leads_to_the_start(somebody, site):
     person = somebody("ann")
+    # Otherwise a request of the first page can find out first, and the menu is gone.
+    person.page.wait_for_load_state("networkidle")
     site.one("DELETE FROM sessions")
     person.open_menu("Account")
     expect(person.page.get_by_role("link", name="Continue with GitHub")).to_be_visible()
