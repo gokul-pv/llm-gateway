@@ -8,6 +8,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from backend.control.sessions import SESSION, database, hash_token, read_cookie, remove_cookie
+from backend.gateway.ledger import STOP_NEW_CALLS, WAIT_FOR_SETTLING
 
 router = APIRouter()
 TRIES = 3
@@ -50,15 +51,19 @@ async def delete(request: Request) -> Response:
     A call that is running goes to its end, but nobody writes down its cost any more.
     """
     session = hash_token(read_cookie(request, SESSION))
+    workspace = request.state.login.workspace
     # Much longer than usual, because there can be millions of calls.
     async with database(request, seconds=60) as connection:
         for attempt in range(1, TRIES + 1):
             try:
                 async with connection.transaction():
+                    await connection.execute(STOP_NEW_CALLS, workspace)
+                    await connection.execute(WAIT_FOR_SETTLING, workspace)
                     deleted = await connection.fetchval("SELECT delete_account($1)", session)
                 break
             except asyncpg.DeadlockDetectedError:
-                # A running call has a row that we need, and needs one that we have.
+                # The same user changes a key at this moment: that has a row that we need, and needs
+                # one that we have. Calls cannot do this, see STOP_NEW_CALLS.
                 if attempt == TRIES:
                     raise
         if not deleted:  # the session ended in the meantime. This also takes back the trace.
