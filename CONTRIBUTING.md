@@ -45,6 +45,9 @@ Pull requests 1 to 12 have none. No person has read every line.
   decides. A normal update waits until the version is 7 days old, and needs green checks. A security
   fix may come earlier, after reading its release notes.
 - Write in simple English. Explain a technical term the first time you use it.
+- **A database change may only add things**, such as a table or a column that may be empty. While a new version
+  goes out, the old one still runs on the changed database, and it must also work after going back. To remove or
+  rename something, first release a version that no longer uses it, and take it away in a later one.
 - Record changes that users notice in [CHANGELOG.md](CHANGELOG.md).
 
 Versions follow [Semantic Versioning](https://semver.org).

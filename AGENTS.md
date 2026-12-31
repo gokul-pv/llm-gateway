@@ -3,7 +3,7 @@
 An LLM gateway: many providers behind one OpenAI-compatible endpoint, with spending caps
 that hold. The product is in `backend/`: complete calls to OpenAI-compatible providers and to Gemini,
 sign-in with GitHub, and an API to manage keys. Each call is recorded with its cost, never its text. A
-key marked free has no cap. Every provider except OpenAI is tested with recorded real answers. `frontend/` is the web page, which the control API serves. `experiments/` holds the tests behind the design, not product code.
+key marked free has no cap. Every provider except OpenAI is tested with recorded real answers. `frontend/` is the web page, which the control API serves. `deploy/` holds the container, the Helm chart and a test cluster. `experiments/` holds the tests behind the design, not product code.
 
 ## Read first
 
@@ -19,6 +19,7 @@ make            # lists all commands; CI calls the same ones
 make setup check
 make test       # in a sandbox: POSTGRES_SERVER=... make test, never without it
 make test-page  # builds the page; needs a browser, see docs/guides/setup.md
+make cluster    # only on the development server, see docs/guides/cluster.md
 uv run python -m experiments.delay.run   # about 2 minutes; run nothing else meanwhile
 uv run python -m experiments.cap.speed   # about 1 minute; run nothing else meanwhile
 ```

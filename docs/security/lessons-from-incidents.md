@@ -149,7 +149,7 @@ if not KEY_SHAPE.fullmatch(key):
 return ADDRESSES[provider], key  # our own fixed list
 ```
 
-In Kubernetes, a network rule will also limit outgoing traffic. *Planned, M6.*
+In Kubernetes, a network rule also limits outgoing traffic. *Tested on a test cluster.*
 
 ---
 
