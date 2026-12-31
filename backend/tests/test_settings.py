@@ -48,6 +48,35 @@ def test_a_wrong_setting_is_refused_without_showing_its_value(environment):
     assert "planted-password" not in "".join(traceback.format_exception(problem.value))
 
 
+def test_telemetry_is_off_unless_it_is_set():
+    settings = load_settings(GOOD, Settings)
+    assert (settings.metrics_port, settings.traces_url) == (None, None)
+    more = {"METRICS_PORT": "9464", "TRACES_URL": "http://jaeger.monitoring:4318"}
+    settings = load_settings(GOOD | {f"LLM_GATEWAY_{k}": v for k, v in more.items()}, Settings)
+    assert (settings.metrics_port, settings.traces_url) == (9464, more["TRACES_URL"])
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("METRICS_PORT", ""),
+        ("METRICS_PORT", "0"),
+        ("METRICS_PORT", "65536"),
+        ("TRACES_URL", ""),
+        ("TRACES_URL", "jaeger:4318"),
+        ("TRACES_URL", "http://jaeger:4318/"),
+        ("TRACES_URL", "http://user:planted-password@jaeger:4318"),
+        ("TRACES_URL", "http://jaeger:4318/?key=planted-password"),
+        ("VERSION", ""),
+        ("VERSION", "1 planted-password"),
+    ],
+)
+def test_a_wrong_telemetry_setting_is_refused(name, value):
+    with pytest.raises(ValidationError) as problem:
+        load_settings(GOOD | {f"LLM_GATEWAY_{name}": value}, Settings)
+    assert "planted-password" not in "".join(traceback.format_exception(problem.value))
+
+
 def test_printing_settings_hides_the_password():
     assert "planted-password" not in repr(load_settings(GOOD, Settings))
 

@@ -5,7 +5,7 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8 without traces, which do not exist yet. Step 9 in part, see below.
+steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8. Step 9 in part, see below.
 
 ## Step by step
 
@@ -18,7 +18,7 @@ steps 3 and 5, step 7 without the network rule, the encryption of step 4, signin
 | 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
 | 6 | In the gateway's memory | Someone who breaks into the gateway | Each provider key is opened for one call and not kept. The key that opens them all is in memory the whole time; container without a shell, read-only and not root | M1, M6 |
 | 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
-| 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; planted-key search in CI | M1 |
+| 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; traces get only fixed words, never an error's text; planted-key search in CI | M1 |
 | 9 | After the user deletes it, or the whole account | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
 
 **The remaining weak point is step 6.** The gateway must hold the key to use it. Someone
@@ -58,6 +58,9 @@ to type a word first, but that does not stop a thief.
 **Step 8 so far:** a test puts a planted key into every field of every route of the control API, and
 searches the answers, its log and the database. Another one does the same with the gateway, and with every way in
 which a pretend provider repeats the stored key. It found that an answer which is not JSON went to the app unread.
+A third one receives real traces and reads the numbers: no text, key, name, id or address is in them
+([decision 25](../decisions/0025-telemetry.md)). The numbers have a port of their own without a password, so
+on a server only the network keeps strangers away. They show how many calls there are and how they end, for all customers together.
 
 **Step 9 so far:** removing a key empties it in the table at once. Postgres can keep the old, still encrypted
 value in its files until it cleans up, and backups keep it longer. Deleting the account removes everything

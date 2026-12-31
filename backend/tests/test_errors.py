@@ -13,6 +13,7 @@ from pydantic import SecretStr
 from backend.gateway import forward
 from backend.gateway.app import app
 from backend.gateway.ledger import App, Price, Rates
+from backend.gateway.watch import NotWatching
 from backend.tests.customer import PROVIDER_KEY
 from backend.tests.test_first_call import DOLLAR, HELLO, World, running
 from experiments.common.processes import new_database
@@ -168,6 +169,7 @@ def broken(*_: object, **__: object):
 
 async def test_a_mistake_in_the_gateway_itself(monkeypatch):
     monkeypatch.setattr(app.state, "pool", None, raising=False)
+    monkeypatch.setattr(app.state, "watcher", NotWatching(), raising=False)
     monkeypatch.setattr(forward, "find_app", broken)
     answer = await send_inside()
     assert answer.status_code == 500
@@ -194,7 +196,8 @@ async def test_a_mistake_after_the_reservation_is_charged_and_does_not_show_the_
         return uuid4(), SecretStr(PROVIDER_KEY), Price((Rates(DOLLAR, DOLLAR),))
 
     client = SimpleNamespace(send=broken, build_request=broken)
-    for name, value in {"pool": None, "ledger": PretendLedger(), "client": client}.items():
+    parts = {"pool": None, "ledger": PretendLedger(), "client": client, "watcher": NotWatching()}
+    for name, value in parts.items():
         monkeypatch.setattr(app.state, name, value, raising=False)
     monkeypatch.setattr(forward, "find_app", known)
     monkeypatch.setattr(forward, "find_route", route)

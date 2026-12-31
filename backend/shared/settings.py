@@ -27,6 +27,8 @@ PUBLIC_URL = re.compile(
     r"https://[a-z0-9][a-z0-9.-]*(:(?!443$)[0-9]{1,5})?"
     r"|http://(localhost|127\.0\.0\.1)(:(?!80$)[0-9]{1,5})?"
 )
+# No password can be in it, because the library may write the address into the log.
+TRACES_URL = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?")
 
 KMS_KEY = r"arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+"
 
@@ -36,6 +38,20 @@ class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     database_url: SecretStr
+    # Telemetry: numbers and traces about how the program runs. Off unless set, see telemetry.py.
+    metrics_port: Annotated[int, Field(ge=1, le=65535)] | None = None  # not the public port
+    traces_url: str | None = None
+    version: Annotated[str, Field(pattern=r"^[A-Za-z0-9._+-]{1,100}$")] = "unknown"
+
+    @field_validator("traces_url")
+    @classmethod
+    def is_plain_address(cls, value: str) -> str:
+        if not TRACES_URL.fullmatch(value):
+            raise ValueError(
+                "must look like http://jaeger.monitoring:4318: no password, no path and no slash "
+                "at the end"
+            )
+        return value
 
     @field_validator("database_url")
     @classmethod
