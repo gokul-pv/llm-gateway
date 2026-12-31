@@ -30,6 +30,7 @@ called an ADR (architecture decision record).
 | [22](0022-the-web-page.md) | The web page: served by the control API, with a strict policy | Agent (Claude); the owner chose the calm style | Accepted; built and tested in a real browser, pretend services |
 | [23](0023-the-look-of-the-page.md) | The look of the page: a neutral console, where colour means something | Human (project owner) chose the direction; the agent chose the details | Accepted; built and tested |
 | [24](0024-name-photo-and-theme.md) | Show who is signed in, and let people choose light or dark | Human (project owner); the agent chose the details | Accepted; built and tested with a pretend GitHub; the real one works |
+| [25](0025-telemetry.md) | Numbers and traces that say nothing about a customer | Agent (Claude) | Accepted; built and tested |
 | [27](0027-how-a-new-version-goes-out.md) | How a new version goes out, and what may run | Human (project owner) chose the tools and the steps; the agent chose the details | Accepted; built, tested on the test cluster |
 
 ## Add one

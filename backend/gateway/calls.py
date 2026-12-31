@@ -15,6 +15,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, ValidationError, WrapValidator
 
 from backend.gateway.ledger import NOT_SAID, App, Ledger, Limits, Price, Result
+from backend.gateway.watch import Watch
 
 NANOS = 10**9  # in one dollar
 CALLER_LEFT = 499  # not an official status, but nginx also uses it for this
@@ -70,6 +71,7 @@ class Call:
     ledger: Ledger
     app: App
     began: float
+    watch: Watch
     backup_of: UUID | None = None  # the first try, if this is the second one
     provider: str | None = None
     model: str | None = None
@@ -99,6 +101,7 @@ class Call:
     async def settle(self, status: int, usage: Usage | None, not_billed: bool = False) -> None:
         """Without a count of tokens, the whole reservation is charged. A free call reserved 0."""
         assert self.id  # noqa: S101  for the type checker
+        self.watch.step("settle")
         cost = 0 if not_billed else None
         if usage and self.price:
             input = usage.prompt_tokens_details or InputDetails()
@@ -129,6 +132,7 @@ class Call:
     async def refused(self, status: int) -> None:
         """Nothing was sent, so there is no cost. A call that was sent has its record already."""
         if not self.id:
+            self.watch.step("record")
             delay = self.ms(time.monotonic())
             model = self.model if self.price else None  # at the cap, so we have a price for it
             await self.ledger.refused(self.app, self.provider, model, status, delay)

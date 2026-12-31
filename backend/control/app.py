@@ -27,6 +27,7 @@ from backend.control.sessions import LoginNeeded
 from backend.shared.keys import public_key_from_text
 from backend.shared.service import health, log_no_addresses, open_pool
 from backend.shared.settings import ControlSettings, load_settings
+from backend.shared.telemetry import open_telemetry
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +43,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     log_no_addresses()
     # A redirect could carry our secret or GitHub's token elsewhere, so we never follow one.
     github = httpx2.AsyncClient(timeout=10, follow_redirects=False)
-    async with open_pool(app.state.settings) as app.state.pool, github as app.state.github:
+    async with (
+        open_pool(app.state.settings) as app.state.pool,
+        github as app.state.github,
+        open_telemetry(app.state.settings, "control", app.state.pool),
+    ):
         yield
 
 
@@ -64,6 +69,15 @@ app = FastAPI(
     openapi_url=None,  # nobody needs the built-in documentation pages
     exception_handlers={RequestValidationError: wrong_request, HTTPException: refusal},
     redirect_slashes=False,  # such a redirect uses the host name that the caller sent
+    # FastAPI has traces of its own, with addresses and the texts of errors, and an environment
+    # variable that sends them away. Ours are in backend/shared/telemetry.py.
+    telemetry={
+        "tracing": False,
+        "metrics": False,
+        "logs": False,
+        "operation_spans": False,
+        "auto_configure": False,
+    },
 )
 app.add_middleware(LoginNeeded)
 app.add_middleware(Page)  # added last, so it comes first

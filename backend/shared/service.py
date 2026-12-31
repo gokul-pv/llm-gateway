@@ -52,10 +52,16 @@ async def open_pool(settings: Settings, workspace: str = "") -> AsyncIterator[as
         yield pool
 
 
-async def health(request: Request) -> JSONResponse:
+async def database_answers(pool: asyncpg.Pool) -> bool:
     try:
         async with asyncio.timeout(2):
-            await request.app.state.pool.fetchval("SELECT 1")
+            await pool.fetchval("SELECT 1")
     except Exception:  # whatever went wrong, the answer is the same: not healthy
-        return JSONResponse({"status": "database unavailable"}, status_code=503)
-    return JSONResponse({"status": "ok"})
+        return False
+    return True
+
+
+async def health(request: Request) -> JSONResponse:
+    if await database_answers(request.app.state.pool):
+        return JSONResponse({"status": "ok"})
+    return JSONResponse({"status": "database unavailable"}, status_code=503)
