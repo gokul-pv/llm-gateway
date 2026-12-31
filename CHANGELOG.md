@@ -66,6 +66,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A picture of which key does what, traced through one call.
 - A small container image for both programs, and a Helm chart for any Kubernetes cluster. One command starts a test cluster with pretend providers.
 - Images are scanned and signed after each merge. The cluster refuses any other image.
+- Optional numbers for Prometheus and a trace for each call, off by default. They hold no text, key or name.
+- The chart can bring Prometheus, Grafana and Jaeger, with a dashboard and five alerts.
+- A new version of the gateway is checked by its own numbers, and a bad one goes away by itself.
 
 ### Changed
 

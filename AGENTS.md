@@ -19,7 +19,7 @@ make            # lists all commands; CI calls the same ones
 make setup check
 make test       # in a sandbox: POSTGRES_SERVER=... make test, never without it
 make test-page  # builds the page; needs a browser, see docs/guides/setup.md
-make cluster    # only on the development server, see docs/guides/cluster.md
+make cluster    # only on the development server, see docs/guides/cluster.md. What an alert means: docs/guides/alerts.md
 uv run python -m experiments.delay.run   # about 2 minutes; run nothing else meanwhile
 uv run python -m experiments.cap.speed   # about 1 minute; run nothing else meanwhile
 ```
