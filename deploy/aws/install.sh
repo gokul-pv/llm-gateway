@@ -31,9 +31,7 @@ for name in llm-gateway-owner llm-gateway-control llm-gateway-gateway; do
 done
 
 echo "== parts that every cluster needs"
-for name in argo-rollouts monitoring; do
-  kubectl create namespace "$name" --dry-run=client --output yaml | kubectl apply --filename -
-done
+kubectl create namespace argo-rollouts --dry-run=client --output yaml | kubectl apply --filename -
 fetch 8ba1b15e22b4d1a38b12893af295fa803a925ac456aac8dda97f7149fdddcffc \
   "https://github.com/argoproj/argo-rollouts/releases/download/v$ROLLOUTS/install.yaml"
 kubectl apply --server-side --namespace argo-rollouts --filename "$WORK/install.yaml" >/dev/null
