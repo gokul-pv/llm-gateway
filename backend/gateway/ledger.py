@@ -11,6 +11,7 @@ The same rules were tested in experiments/cap. Money is a whole number of nano-d
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import NamedTuple
 from uuid import UUID
@@ -197,8 +198,9 @@ def in_nanos(millionths: int) -> int:
 
 
 class Ledger:
-    def __init__(self, pool: asyncpg.Pool):
+    def __init__(self, pool: asyncpg.Pool, gave_up: Callable[[int], None] = lambda _: None):
         self.pool = pool
+        self.gave_up = gave_up  # hears how many calls were charged in full
         self.settling: set[asyncio.Task] = set()
 
     async def reserve(
@@ -239,6 +241,7 @@ class Ledger:
                     found = await self.pool.fetchval(GIVE_UP, limits.GIVE_UP_SECONDS)
                 if found:
                     log.warning("charged %s calls that nobody finished", found)
+                    self.gave_up(found)
             except Exception as problem:  # the next round tries again
                 log.error("could not look for unfinished calls: %s", type(problem).__name__)
             await asyncio.sleep(limits.LOOK_AGAIN_SECONDS)

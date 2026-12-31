@@ -36,6 +36,7 @@ from backend.gateway.ledger import DATABASE_LIMIT, App, Price, Rates
 from backend.gateway.provider_errors import is_the_providers_problem, provider_refusal
 from backend.gateway.providers import PROVIDERS
 from backend.gateway.request import ChatRequest, read_body, read_request
+from backend.gateway.watch import Cause, Watch
 from backend.shared.keys import hash_gateway_key, open_provider_key
 
 log = logging.getLogger(__name__)
@@ -161,12 +162,16 @@ class Completions:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         began = time.monotonic()
         request = Request(scope, receive)
+        with request.app.state.watcher.follow(began) as watch:
+            await self.complete(request, began, watch, send)
+
+    async def complete(self, request: Request, began: float, watch: Watch, send: Send) -> None:
         app = await find_app(request.app.state.pool, request)
-        call = Call(request.app.state.ledger, app, began)
+        call = Call(request.app.state.ledger, app, began, watch)
         self.open[app.workspace] += 1
         try:
             answer = await answer_to(request, call, self.open[app.workspace])
-            await answer(scope, receive, send)
+            await answer(request.scope, request.receive, send)
         finally:
             self.open[app.workspace] -= 1
             if not self.open[app.workspace]:
@@ -193,7 +198,9 @@ async def forward(request: Request, call: Call) -> Response:
     kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if kind != "application/json":
         raise Refusal(415, "unsupported_media_type", "Send JSON: Content-Type: application/json")
-    asked = read_request(await read_body(request))
+    with call.watch.waiting():  # for the caller
+        body = await read_body(request)
+    asked = read_request(body)
     try:
         return await attempt(request, call, asked, asked.model)
     except Refusal as refusal:
@@ -216,7 +223,8 @@ async def use_backup(
                 FIND_BACKUP, first.app.workspace, asked.model
             )
         if backup:
-            second = Call(first.ledger, first.app, first.began, backup_of=first.id)
+            first.watch.backup()
+            second = Call(first.ledger, first.app, first.began, first.watch, backup_of=first.id)
             return await attempt(request, second, asked, backup)
     except Refusal as problem:
         if backup:
@@ -236,6 +244,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
 
     # Outside needs_database: this can refuse the request itself.
     most_input = speaks.most_input(asked, body)
+    call.watch.step("reserve")
     async with needs_database():
         if price:
             most_cost = price.most(most_input, asked.max_output)
@@ -254,19 +263,22 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
     who = {"X-Gateway-Model": name}  # after a switch it is not the model that the app asked for
     read = None
     failed = False
+    call.watch.step("forward", provider)
     try:
-        answer = await state.client.send(
-            state.client.build_request("POST", url, content=body, headers=headers), stream=True
-        )
+        sent = state.client.build_request("POST", url, content=body, headers=headers)
+        with call.watch.waiting():
+            answer = await state.client.send(sent, stream=True)
         call.limits = read_limits(answer.headers)
         if answer.status_code == 200 and asked.stream:
-            events = await begin(answer, speaks.events(event_data(answer), model))
+            pieces = call.watch.pieces(event_data(answer))
+            events = await begin(answer, speaks.events(pieces, model))
             if events:
                 return Relay(answer, call, events, asked.show_usage, who)
             content, failed = b"", True
         else:
             try:
-                content = await answer.aread()
+                with call.watch.waiting():
+                    content = await answer.aread()
             finally:
                 await answer.aclose()
             if answer.status_code == 200:
@@ -301,6 +313,7 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
     await call.settle(status, read.usage if read else None, not_billed)
     if refusal:
         raise refusal
+    call.watch.ready()
     return Response(content, media_type="application/json", headers=who)
 
 
@@ -374,6 +387,7 @@ class Relay(StreamingResponse):
         self.usage: Usage | None = None
         self.finished = False
         self.status = CALLER_LEFT  # unless the stream comes to an end
+        self.cause: Cause = "caller"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         sending = asyncio.Lock()  # an event and the line of keep_alive take turns
@@ -398,6 +412,7 @@ class Relay(StreamingResponse):
                     else:
                         await send_in_time(KEEP_ALIVE)
 
+        self.call.watch.stream_began()
         quiet = asyncio.create_task(keep_alive())
         try:
             await super().__call__(scope, receive, send_in_time)
@@ -406,6 +421,7 @@ class Relay(StreamingResponse):
             log.warning("a caller stopped reading its stream")
         finally:
             quiet.cancel()
+            self.call.watch.stream_ended(self.cause)
             # A count from an unfinished stream can be too low, so we do not trust it.
             try:
                 await self.call.settle(self.status, self.usage if self.finished else None)
@@ -413,11 +429,13 @@ class Relay(StreamingResponse):
                 await self.answer.aclose()
 
     async def passed_on(self, events: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+        broke: Cause = "provider"
         try:
             async for data in events:
                 if data == b"[DONE]":
                     self.finished = True
                     self.status = 200
+                    self.cause = "none"
                 elif data:
                     piece = read_answer(data)
                     if piece.failed:
@@ -427,14 +445,18 @@ class Relay(StreamingResponse):
                         continue  # not a piece of an answer, and its text can contain the key
                     if piece.usage and not piece.choices and not self.show_usage:
                         continue  # the app did not ask for it and may not expect it
-                self.call.answered = self.call.answered or time.monotonic()
+                if not self.call.answered:
+                    self.call.answered = time.monotonic()
+                    self.call.watch.ready()
                 yield b"data: " + data + b"\n\n"
         except httpx2.HTTPError as problem:
             log.warning("a stream broke: %s", type(problem).__name__)
         except Exception as problem:
             log_without_text(problem)
+            broke = "gateway"
         if not self.finished:
             self.status = 502
+            self.cause = broke
             # No [DONE]: a cut answer must not look complete.
             message = "The provider stopped before the answer was complete."
             error = error_body("api_error", "provider_failed", message)
