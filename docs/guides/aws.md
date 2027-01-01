@@ -49,13 +49,15 @@ Once for an AWS account:
 
 For each test:
 
-1. Start the workflow **Deploy to AWS** and approve the job `create`. It asks for the commit on
+1. Start the workflow **Deploy to AWS**. It asks for the commit on
    `main` that you want, and for the digest (`sha256:...`) in the summary of that commit's **Release** run.
-   From now on it costs money. We expect about 30 minutes.
-2. The summary of the job shows two addresses. Enter them in the OAuth app.
-3. In CloudShell, run `./llm-gateway/deploy/aws/send-secrets.sh`. It asks for the client ID and the client secret.
-4. Approve the job `install`.
-5. **When you are done, start the workflow "Remove from AWS" and approve it.** It fails if something is left.
+   Approve the job `plan`. It creates nothing and writes a list of everything that it would create into the summary.
+2. Read the list, then approve the job `create`. It does exactly what the list says.
+   **From now on it costs money.** We expect about 30 minutes.
+3. The summary of the job shows two addresses. Enter them in the OAuth app.
+4. In CloudShell, run `./llm-gateway/deploy/aws/send-secrets.sh`. It asks for the client ID and the client secret.
+5. Approve the job `install`.
+6. **When you are done, start the workflow "Remove from AWS" and approve it.** It fails if something is left.
 
 If you forget the last step, the workflow **Still running on AWS?** fails every three hours, and GitHub sends an email about it. It
 only compares the last deployment with the last successful removal, so it also complains after a deployment that you did not
@@ -175,14 +177,15 @@ network, then once from another.
   Only an own domain can change that.
 - The connection to Postgres is encrypted, but the programs do not check the server's certificate (`sslmode=require`).
 - The door of the cluster's API is open to the internet, because GitHub's machines have changing addresses. It needs an AWS identity.
-- Terraform makes no file of plans for you to read before it starts. You approve the code on `main`.
+- The list of what will be created, and the number of the AWS account, can be read by everybody in the logs of this public repository.
+  Neither opens a door.
 
 ## If something goes wrong
 
 | What you see | Do this |
 |---|---|
 | `create` fails with `VcpuLimitExceeded` | Step 1 above |
-| `create` fails in the middle | Run it again, or run the removal. Both know what is there already |
+| `create` fails in the middle | Start the whole workflow again, because its list is used up, or run the removal. Both know what is there already |
 | "Your account must be verified" from CloudFront | A new account: ask AWS support to verify it |
 | The removal fails and lists something | Run it once more. If it stays, delete it by hand in the console: it can cost money |
 | A KMS key "pending deletion" after the removal | Nothing. AWS waits at least [7 days](https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html) |
