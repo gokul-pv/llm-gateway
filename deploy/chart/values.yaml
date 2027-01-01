@@ -9,7 +9,8 @@ image:
 #   llm-gateway-owner    LLM_GATEWAY_DATABASE_URL (owner of the tables), only for the migration
 #   llm-gateway-control  LLM_GATEWAY_DATABASE_URL and the five settings of the control API that
 #                        are not set below
-#   llm-gateway-gateway  LLM_GATEWAY_DATABASE_URL and LLM_GATEWAY_DECRYPTION_KEY
+#   llm-gateway-gateway  LLM_GATEWAY_DATABASE_URL and LLM_GATEWAY_DECRYPTION_KEY. On AWS the
+#                        locked key instead: LLM_GATEWAY_LOCKED_DECRYPTION_KEY, LLM_GATEWAY_KMS_KEY
 
 appUser: llm_gateway_app # the programs' database user. It must exist and not own the tables
 

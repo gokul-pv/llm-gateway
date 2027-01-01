@@ -111,7 +111,7 @@ little memory. The load tests of M5 run there too.
 | 6.1 | Small containers: not root, no shell | Platform | S | The scan finds no serious known problem. **Built and tested**; one serious problem in `libc6` has no repair yet |
 | 6.2 | Helm chart on a cluster on the development server | Platform | M | One command from an empty cluster to a first call. **Built and tested**: `make cluster` ([guide](../guides/cluster.md)) |
 | 6.3 | Network rules | Security | S | From inside the gateway, an internal address cannot be reached. **Built and tested** on the test cluster: `make cluster-check` |
-| 6.4 | AWS with Terraform | Platform | L | Created and removed again with one command each; cost written down |
+| 6.4 | AWS with Terraform | Platform | L | Created and removed again with one command each; cost written down. **Files written and tested with pretend programs, never run on AWS** ([guide](../guides/aws.md)). Check first there: the caller's address and the wait of 120 seconds |
 | 6.5 | Update and go back without downtime | Platform | M | Neither breaks a call during a load test, including long streams. **Built, and tested with few calls**: `make cluster-update`. The load test is open |
 | 6.6 | Restore a backup | Platform | S | Restored on a new database; time written down |
 | 6.7 | Signed releases without stored tokens | Security | M | An image that is not signed is refused. **Built and tested** on the test cluster. Our own signature exists only after the first merge |

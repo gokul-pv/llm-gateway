@@ -12,7 +12,7 @@ steps 3 and 5, step 7 with the network rule on a test cluster, the encryption of
 | # | Where the key is | Who could take it | What stops them | Built in |
 |---|---|---|---|---|
 | 1 | Typed into the web page | A malicious script on the page | Strict content security policy; no outside scripts; field is never filled again ([decision 22](../decisions/0022-the-web-page.md), built and tested in a browser) | M4 |
-| 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address | M1 |
+| 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address. On AWS, HTTPS ends at CloudFront, and [the rest of the way](../guides/aws.md#what-is-not-as-good-as-it-should-be) is inside AWS | M1 |
 | 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
 | 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the key that opens them is not in the database | M1 |
 | 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
@@ -52,7 +52,7 @@ A stolen GitHub token from us could not touch anyone's code. We drop the token r
 is signed in. They go with the account ([decision 24](../decisions/0024-name-photo-and-theme.md)). In the database they are not encrypted.
 
 **Sign-ins:** one address may finish ten in a minute, because each makes us ask GitHub once. An attacker with
-many addresses can do more. **Still open:** a stolen session can delete the account. The page asks the user
+many addresses can do more. A forged address in `X-Forwarded-For` does not help ([how](../guides/aws.md#who-the-caller-is), **tested**). **Still open:** a stolen session can delete the account. The page asks the user
 to type a word first, but that does not stop a thief.
 
 **Step 8 so far:** a test puts a planted key into every field of every route of the control API, and

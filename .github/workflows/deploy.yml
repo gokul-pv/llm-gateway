@@ -1,0 +1,75 @@
+name: Deploy to AWS
+
+# Costs money from the first minute until "Remove from AWS" has run. See docs/guides/aws.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The commit on main that the image was made from, all 40 characters
+        required: true
+      digest:
+        description: The image's digest, sha256:..., from the summary of that commit's Release run
+        required: true
+
+permissions: {}
+
+concurrency: aws # never together with a removal
+
+jobs:
+  create:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: aws # waits for the owner's approval
+    permissions: &permissions
+      contents: read
+      id-token: write # to prove to AWS which repository and environment this is
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &sign-in
+        name: Take the role at AWS. There is no stored password
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT }}:role/github-llm-gateway-deploy
+          aws-region: eu-central-1
+          role-duration-seconds: 7200
+      - &tools
+        name: Get the tools and Terraform's state
+        env:
+          BUCKET: llm-gateway-state-${{ vars.AWS_ACCOUNT }}
+        run: |
+          deploy/aws/tools.sh "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/terraform" -chdir=deploy/terraform init -input=false -backend-config="bucket=$BUCKET"
+      - name: Create everything
+        run: terraform -chdir=deploy/terraform apply -auto-approve -input=false
+      - name: Say what the owner does next
+        run: |
+          page=$(terraform -chdir=deploy/terraform output -raw console_url)
+          cat >> "$GITHUB_STEP_SUMMARY" <<END
+          **It costs money from now on.** Before you approve the job "install":
+
+          1. At <https://github.com/settings/developers>, set these two addresses in the OAuth app:
+             - Homepage URL: \`$page\`
+             - Authorization callback URL: \`$page/login/github/callback\`
+          2. In AWS CloudShell, region eu-central-1:
+             \`git clone --depth 1 https://github.com/$GITHUB_REPOSITORY && ./llm-gateway/deploy/aws/send-secrets.sh\`
+          END
+
+  install:
+    needs: create
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: aws # the second approval: the secrets are in the cluster
+    permissions: *permissions
+    steps:
+      - *checkout
+      - *sign-in
+      - *tools
+      - name: Install everything in the cluster
+        env: # never put an input straight into a command
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ inputs.digest }}
+        run: deploy/aws/install.sh "$VERSION" "$DIGEST"

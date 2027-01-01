@@ -69,6 +69,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Optional numbers for Prometheus and a trace for each call, off by default. They hold no text, key or name.
 - The chart can bring Prometheus, Grafana and Jaeger, with a dashboard and five alerts.
 - A new version of the gateway is checked by its own numbers, and a bad one goes away by itself.
+- The gateway can let AWS KMS open its decryption key at the start.
+- Files to run on AWS for some hours and to remove everything again: Terraform, scripts, workflows and a guide. Not run on AWS yet.
 
 ### Changed
 
