@@ -71,6 +71,12 @@ done
 expect refused "$(start try-signature "$UNSIGNED_IMAGE")" "with their name in the rule: an unsigned image"
 expect accepted "$(start try-signature "$THEIR_IMAGE")" "with their name in the rule: their signed image"
 
+echo "The chart without monitoring and without more settings, tried without starting anything"
+if output=$(helm template try deploy/chart --set image.tag=try,image.digest=sha256:try,monitoring.enabled=false \
+  --set control.publicUrl=https://try.example,control.gatewayUrl=https://try.example --show-only templates/gateway.yaml |
+  kubectl --namespace try-signature apply --server-side --dry-run=server --filename - 2>&1); then found=accepted; else found=$output; fi
+expect accepted "$found" "the gateway"
+
 echo "Inside the container"
 if kubectl --namespace llm-gateway exec "$gateway" -- sh -c true 2>/dev/null; then shell=yes; else shell=no; fi
 expect no "$shell" "a shell"
