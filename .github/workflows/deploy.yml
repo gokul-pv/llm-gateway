@@ -1,6 +1,6 @@
 name: Deploy to AWS
 
-# Costs money from the first minute until "Remove from AWS" has run. See docs/guides/aws.md.
+# Costs money from the job "create" until "Remove from AWS" has run. See docs/guides/aws.md.
 on:
   workflow_dispatch:
     inputs:
@@ -16,10 +16,10 @@ permissions: {}
 concurrency: aws # never together with a removal
 
 jobs:
-  create:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    environment: aws # waits for the owner's approval
+    timeout-minutes: 20
+    environment: aws # the first approval: only to look. It creates nothing
     permissions: &permissions
       contents: read
       id-token: write # to prove to AWS which repository and environment this is
@@ -43,8 +43,34 @@ jobs:
           deploy/aws/tools.sh "$RUNNER_TEMP/tools"
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/tools/terraform" -chdir=deploy/terraform init -input=false -backend-config="bucket=$BUCKET"
-      - name: Create everything
-        run: terraform -chdir=deploy/terraform apply -auto-approve -input=false
+      - name: List everything that "create" would do
+        env: &plan # in the steps, because only they know the variables of the environment
+          PLAN: s3://llm-gateway-state-${{ vars.AWS_ACCOUNT }}/plans/${{ github.run_id }}
+        run: |
+          terraform -chdir=deploy/terraform plan -input=false -out=plan
+          aws s3 cp --only-show-errors deploy/terraform/plan "$PLAN"
+          {
+            echo '**Nothing is created yet.** Read this list. If you approve the job "create", exactly this happens, and it costs money:'
+            echo '```'
+            terraform -chdir=deploy/terraform show -no-color plan | grep -E '^  # |^Plan: |^No changes'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  create:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: aws # the second approval: it costs money from here
+    permissions: *permissions
+    steps:
+      - *checkout
+      - *sign-in
+      - *tools
+      - name: Create exactly what the list said
+        env: *plan
+        run: |
+          aws s3 cp --only-show-errors "$PLAN" deploy/terraform/plan
+          terraform -chdir=deploy/terraform apply -input=false plan
       - name: Say what the owner does next
         run: |
           page=$(terraform -chdir=deploy/terraform output -raw console_url)
@@ -62,7 +88,7 @@ jobs:
     needs: create
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    environment: aws # the second approval: the secrets are in the cluster
+    environment: aws # the third approval: the secrets are in the cluster
     permissions: *permissions
     steps:
       - *checkout
