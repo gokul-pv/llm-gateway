@@ -146,6 +146,45 @@ The product asks the database four times for each paid call. 100 calls per secon
 between them would move into the database. With a database on another machine each query also needs a network
 trip, so this has to be measured again there (task M0.7).
 
+### The same in the finished product
+
+On the development server, with the product's own tables, rules for rows and ten connections (task M0.7):
+
+```bash
+POSTGRES_SERVER=... uv run python -m experiments.cap.reserve main >> FILE
+uv run python -m experiments.cap.compare FILES
+```
+
+Five rounds straight to a Postgres on the same machine, and three from a pod inside the test cluster, on 2027-01-01. The limit of
+[decision 4](../docs/decisions/0004-postgres-before-redis.md) is 5 ms at p99. Middle round, lowest and highest in brackets:
+
+| Reserving, in milliseconds | p50 | p95 | p99 | p99 in the cluster |
+|---|---|---|---|---|
+| 100 calls/s, 100 apps | 2.2 (2.0 to 2.3) | 3.3 (3.1 to 3.4) | 4.0 (3.4 to 4.2) | 4.5 (3.5 to 6.4) |
+| 100 calls/s, one app | 2.1 (2.0 to 2.1) | 3.2 (2.9 to 3.5) | 4.1 (3.5 to 7.6) | 4.4 (3.5 to 10.9) |
+| 200 calls/s, one app | 1.9 (1.9 to 2.1) | 3.1 (3.0 to 3.4) | 3.9 (3.7 to 5.9) | 4.6 (3.7 to 6.2) |
+| 400 calls/s, 100 apps | 1.9 (1.9 to 1.9) | 3.1 (3.0 to 3.3) | 4.2 (4.1 to 4.4) | 4.2 (3.9 to 11.9) |
+| 400 calls/s, **one app** | 4.8 (4.3 to 8.1) | 19 (16 to 81) | **34 (27 to 124)** | **224 (43 to 351)** |
+
+**The limit holds in the middle round up to 400 calls per second, if they belong to many apps, and up to 200 for one app.** Single rounds
+went over it. One key can do about 410 calls per second (401 to 416). Calls of one key wait for each other, and each waits twice for this disk, which needs about 1 ms.
+On the laptop it was 5,200; we did not look for the reason.
+
+**What does the repair of account deletions cost?** That repair (commit `9412656`, not merged) adds a lock to each reservation. Both versions took turns,
+with the same number of rounds. **Nothing that we can measure:**
+
+| p99 of reserving, in milliseconds | Without | With the repair |
+|---|---|---|
+| 100 calls/s, 100 apps | 4.0 (3.4 to 4.2) | 3.8 (3.7 to 4.1) |
+| 100 calls/s, one app | 4.1 (3.5 to 7.6) | 4.0 (3.7 to 4.2) |
+| 200 calls/s, one app | 3.9 (3.7 to 5.9) | 4.0 (3.8 to 4.7) |
+| 400 calls/s, 100 apps | 4.2 (4.1 to 4.4) | 3.9 (3.7 to 10.3) |
+| 400 calls/s, one app | 34 (27 to 124) | 31 (26 to 100) |
+| Most calls per second on one key | 410 (401 to 416) | 405 (401 to 415) |
+
+In the cluster, with three rounds each, the middle p99 with the repair was between 0.2 ms lower and 1.3 ms higher (up to 400 calls per second over many
+apps). The rounds of one version differ more than that among themselves. Raw data: `cap/reserve-*.jsonl`.
+
 ## 3. Compatibility
 
 **Question.** Can OpenAI's own library read Anthropic and Gemini streams after we translate them?
@@ -205,3 +244,98 @@ are the shortest requests. None of the three writes references in a schema out.
 answers can show it. Hidden text for JSON schemas in answers is not in the test, because servers add it
 outside the template. If a real count is higher than our limit, the call still costs its real price;
 only the reservation was too small.
+
+## 6. The whole gateway in a cluster
+
+**Question.** How much delay does the finished gateway add, where does it break, and does the spending cap hold
+while things break?
+
+```bash
+make cluster
+uv run python -m experiments.cluster.lab 4 5     # the number of copies, and our own pretend provider
+uv run python -m experiments.cluster.load delay  # also: steps, one-key, streams
+uv run python -m experiments.cluster.failures kill      # also: stop, restart, freeze, provider, later
+uv run python -m experiments.cluster.updates good       # also: bad, by-hand
+uv run python -m experiments.cluster.scaling
+./experiments/cluster/signed.sh origin/main
+uv run python -m experiments.cluster.leaked_key gateway-key   # decryption-key: last, it makes stored keys useless
+```
+
+**Method.** On 2027-01-01 on the development server: 4 processors (2 cores of a Xeon 8488C), 15.3 GiB, and **everything on this
+one machine**: cluster, database, pretend provider, monitoring and load maker. About 0.75 of the 4 processors was always
+used outside our view, by the platform that the server itself runs on. A real cluster has other numbers.
+Calls start on a fixed schedule. The provider says how long it took itself, and that is subtracted. A stream has 20 pieces in
+0.15 seconds, if nothing else is said. Each row ran three times: the middle value, and the lowest and highest in brackets.
+
+**After every test** we compared three sums for each key: the cap, our own books (charged and still reserved), and the
+provider's own bill. In each test one more customer, with a cap for about eight calls, asked for far more. **No cap was
+passed in any test**, by our books or by the bill, and the bill was never higher than our books. Raw data:
+[`cluster/results/`](cluster/results).
+
+### Delay (limit: 10 ms at p99)
+
+**Not reached on this machine.** The middle call is well below it, the slowest 1% are not.
+
+| Load | Copies | Added p50, ms | Added p99, ms |
+|---|---|---|---|
+| 20 streams/s | 1 | 6.0 (5.4 to 6.1) | 15.4 (11.9 to 19.5) |
+| 50 streams/s | 1 | 5.3 (5.1 to 5.3) | 16.6 (16.4 to 19.1) |
+| 100 streams/s | 1 | 6.3 (6.1 to 7.4) | 38.5 (22.7 to 101.5) |
+| 50 whole answers/s | 1 | 6.7 (6.5 to 6.7) | 15.5 (12.4 to 19.3) |
+| 20 streams/s | 4 | 5.9 (5.6 to 6.3) | 15.7 (7.8 to 16.1) |
+| 50 streams/s | 4 | 5.0 (4.8 to 5.2) | 17.5 (15.8 to 18.9) |
+| 100 streams/s | 4 | 6.4 (5.7 to 7.0) | 53.0 (34.5 to 58.4) |
+| 50 whole answers/s | 4 | 7.2 (6.7 to 7.2) | 11.6 (11.3 to 15.4) |
+
+p99 rests on 2 to 8 slow calls in each round, so it moves a lot. We do not know how much of it is the busy machine and how much is ours.
+
+### Breaking point
+
+| | Calls per second |
+|---|---|
+| One copy, streams, calm (p50 under 10 ms) | 100 |
+| **One copy, the most it can do** | **about 150**: p50 30 ms, p99 236 ms. At 200, callers wait more than a second and the first get 503 |
+| One customer's key on one copy | The same, 150. At 200 the limit of 100 open calls for each customer answers 429 |
+| One key in the database alone ([section 2](#the-same-in-the-finished-product)) | about 410 |
+| Four copies | about 200: p50 88 ms. At 250 the whole machine is full |
+
+- **The gateway's own processor breaks first.** One copy is one Python process and uses one processor. At 150 streams per second that one is 90% busy; the
+  database uses 0.24, the load maker 0.22. With four copies, the machine's four processors are full before the gateway is.
+- **Open streams:** 1,000 at once on one copy, all complete, with 116 MiB of memory. Of 1,500, all were complete too, but those above
+  1,000 **waited in silence for about 31 seconds**: a copy opens at most 1,000 connections to providers, and the time limit for getting a free one is 300
+  seconds, not the 10 that we have for connecting. This is not repaired.
+
+### Automatic scaling
+
+Allowed: 2 to 6 copies. 100 calls per second for two minutes, and streams of four minutes all the time. Three rounds: all six copies were ready after 26 to 51
+seconds. They went away about five minutes after the load (Kubernetes waits that long), and each that stopped first finished its streams, up to 97
+seconds. **None of 441 streams and 36,021 short calls broke.** While the new copies started, calls were slow: p99 299 to 876 ms.
+
+### Failures
+
+40 streams of 45 seconds were running, and 20 short calls arrived each second on four copies. Three rounds of each of the first four rows.
+
+| What we did | What callers saw | What was charged |
+|---|---|---|
+| Killed one copy by force | Its own streams broke: 9, 9 and 14 of 40. No other call | Their reservations stayed, and were charged in full after 15 minutes |
+| Stopped one copy in the normal way | Nothing. All streams came to their end | The real cost |
+| Stopped Postgres; it started again by itself | No stream broke. New calls got 503 for 0.3, 12 and 20 seconds: Kubernetes waits longer before each new start | 3 calls each time could not be settled. Charged in full after 15 minutes |
+| Froze Postgres for 20 seconds | No stream broke. New calls got 503, each after 5 seconds; those of the last 5 seconds got their answer | The real cost |
+| Provider silent after three pieces | A line every 15 seconds, then an error event after 300 seconds | The full reservation |
+| Provider slow: 20 seconds until the first piece | The whole answer. The stream begins after 15 seconds without a piece | The real cost |
+| Provider breaks in the middle | An error event, no `[DONE]`. Also with a backup, because a part had already arrived | The full reservation |
+| Provider never answers | 504 after 300 seconds; a stream gets an error event | The full reservation |
+| Provider answers 503 | With a backup: the backup's answer, 14 of 14. Without: 503 | The full reservation for the first try, the real cost for the backup |
+
+UPDATES_HERE
+
+### Which version may start, and leaked keys
+
+KEYS_HERE
+
+**What all of this does not prove:**
+
+- Several machines, a real network between the parts, a load balancer, or a real provider.
+- Hours of load. The longest test took nine minutes.
+- Whether 10 ms at p99 holds on a machine where the gateway does not share its processors with everything else.
+- More than one failure at a time, a full disk, and a database that comes back without its last writes.
