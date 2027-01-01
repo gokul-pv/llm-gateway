@@ -265,7 +265,8 @@ uv run python -m experiments.cluster.leaked_key gateway-key   # decryption-key: 
 one machine**: cluster, database, pretend provider, monitoring and load maker. About 0.75 of the 4 processors was always
 used outside our view, by the platform that the server itself runs on. A real cluster has other numbers.
 Calls start on a fixed schedule. The provider says how long it took itself, and that is subtracted. A stream has 20 pieces in
-0.15 seconds, if nothing else is said. Each row ran three times: the middle value, and the lowest and highest in brackets.
+0.15 seconds, if nothing else is said. Measurements ran three times, and the tables show the middle value, with the lowest and highest in brackets.
+**Only once:** the open streams, and the failures of a provider.
 
 **After every test** we compared three sums for each key: the cap, our own books (charged and still reserved), and the
 provider's own bill. In each test one more customer, with a cap for about eight calls, asked for far more. **No cap was
@@ -301,7 +302,7 @@ p99 rests on 2 to 8 slow calls in each round, so it moves a lot. We do not know 
 
 - **The gateway's own processor breaks first.** One copy is one Python process and uses one processor. At 150 streams per second that one is 90% busy; the
   database uses 0.24, the load maker 0.22. With four copies, the machine's four processors are full before the gateway is.
-- **Open streams:** 1,000 at once on one copy, all complete, with 116 MiB of memory. Of 1,500, all were complete too, but those above
+- **Open streams** (one run): 1,000 at once on one copy, all complete, with 116 MiB of memory. Of 1,500, all were complete too, but those above
   1,000 **waited in silence for about 31 seconds**: a copy opens at most 1,000 connections to providers, and the time limit for getting a free one is 300
   seconds, not the 10 that we have for connecting. This is not repaired.
 
@@ -313,7 +314,7 @@ seconds. **None of 441 streams and 36,021 short calls broke.** While the new cop
 
 ### Failures
 
-40 streams of 45 seconds were running, and 20 short calls arrived each second on four copies. Three rounds of each of the first four rows.
+40 streams of 45 seconds were running, and 20 short calls arrived each second on four copies. Three rounds of each of the first four rows, one of the others.
 
 | What we did | What callers saw | What was charged |
 |---|---|---|
