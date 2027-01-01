@@ -195,7 +195,7 @@ cookie and an `Origin` header with the public address. All bodies are JSON:
   need no price. The gateway records them at no cost and cannot notice a mistake: if the provider does charge,
   nothing here stops it. If you are not sure, mark the key as paid.
 - Adding a removed provider again continues with the old spending.
-- If a key leaked, also cancel it at the provider. We can only forget it.
+- If a key leaked, also cancel it at the provider. We can only forget it. [All steps](leaked-keys.md).
 
 ## Models and prices
 

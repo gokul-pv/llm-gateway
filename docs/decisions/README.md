@@ -9,7 +9,7 @@ called an ADR (architecture decision record).
 | [1](0001-two-services.md) | Split login and forwarding into two services | Agent (Claude) | Accepted |
 | [2](0002-python-backend.md) | Python with FastAPI and Starlette | Human (project owner) chose Python; the agent chose the libraries | Accepted |
 | [3](0003-direct-http-calls.md) | Call providers directly over HTTP | Agent (Claude) | Accepted |
-| [4](0004-postgres-before-redis.md) | Keep budgets in Postgres and leave Redis out at first | Agent (Claude) | Accepted; the cap is proven on Postgres, the speed is open at p99 |
+| [4](0004-postgres-before-redis.md) | Keep budgets in Postgres and leave Redis out at first | Agent (Claude) | Accepted; the cap is proven on Postgres, and the speed is enough up to about 200 calls per second on one key |
 | [5](0005-openai-format-only.md) | Apps always use OpenAI's format | Human (project owner); the agent interpreted the details | Accepted |
 | [6](0006-refuse-when-unsure.md) | Refuse a call when the cap cannot be checked | Agent (Claude) | Accepted |
 | [7](0007-envelope-encryption.md) | Encrypt each provider key with its own data key | Agent (Claude) | Replaced by [26](0026-kms-opens-the-key-once.md) before it was built |

@@ -87,7 +87,8 @@ spec:
             {{- end }}
           envFrom:
             - secretRef: { name: llm-gateway-gateway }
-          {{- if or .Values.gateway.env .Values.monitoring.enabled }} # the cluster refuses an empty "env:"
+          {{- /* The cluster refuses an empty "env:" */}}
+          {{- if or .Values.gateway.env .Values.monitoring.enabled }}
           env:
             {{- range $name, $value := .Values.gateway.env }}
             - { name: {{ $name }}, value: {{ $value | quote }} }

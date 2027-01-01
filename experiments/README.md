@@ -327,11 +327,29 @@ seconds. **None of 441 streams and 36,021 short calls broke.** While the new cop
 | Provider never answers | 504 after 300 seconds; a stream gets an error event | The full reservation |
 | Provider answers 503 | With a backup: the backup's answer, 14 of 14. Without: 503 | The full reservation for the first try, the real cost for the backup |
 
-UPDATES_HERE
+### Updates
+
+20 short calls each second on a new connection each, and every three seconds a new stream of four minutes, on four copies. Three rounds each.
+
+| What we did | Streams broken | Short calls refused by mistake | How long |
+|---|---|---|---|
+| A good version | **0 of 249** | **0 of 14,859** | 3 min 43 s until all copies were new |
+| A version with a wrong decryption key | **0** running ones. 10 of 85 new ones were refused | 668 of about 5,070, all on the one new copy | It went away by itself 55 to 56 s after the command, about 40 s after its copy was ready |
+| A person goes back when half of the copies are new | **0 of 147** | **0 of 8,696** | 1 to 2 s until the update stopped |
 
 ### Which version may start, and leaked keys
 
-KEYS_HERE
+- **Our own signature:** the image that GitHub built and signed for `05f985e` started under the chart's rule, control API, gateway and database change,
+  14 seconds from nothing. In the same namespace three others were refused: our own image without a signature, a base image, and one that another project signed
+  ([output](cluster/results/signed.txt)). This test also found that the chart could not be installed without monitoring; repaired.
+- **A leaked gateway key**, three rounds: found in the list and cancelled in 0.01 seconds by a program. No call that began later was accepted: 99 of 99 got 401.
+  A stream that was running went to its end.
+- **A leaked decryption key**, three rounds: 13 seconds until every copy had a new pair and one customer had entered a new provider key. Until then that customer's calls got
+  424. Gateway keys and spending stayed.
+- These are the times of programs. A person needs minutes to notice, to find the right app and to decide.
+- **Missing in the documents:** there were no steps for any leaked key, except one sentence for provider keys. They are now in
+  [a guide](../docs/guides/leaked-keys.md). Two traps are in it: a new decryption key that goes out as a *new version* is taken for a fault, and
+  the check brings the leaked key back. And on AWS there is no command for a new pair.
 
 **What all of this does not prove:**
 
