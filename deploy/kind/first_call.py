@@ -8,6 +8,7 @@ import time
 
 import httpx2
 import openai
+from openai.types.chat import ChatCompletionUserMessageParam
 
 PAGE, GATEWAY, GITHUB = (f"http://127.0.0.1:{port}" for port in (8001, 8002, 8003))
 MODEL = "openai/chat-latest"
@@ -43,7 +44,7 @@ def app_key(cap: int) -> tuple[httpx2.Client, str]:
 def main() -> None:
     person, key = app_key(CAP)
     client = openai.OpenAI(base_url=f"{GATEWAY}/v1", api_key=key, max_retries=0)
-    question = {"role": "user", "content": "Say hello"}
+    question: ChatCompletionUserMessageParam = {"role": "user", "content": "Say hello"}
     pieces = 0
     print("streamed answer: ", end="")
     stream = client.chat.completions.create(model=MODEL, messages=[question], stream=True)
