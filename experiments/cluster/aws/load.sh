@@ -117,6 +117,8 @@ up() {
   cp "$HERE/kustomization.yaml" "$WORK/"
   kubectl kustomize "$WORK" | kubectl --namespace "$SPACE" apply --filename - >/dev/null
   kubectl --namespace "$SPACE" wait rollout/gateway --for jsonpath='{.status.phase}'=Healthy --timeout 6m
+  # It is healthy with the first copy already. The autoscaler makes the other three.
+  kubectl --namespace "$SPACE" wait rollout/gateway --for jsonpath='{.status.availableReplicas}'=4 --timeout 5m
   kubectl --namespace "$SPACE" get pods --output wide
   in_lab maker -- python -c "from experiments.cluster.lab import prepare; prepare()"
   echo "Ready. It costs \$0.21 an hour more, until \"down\"."

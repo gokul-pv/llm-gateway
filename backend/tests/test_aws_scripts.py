@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from backend.shared.keys import private_key_from_text, public_key_from_text
 from backend.shared.settings import ControlSettings, GatewaySettings, Settings, load_settings
@@ -34,17 +35,19 @@ type Answers = list[tuple[str, int, str | list[str]]]
 class Computer:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
-        for name in ("aws", "kubectl", "terraform", "sleep"):
+        for name in ("aws", "kubectl", "terraform", "helm", "sleep"):
             program = folder / name
             source = (ROOT / "backend/tests/pretend_program.py").read_text()
             program.write_text(f"#!{sys.executable}\n{source}")
             program.chmod(program.stat().st_mode | stat.S_IXUSR)
 
-    def run(self, script: str, answers: Answers, typed: str = "") -> subprocess.CompletedProcess:
+    def run(
+        self, script: str, answers: Answers, typed: str = "", args: tuple[str, ...] = ()
+    ) -> subprocess.CompletedProcess:
         (self.folder / "answers.json").write_text(json.dumps(answers))
         (self.folder / "calls.jsonl").write_text("")
         env = {"PATH": f"{self.folder}:{os.environ['PATH']}", "HOME": str(self.folder)}
-        command = ["bash", str(SCRIPTS / script)]
+        command = ["bash", str(SCRIPTS / script), *args]
         return subprocess.run(command, env=env, input=typed, capture_output=True, text=True)  # noqa: S603
 
     def calls(self, start: str = "") -> list[dict]:
@@ -408,6 +411,146 @@ def test_nothing_is_restored_without_something_to_prove(computer, answer, says):
     done = computer.run("restore.sh", [answer, *RESTORE])
     assert (done.returncode, says in done.stderr) == (1, True)
     assert not computer.calls("aws rds restore") and not computer.calls(DELETE)
+
+
+# --- experiments/cluster/aws/load.sh
+
+LOAD = str(ROOT / "experiments/cluster/aws/load.sh")
+OWNER = "postgresql://llm_gateway_owner:planted%2Fmaster@db.example.com:5432/llm_gateway?sslmode=require"
+MAIN_GROUP = {
+    "clusterName": "llm-gateway",
+    "nodeRole": "arn:role",
+    "subnets": ["subnet-1", "subnet-2"],
+    "launchTemplate": {"id": "lt-1", "version": "3", "name": "llm-gateway-nodes"},
+}
+UP: Answers = [
+    ("describe-nodegroup .*llm-gateway-load", 254, ""),
+    ("describe-nodegroup", 0, json.dumps({"nodegroup": MAIN_GROUP})),
+    ("get secret llm-gateway-gateway", 0, ""),
+    (
+        "get secret llm-gateway-owner",
+        0,
+        json.dumps(
+            {"data": {"LLM_GATEWAY_DATABASE_URL": base64.b64encode(OWNER.encode()).decode()}}
+        ),
+    ),
+    ("helm get values", 0, json.dumps({"image": {"tag": "1"}, "databaseEgress": [], "x": 1})),
+]
+
+
+def load_secrets(computer: Computer) -> dict[str, dict[str, str]]:
+    bodies = [
+        json.loads(call["input"])
+        for call in computer.calls("kubectl apply --server-side --namespace load-test")
+    ]
+    return {body["metadata"]["name"]: body["stringData"] for body in bodies}
+
+
+def test_the_load_test_gets_nothing_of_the_product(computer):
+    done = computer.run(LOAD, UP, args=("up",))
+    assert done.returncode == 0, done.stderr
+    secrets = load_secrets(computer)
+    owner = secrets["llm-gateway-owner"]
+    assert owner["LLM_GATEWAY_DATABASE_URL"] == (
+        "postgresql://llm_gateway_owner:planted%2Fmaster@db.example.com:5432/load_test?sslmode=require"
+    )
+    gateway = load_settings(secrets["llm-gateway-gateway"], GatewaySettings)
+    address = gateway.database_url.get_secret_value()
+    assert re.fullmatch(
+        r"postgresql://load_test_app:[0-9a-f]{64}@db\.example\.com:5432/load_test\?sslmode=require",
+        address,
+    )
+    assert gateway.decryption_key and not gateway.kms_key
+    public = public_key_from_text(secrets["llm-gateway-control"]["LLM_GATEWAY_ENCRYPTION_KEY"])
+    private = secrets["llm-gateway-gateway"]["LLM_GATEWAY_DECRYPTION_KEY"]
+    assert private_key_from_text(private).public_key() == public
+
+    seen = done.stdout + done.stderr + "".join(call["call"] for call in computer.calls())
+    for secret in ("planted", private, address):
+        assert secret not in seen
+    changes = [
+        c["call"] for c in computer.calls("kubectl") if re.search("apply|delete|patch", c["call"])
+    ]
+    assert changes and not [call for call in changes if "--namespace llm-gateway " in call]
+
+
+def test_the_load_machine_is_tagged_and_closed_to_others(computer):
+    computer.run(LOAD, UP, args=("up",))
+    (made,) = computer.calls("aws eks create-nodegroup")
+    group = json.loads(made["input"])
+    assert group["nodegroupName"] == "llm-gateway-load"
+    assert group["tags"] == {"Project": "llm-gateway"}
+    assert group["taints"] == [{"key": "purpose", "value": "load", "effect": "NO_SCHEDULE"}]
+    assert group["launchTemplate"] == {"id": "lt-1", "version": "3"}
+    assert group["scalingConfig"]["maxSize"] == 1
+
+
+def test_a_second_start_keeps_the_machine_and_the_keys(computer):
+    again: Answers = [
+        ("describe-nodegroup", 0, "{}"),
+        ("get secret llm-gateway-gateway", 0, "secret/llm-gateway-gateway"),
+    ]
+    assert computer.run(LOAD, [*again, *UP], args=("up",)).returncode == 0
+    assert not load_secrets(computer) and not computer.calls("aws eks create-nodegroup")
+
+
+@pytest.mark.parametrize(
+    ("says", "does"),
+    [
+        (
+            "BREAK failover ",
+            "aws rds reboot-db-instance --db-instance-identifier llm-gateway --force",
+        ),
+        (
+            "BREAK machine node-2",
+            "aws ec2 terminate-instances --instance-ids i-2 --skip-os-shutdown",
+        ),
+    ],
+)
+def test_the_owners_shell_breaks_what_the_load_maker_asks_for(computer, says, does):
+    answers: Answers = [
+        ("exec deployment/lab", 0, f"before\n{says}\nafter"),
+        ("get node node-2", 0, "aws:///eu-central-1a/i-2"),
+    ]
+    what = says.split()[1]
+    done = computer.run(LOAD, answers, args=("test", "failures", what))
+    assert done.returncode == 0, done.stderr
+    assert len(computer.calls(does)) == 1 and "after" in done.stdout
+
+
+def test_a_load_machine_that_stays_is_said_loudly(computer):
+    done = computer.run(LOAD, [("wait nodegroup-deleted", 255, "")], args=("down",))
+    assert (done.returncode, "COSTS MONEY" in done.stderr) == (1, True)
+    assert computer.calls("aws eks delete-nodegroup")
+
+
+@pytest.mark.skipif(not shutil.which("helm") or not shutil.which("kubectl"), reason="needs Helm")
+def test_the_pretend_provider_is_one_visible_exception(tmp_path):
+    folder = ROOT / "experiments/cluster/aws"
+    chart = ["helm", "template", "load-test", "deploy/chart", "--namespace", "load-test"]
+    chart += ["--set", "image.tag=1", "--values", str(folder / "values.yaml")]
+    made = subprocess.run(chart, cwd=ROOT, capture_output=True, text=True, check=True).stdout  # noqa: S603
+    (tmp_path / "chart.yaml").write_text(made)
+    shutil.copy(folder / "kustomization.yaml", tmp_path)
+    build = ["kubectl", "kustomize", str(tmp_path)]
+    patched = subprocess.run(build, capture_output=True, text=True, check=True).stdout  # noqa: S603
+    before, after = (
+        {
+            (each["kind"], each["metadata"]["name"]): each
+            for each in yaml.safe_load_all(text)
+            if each
+        }
+        for text in (made, patched)
+    )
+    rollout = after[("Rollout", "gateway")]["spec"]["template"]["spec"]
+    assert rollout.pop("volumes") == [{"name": "pretend", "configMap": {"name": "pretend-gateway"}}]
+    (mount,) = rollout["containers"][0].pop("volumeMounts")
+    assert mount["mountPath"] == "/app/pretend_gateway.py"
+    assert after == before
+    # The image still needs its signature, and everything internal stays closed.
+    policy = after[("NamespacedImageValidatingPolicy", "only-our-signed-images")]["spec"]
+    assert "matchConditions" not in policy and policy["validationActions"] == ["Deny"]
+    assert ("NetworkPolicy", "refuse-by-default") in after
 
 
 # --- versions
