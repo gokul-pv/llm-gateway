@@ -32,7 +32,7 @@ SECONDS = (0.001, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.025, 0.05, 0.1, 0.25, 0.
 def cause_of(problem: BaseException) -> Cause:
     # A stored key that does not open: a new version may have the wrong decryption key, and then its
     # check must see it.
-    ours = ("internal_error", "provider_key_unreadable")
+    ours = ("internal_error", "provider_key_unreadable", "gateway_busy")
     if not isinstance(problem, Refusal) or problem.code in ours:
         return "gateway"
     if problem.code == "database_unavailable":

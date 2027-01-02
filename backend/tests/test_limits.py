@@ -12,7 +12,9 @@ import openai
 import pytest
 
 from backend.gateway import limits
-from backend.tests.customer import OUTPUT_PRICE, budget
+from backend.gateway.errors import Refusal
+from backend.gateway.watch import cause_of
+from backend.tests.customer import OUTPUT_PRICE, budget, query
 from backend.tests.test_first_call import HELLO, World, post, running
 from experiments.common.processes import new_database
 
@@ -208,3 +210,44 @@ def test_one_customer_cannot_take_all_connections(postgres_server, app_user):
         deadline = time.monotonic() + 5
         while post(world, customer.gateway_key, short).status_code != 200:
             assert time.monotonic() < deadline, "the ended calls still count"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_no_free_connection_to_a_provider(postgres_server, app_user, stream):
+    """Nothing was sent, so it costs nothing, and the app hears soon that it may try again."""
+    small = {"PROVIDER_CONNECTIONS": 1, "POOL_SECONDS": 0.3}
+    with new_database(postgres_server) as database, running(database, app_user, small) as world:
+        first, second = world.customer(), world.customer()
+        # It would need the same connections, so the gateway must not even try it.
+        query(
+            database,
+            "INSERT INTO fallbacks (workspace_id, model, backup) VALUES ($1, 'openai/m', 'groq/m')",
+            second.workspace,
+        )
+        # It stays open until this test closes it, because nobody takes the rest of the answer.
+        endless = {"model": "openai/flood", "messages": HELLO, "stream": True}
+        short = {"model": "openai/m", "messages": HELLO, "stream": stream}
+        address, headers = (
+            f"{world.url}/v1/chat/completions",
+            {"Authorization": f"Bearer {first.gateway_key}"},
+        )
+        with httpx2.stream("POST", address, headers=headers, json=endless) as holds_it:
+            parts = holds_it.iter_bytes()
+            next(parts)
+            refused = post(world, second.gateway_key, short)
+            assert refused.status_code == 503, refused.text
+            problem = refused.json()["error"]
+            assert problem["code"] == "gateway_busy"
+            assert "backup" not in problem["message"]
+            assert len(world.seen()) == 1  # only the call that holds the connection
+            money = budget(database, second)
+            assert (money["reserved_nanos"], money["spent_nanos"]) == (0, 0)
+            record = "SELECT status, charged_nanos FROM calls WHERE workspace_id = $1"
+            assert query(database, record, second.workspace) == {"status": 503, "charged_nanos": 0}
+        world.settled(first)
+        assert post(world, second.gateway_key, short).status_code == 200
+
+
+def test_a_busy_gateway_counts_as_our_failure():
+    """Otherwise neither the alert nor the check of a new version would see it."""
+    assert cause_of(Refusal(503, "gateway_busy", "")) == "gateway"

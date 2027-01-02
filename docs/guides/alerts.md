@@ -65,6 +65,7 @@ happened, never with the text of a call.
 2. Cause `database`: see [above](#the-database-does-not-answer). If the database is fine, a query of the new version may be wrong.
 3. Cause `gateway` in all versions: find the kind of error in the log, and repair it. With few calls, one broken request
    that an app repeats is enough for this alert.
+4. The log says "all connections to providers are in use": a copy has 1,000 calls open. Start more copies.
 
 ## The gateway makes calls slow
 

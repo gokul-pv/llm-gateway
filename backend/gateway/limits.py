@@ -13,7 +13,12 @@ MAX_BODY_BYTES = 2 * 1024 * 1024
 OPEN_CALLS = 100
 
 BODY_SECONDS = 30.0  # to receive the whole request
+# Connections of one gateway process to all providers together. Each open call needs one.
+PROVIDER_CONNECTIONS = 1000
 CONNECT_SECONDS = 10.0  # to get a connection to the provider
+# To wait for one of PROVIDER_CONNECTIONS, if all are in use. The caller hears nothing meanwhile,
+# and its money is reserved. As long as for connecting: both are the time before anything is sent.
+POOL_SECONDS = 10.0
 PROVIDER_SEND_SECONDS = 30.0  # for the provider to take the next part of the request
 PROVIDER_SILENCE_SECONDS = 300.0  # a model can think for minutes before it answers
 CALLER_SECONDS = 60.0  # for the app to take the next part of a streamed answer
