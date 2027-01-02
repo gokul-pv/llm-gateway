@@ -71,6 +71,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - A new version of the gateway is checked by its own numbers, and a bad one goes away by itself.
 - The gateway can let AWS KMS open its decryption key at the start.
 - Files to run on AWS for some hours and to remove everything again: Terraform, scripts, workflows and a guide. Not run on AWS yet.
+- For the test day on AWS: a timetable, a script that restores a backup and proves the data, and the load test beside the product. Not run on AWS yet.
 - Load and failure tests in the test cluster, with their raw results, and a guide for leaked keys.
 
 ### Changed
