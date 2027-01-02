@@ -25,6 +25,7 @@ WAITING = (
     "SELECT count(*) FROM pg_locks WHERE NOT granted AND pid IN "
     "(SELECT pid FROM pg_stat_activity WHERE datname = current_database())"
 )
+OPENAI_KEY = "SELECT id FROM provider_keys WHERE workspace_id = $1 AND provider = 'openai'"
 NUMBER = "SELECT 1 FROM users WHERE github_id = $1"
 
 
@@ -86,10 +87,12 @@ def test_an_account_with_running_calls_can_be_deleted(world):
 
     with ThreadPoolExecutor(12) as pool:
         busy = [pool.submit(keep_calling, number % 2 == 0) for number in range(12)]
-        while len(world.fetch(TRIES, user.workspace)) < 100:
-            pass
-        answer = user.browser.post("/account/delete")
-        end.set()
+        try:
+            while len(world.fetch(TRIES, user.workspace)) < 100:
+                assert not any(each.done() for each in busy)
+            answer = user.browser.post("/account/delete")
+        finally:
+            end.set()  # otherwise a failure here would leave the callers running for ever
         for each in busy:
             each.result()
     assert answer.status_code == 204
@@ -98,28 +101,75 @@ def test_an_account_with_running_calls_can_be_deleted(world):
     assert len(rows_with(world, user.workspace)) == 1
 
 
+@pytest.mark.parametrize(("payment", "refused"), [({}, 402), ({"free": True}, 409)])
+def test_calls_and_a_deletion_never_wait_for_each_other(world, payment, refused):
+    """The deletion comes while a call is settled, and a new call comes during the deletion."""
+    user = User(world)
+    user.call()
+    assert len(user.tries()) == 1
+    mine = user.workspace
+    world.fetch("UPDATE calls SET status = NULL WHERE workspace_id = $1", mine)  # not settled
+    if payment:
+        key = world.fetch(OPENAI_KEY, mine)[0]["id"]
+        assert user.browser.post(f"/provider-keys/{key}/cap", json=payment).status_code == 204
+
+    async def settle_meanwhile() -> tuple[httpx2.Response, httpx2.Response]:
+        settling = await asyncpg.connect(world.database)
+        try:
+            # If the two do wait for each other, Postgres stops this one, and the test fails.
+            await settling.execute("SET deadlock_timeout = '10ms'")
+            async with settling.transaction():
+                await settling.execute(
+                    "SELECT 1 FROM calls WHERE workspace_id = $1 FOR UPDATE", mine
+                )
+                others = []
+                for number, act in enumerate((delete, user.call), start=1):
+                    others.append(asyncio.create_task(asyncio.to_thread(act)))
+                    while await settling.fetchval(WAITING) < number:
+                        assert not any(other.done() for other in others)
+                        await asyncio.sleep(0.01)
+                await settling.execute(
+                    "UPDATE budgets SET spent_nanos = spent_nanos WHERE workspace_id = $1", mine
+                )
+            deletion, call = await asyncio.gather(*others)
+            return deletion, call
+        finally:
+            await settling.close()
+
+    def delete() -> httpx2.Response:
+        return user.browser.post("/account/delete")
+
+    deletion, call = asyncio.run(settle_meanwhile())
+    assert (deletion.status_code, call.status_code) == (204, refused)  # its key is gone
+    assert len(rows_with(world, mine)) == 1
+
+
 def test_a_deletion_that_postgres_stops_is_tried_again(world):
-    """A call has a row that the deletion needs, and then needs one that the deletion has. Postgres
-    ends that by stopping one of the two: here the deletion, because the call waits longer."""
+    """A change of a key has a row that the deletion needs, and then needs one that the deletion
+    has. Postgres ends that by stopping one of the two: here the deletion, because the change waits
+    longer."""
     user = User(world)
     user.call()
 
     async def get_in_the_way() -> httpx2.Response:
-        call = await asyncpg.connect(world.database)
+        change = await asyncpg.connect(world.database)
         try:
-            await call.execute("SET deadlock_timeout = '1min'")
-            async with call.transaction():
-                await call.execute("SELECT 1 FROM calls WHERE workspace_id = $1 FOR UPDATE", mine)
+            await change.execute("SET deadlock_timeout = '1min'")
+            async with change.transaction():
+                await change.execute(
+                    "SELECT 1 FROM provider_keys WHERE workspace_id = $1 FOR NO KEY UPDATE", mine
+                )
                 deletion = asyncio.create_task(
                     asyncio.to_thread(user.browser.post, "/account/delete")
                 )
-                while not await call.fetchval(WAITING):
+                while not await change.fetchval(WAITING):
                     assert not deletion.done()
                     await asyncio.sleep(0.01)
-                await call.execute("SELECT 1 FROM workspaces WHERE id = $1 FOR UPDATE", mine)
+                # As the new entry in the audit log does.
+                await change.execute("SELECT 1 FROM workspaces WHERE id = $1 FOR KEY SHARE", mine)
             return await deletion
         finally:
-            await call.close()
+            await change.close()
 
     mine = user.workspace
     assert asyncio.run(get_in_the_way()).status_code == 204
