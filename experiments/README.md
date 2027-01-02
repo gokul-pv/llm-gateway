@@ -304,7 +304,8 @@ p99 rests on 2 to 8 slow calls in each round, so it moves a lot. We do not know 
   database uses 0.24, the load maker 0.22. With four copies, the machine's four processors are full before the gateway is.
 - **Open streams** (one run): 1,000 at once on one copy, all complete, with 116 MiB of memory. Of 1,500, all were complete too, but those above
   1,000 **waited in silence for about 31 seconds**: a copy opens at most 1,000 connections to providers, and the time limit for getting a free one is 300
-  seconds, not the 10 that we have for connecting. This is not repaired.
+  seconds, not the 10 that we have for connecting. **Repaired after this test:** a call now waits at most 10 seconds, then gets 503 and costs nothing. The load test
+  was not repeated.
 
 ### Automatic scaling
 

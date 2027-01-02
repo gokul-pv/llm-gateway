@@ -17,6 +17,7 @@
 | The record | **Each try is a row of its own.** The second one names the first | One row: two providers, two caps and two costs do not fit into one |
 | Both fail | **The app gets the first error,** and its text says why the backup did not help | The second error: the app did not ask for that model |
 | The app has left | **No second try** | Trying anyway: it costs money, and nobody reads the answer |
+| All connections of this gateway process are in use | **No second try** (added 2027-01-02) | Trying the backup: it needs one of the same connections, so the app would only wait twice as long |
 | Which model answered | **The header `X-Gateway-Model`** on every answer | Only the provider's own name inside the answer, which does not say which company it was |
 
 ## Evidence

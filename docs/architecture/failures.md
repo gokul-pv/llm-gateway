@@ -30,7 +30,7 @@ on a cluster [while streams were running](../../experiments/README.md#failures).
 | No connection to the provider | Releases the reservation, because nothing was sent | 502, or 504 after 10 seconds | Tested for 502 |
 | Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
 | On AWS: an answer without streaming is silent for more than 120 seconds | CloudFront cuts it. The gateway goes on and charges the real cost ([details](../guides/aws.md#a-silent-call-is-cut-after-120-seconds)) | 504 from CloudFront. OpenAI's library tries again, and each try costs money | From AWS's documents, not tested |
-| One copy has 1,000 calls open at providers | Further calls wait for a free connection, up to 300 seconds, with their money reserved. Probably too long: connecting has 10 seconds | Silence, then the answer, or 504 | Found in a [load test](../../experiments/README.md#breaking-point), not repaired |
+| One copy has 1,000 calls open at providers | Waits up to 10 seconds for a free connection, then refuses. Nothing was sent, so it releases the reservation. It does not try the backup, which would need the same connections | 503 `gateway_busy`; the library tries again | Tested with one connection |
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
@@ -81,7 +81,7 @@ call that can never succeed gets a status that is not tried again:
 | Other 4xx and 5xx from the provider | Passed on as they are, with `Retry-After` if it is a plain number of seconds | Depends on the status |
 | 408 | The request arrived too slowly. Nothing was sent to a provider | Yes |
 | 409 | The provider key was changed at this moment. Nothing was sent to a provider | Yes |
-| 500, 502, 503, 504 | A mistake in the gateway; no connection to the provider; no database; too slow | Yes |
+| 500, 502, 503, 504 | A mistake in the gateway; no connection to the provider; no database, or the gateway is full; too slow | Yes |
 
 ## Redis
 
