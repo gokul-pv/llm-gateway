@@ -83,6 +83,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - The chart can be installed without monitoring.
 - The models of NVIDIA are listed, on the page and for apps with a free key. They were missing because NVIDIA publishes no prices.
 - The bar of a cap no longer begins with a green dot.
+- When one copy of the gateway has all its connections to providers in use, a further call waits at most 10 seconds and not 300. It then gets a clear error and costs nothing.
 - On a phone, the page Backups was wider than the screen once there was a backup.
 - An answer that the gateway cannot read is an error now. It went to the app as it was, and could contain the provider key.
 - The gateway no longer writes full addresses into its log, and no error repeats a strange name.

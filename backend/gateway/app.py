@@ -31,11 +31,14 @@ async def lifespan(app: Starlette) -> AsyncIterator[None]:
         limits.PROVIDER_SILENCE_SECONDS,
         connect=limits.CONNECT_SECONDS,
         write=limits.PROVIDER_SEND_SECONDS,
+        pool=limits.POOL_SECONDS,
     )
     # A redirect could carry a key to another address, so we never follow one.
     client = httpx2.AsyncClient(
         timeout=timeout,
-        limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100),
+        limits=httpx2.Limits(
+            max_connections=limits.PROVIDER_CONNECTIONS, max_keepalive_connections=100
+        ),
         follow_redirects=False,
     )
     async with (

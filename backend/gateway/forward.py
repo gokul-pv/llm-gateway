@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 KEEP_ALIVE = {"type": "http.response.body", "body": b": waiting\n\n", "more_body": True}
 
 # No connection, so the provider got nothing and cannot bill anything.
-NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+NOT_SENT = (httpx2.ConnectError, httpx2.ConnectTimeout)
 
 FIND_APP = """
 SELECT id, workspace_id FROM gateway_keys WHERE key_hash = $1 AND cancelled_at IS NULL
@@ -285,6 +285,16 @@ async def attempt(request: Request, call: Call, asked: ChatRequest, name: str) -
                 content = speaks.answer(content, model)
                 read = read_answer(content)
                 failed = read.failed or read.choices is None
+    except httpx2.PoolTimeout:
+        # Our limit and not the provider's fault. A backup would wait for the same connections, so
+        # the code does not begin with "provider_", and no backup is tried.
+        log.warning("all connections to providers are in use")
+        await call.settle(503, None, not_billed=True)
+        message = (
+            "The gateway has too many open calls right now. Nothing was sent to the provider, so "
+            "this call costs nothing. Please try again."
+        )
+        raise Refusal(503, "gateway_busy", message) from None
     except httpx2.TimeoutException as problem:
         await call.settle(504, None, not_billed=isinstance(problem, NOT_SENT))
         raise Refusal(504, "provider_timeout", f"{provider} did not answer in time.") from None
