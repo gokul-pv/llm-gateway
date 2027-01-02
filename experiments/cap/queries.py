@@ -55,7 +55,7 @@ async def measure(url: str, ours: str, customers: list[Customer]) -> dict[str, l
             reserve = pool.fetchval(RESERVE, *values)
             number = await timed("reserve", reserve)
             await timed("comparison: an empty query", pool.fetchval("SELECT 1"))
-            nothing = [None] * 8
+            nothing = [None] * 9
             await timed("settle", pool.execute(SETTLE, number, 400, 200, 1, MODEL[1], *nothing))
 
         begin = time.perf_counter()
