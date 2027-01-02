@@ -51,6 +51,20 @@ names PostgreSQL 13 to 17 for all `t4g` classes, but not 18. The table is probab
 [somebody ran 18.7 on a `db.t4g.micro`](https://dev.classmethod.jp/en/articles/rds-postgresql-18-7-minor-versions-cve-eol/). If the answer is empty, `create` will fail: tell
 the agent, because then `instance_class` in `deploy/terraform/database.tf` must change.
 
+### What else a new account could break
+
+Read against AWS's documents, without an account. "Fits" is not "works".
+
+| Part | What we found |
+|---|---|
+| [Roles that AWS makes for itself](https://docs.aws.amazon.com/eks/latest/userguide/using-service-linked-roles.html) at the first use: Kubernetes, its machines, [CloudFront's way in](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-service-linked-roles.html) | The one who creates the thing needs the right to make them. The deploy role has it, for all of them. Fits |
+| The limit for roles (`github-llm-gateway-boundary`) | Our four roles need nothing outside it. The two scripts of the day make no role. Fits |
+| Kubernetes [1.37](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html), Postgres [18.7](https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-release-calendar.html) | Both offered; 18.7 is the newest 18. Only the database class is in doubt, see above |
+| CloudFront's way into a private network | Frankfurt is supported, with no zone left out. It wants an internet gateway and an active load balancer: both are there |
+| Programs from outside AWS: Argo Rollouts, metrics-server, Kyverno, the load balancer controller, and our three tools | Downloaded on 2027-01-02: each still has the checksum in the scripts |
+| Connections to Postgres | By default one for each [9.5 MB](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Limits.html) of memory, so we expect about 200. Each copy keeps 10. Product and load test together need 100, and 180 at their largest. In the test cluster, with 100, the last copy did not start |
+| Time of the sign-in | Two hours. `create` may take 90 minutes, `remove` 110 |
+
 ### The trial for CloudFront
 
 Makes an entry that is switched off and serves nothing, and removes it again:
