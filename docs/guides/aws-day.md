@@ -92,7 +92,7 @@ Only for the pages in [Look inside](#look-inside). `kubectl` only talks to a clu
 
 - `main` is green. Note the commit and the digest from the summary of its **Release** run.
 - **One small change waits as a pull request**, reviewed and not merged, for the film "from a commit to the cluster".
-- Provider keys with little credit are at hand, one of them free of charge. A phone with mobile data is charged.
+- Provider keys with little credit are at hand, one of them free of charge, and one of W&B Inference for film 3. A phone with mobile data is charged.
 - The recorder works, and shows no mail, no bookmarks and no other window.
 
 ## The day
@@ -176,7 +176,7 @@ Sign-ins are limited to ten a minute for each address. See [why](aws.md#who-the-
 
 ### Real calls
 
-On the page: store the free provider key and one paid key **with a cap of $1**, and make an app key. Never type a provider key while
+On the page: store the free provider key, the one of W&B and one paid key, each paid one **with a cap of $1**, and make an app key. Never type a provider key while
 the recorder runs. In the terminal, `read -rs KEY` takes the app key without showing it. Then one stream and one
 plain call to each, and one call with a wrong model. On the page, the costs must be there and nothing may stay reserved.
 
@@ -214,20 +214,61 @@ call and no word of its text. That is the point of the film.
 
 ### Film 3: a bad version
 
-The calls of film 2 go on. In CloudShell, after `aws eks update-kubeconfig --region eu-central-1 --name llm-gateway`, give the gateway a key at KMS that does not exist:
+The bad version starts well and looks healthy, but it has the wrong decryption key. So it cannot open any provider key that is stored,
+and only real calls show it. Stop the calls of film 2: they are refused before a key is opened.
+
+**Before you record**, in CloudShell. This makes a new, wrong key and locks it with the same KMS key and in the same way as
+`send-secrets.sh`. It prints only how long the locked text is. That must be a number above 100:
 
 ```bash
-kubectl -n llm-gateway patch rollout gateway --type json -p '[{"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"LLM_GATEWAY_KMS_KEY","value":"arn:aws:kms:eu-central-1:000000000000:key/wrong"}}]'
+aws eks update-kubeconfig --region eu-central-1 --name llm-gateway
 ```
-
-The new copy never starts. After three minutes the update gives up by itself: `Degraded`, and the four old copies never stopped. The calls
-must show no `5..` at all. **Then take the bad setting out again**, or the next deployment would bring it back:
 
 ```bash
-n=$(kubectl -n llm-gateway get rollout gateway -o json | jq '.spec.template.spec.containers[0].env | map(.name) | index("LLM_GATEWAY_KMS_KEY")') && kubectl -n llm-gateway patch rollout gateway --type json -p "[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/env/$n\"}]"
+key=$(aws kms describe-key --region eu-central-1 --key-id alias/llm-gateway --query KeyMetadata.Arn --output text); wrong=$(openssl genpkey -algorithm X25519 | openssl pkey -outform DER | tail -c 32 | base64 -w 0 | aws kms encrypt --region eu-central-1 --key-id "$key" --plaintext fileb:///dev/stdin --encryption-context purpose=llm-gateway-decryption-key --query CiphertextBlob --output text); echo "${#wrong}"
 ```
 
-Go on when `kubectl -n llm-gateway get rollout gateway -o jsonpath='{.status.phase}'` says `Healthy`. Stop the calls.
+On your own computer, clear the terminal after `read -rs KEY`, and start real calls. Four at a time, 900 in all, so they end by themselves after 4 minutes or more. Start them again if they end too early:
+
+```bash
+seq 900 | KEY="$KEY" xargs -P 4 -I{} sh -c 'sleep 1; curl -s -o /dev/null -w "%{http_code} " https://YOUR-GATEWAY.cloudfront.net/v1/chat/completions -H "Authorization: Bearer $KEY" -H "content-type: application/json" -d "{\"model\":\"wandb/openai/gpt-oss-20b\",\"max_tokens\":16,\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}"'
+```
+
+- **Cost: less than one cent** for all 900, at [$0.03 and $0.13 for a million tokens](https://coreweave.com/forge-pricing/inference-agents) and about 100 tokens for each call.
+- **The provider's limit:** W&B limits [how many calls are open at once](https://docs.coreweave.com/products/inference/serverless/usage-limits), and does not write the number. We never have more than four open.
+  Let the calls run for a minute first. You must see only `200`. At `429`, use `-P 2`. Groq's free key is not enough: [10 calls a minute](https://console.groq.com/docs/rate-limits).
+- This gives 2 to 4 calls per second, so the new copy gets 20 within 20 to 40 seconds.
+
+In Grafana, choose the last 15 minutes and show two panels: **Share of calls that the gateway failed, by version** and **Calls, by version**. Put Argo Rollouts beside them.
+
+**Record.** In CloudShell, give this key to the next version. A setting here wins over the same one in the Secret, which stays as it is:
+
+```bash
+kubectl -n llm-gateway patch rollout gateway --type json -p "[{\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/env/-\",\"value\":{\"name\":\"LLM_GATEWAY_LOCKED_DECRYPTION_KEY\",\"value\":\"$wrong\"}}]"
+```
+
+What you must see:
+
+1. One new copy becomes ready, and one old one goes. Now **about a quarter of the calls get `424`** (`provider_key_unreadable`), the others `200`.
+   These calls never reach the provider and cost nothing. OpenAI's library does not try again at `424`, so a real app would see these errors.
+2. In Grafana a second line appears at 100% errors, for the new version only. The old version stays at 0%.
+3. Prometheus finds the errors at its first look, 40 seconds after the new copy is ready. Argo Rollouts shows `Degraded`, the bad copy goes, and all
+   calls are `200` again. In the test cluster this took 44 seconds. Expect 1 to 2 minutes on AWS.
+
+*Tried in the test cluster on 2027-01-02* with these commands, four copies, a pretend KMS and a pretend provider: 38 of 164 calls got `424` (23%),
+all in the 43 seconds while the bad copy was there. The other 578 calls of the trial got `200`.
+
+If there is no `424`, the new copy never started, and that is another fault: `kubectl -n llm-gateway get pods`.
+
+**Nothing secret may be in the picture.** The commands show no key. Do not film `kubectl describe` or `get -o yaml`, nor the line where you enter the app key.
+
+**Then take the bad setting out again**, or the next deployment could bring it back:
+
+```bash
+n=$(kubectl -n llm-gateway get rollout gateway -o json | jq '.spec.template.spec.containers[0].env | map(.name) | index("LLM_GATEWAY_LOCKED_DECRYPTION_KEY")') && kubectl -n llm-gateway patch rollout gateway --type json -p "[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/env/$n\"}]"; unset wrong
+```
+
+Go on when `kubectl -n llm-gateway get rollout gateway -o jsonpath='{.status.phase}'` says `Healthy`. Stop the calls with Ctrl+C.
 
 ### Load
 
