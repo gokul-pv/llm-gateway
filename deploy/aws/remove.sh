@@ -20,6 +20,39 @@ tidy() {
   done
 }
 
+# Two scripts of the test day make things that Terraform does not know: restore.sh a second database, and
+# experiments/cluster/aws/load.sh more machines. Both use its network, so they must go first.
+extras() {
+  local copies groups each state
+  copies=$(aws rds describe-db-instances --output text \
+    --query "DBInstances[?starts_with(DBInstanceIdentifier, 'llm-gateway-')].DBInstanceIdentifier") || return 1
+  groups=$(aws eks list-nodegroups --cluster-name llm-gateway --output text \
+    --query "nodegroups[?@ != 'llm-gateway']" 2>/dev/null) || groups="" # no cluster, no machines
+  for each in $groups; do
+    echo "== machines that Terraform does not know: $each"
+    aws eks delete-nodegroup --cluster-name llm-gateway --nodegroup-name "$each" >/dev/null || true
+  done
+  for each in $copies; do
+    echo "== a database that Terraform does not know: $each"
+    for _ in {1..60}; do # AWS refuses while it still makes it
+      state=$(aws rds describe-db-instances --filters "Name=db-instance-id,Values=$each" --output text \
+        --query 'DBInstances[].DBInstanceStatus') || return 1
+      [[ $state =~ ^(deleting)?$ ]] && break
+      aws rds delete-db-instance --db-instance-identifier "$each" --skip-final-snapshot \
+        --delete-automated-backups >/dev/null || true
+      sleep 30
+    done
+  done
+  for each in $groups; do
+    aws eks wait nodegroup-deleted --cluster-name llm-gateway --nodegroup-name "$each" || return 1
+  done
+  for each in $copies; do
+    aws rds wait db-instance-deleted --db-instance-identifier "$each" || return 1
+  done
+}
+# Also if that fails, go on: what Terraform can remove stops costing money. The end tells what is left.
+extras || echo "== something from the test day could not be removed"
+
 if ! terraform destroy -auto-approve -input=false; then
   echo "== something was in the way. Tidying up, then once more"
   tidy

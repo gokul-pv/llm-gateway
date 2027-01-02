@@ -1,0 +1,13 @@
+# The exception, in one place: backend/tests/pretend_gateway.py is laid into the folder of the program.
+# The image stays the signed one. load.sh writes chart.yaml, which is what Helm makes of the chart.
+resources: [chart.yaml]
+patches:
+  - target: { kind: Rollout, name: gateway }
+    patch: |
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: pretend, configMap: { name: pretend-gateway } }]
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts
+        value:
+          - { name: pretend, mountPath: /app/pretend_gateway.py, subPath: pretend_gateway.py, readOnly: true }

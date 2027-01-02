@@ -1,0 +1,98 @@
+# The load maker and the pretend provider, together on a machine of their own, so that they take no
+# processor time from what they measure. load.sh puts the commit in place of COMMIT.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: lab, namespace: load-lab }
+---
+# What experiments/cluster/lab.py asks Kubernetes for. Nothing in the namespace of the product.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: lab, namespace: load-test }
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, delete] }
+  - { apiGroups: [""], resources: [pods/exec], verbs: [get, create] }
+  - { apiGroups: [""], resources: [secrets], resourceNames: [llm-gateway-control], verbs: [get] }
+  - { apiGroups: [argoproj.io], resources: [rollouts], verbs: [get] }
+  - { apiGroups: [autoscaling], resources: [horizontalpodautoscalers], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: lab, namespace: load-test }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: lab }
+subjects: [{ kind: ServiceAccount, name: lab, namespace: load-lab }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: lab, namespace: load-lab }
+rules:
+  - { apiGroups: [""], resources: [pods], verbs: [get, list] }
+  - { apiGroups: [""], resources: [pods/exec], verbs: [get, create] }
+  - { apiGroups: [apps], resources: [deployments], verbs: [get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: lab, namespace: load-lab }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: lab }
+subjects: [{ kind: ServiceAccount, name: lab, namespace: load-lab }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: bench, namespace: load-lab }
+spec:
+  selector: { app: lab }
+  ports: [{ port: 9000 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: lab, namespace: load-lab }
+spec:
+  strategy: { type: Recreate } # the provider's bill and the list of customers are in here
+  selector: { matchLabels: { app: lab } }
+  template:
+    metadata: { labels: { app: lab } }
+    spec:
+      serviceAccountName: lab
+      enableServiceLinks: false
+      nodeSelector: { purpose: load }
+      tolerations: [{ key: purpose, value: load, effect: NoSchedule }]
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        - name: fetch # this repository at the commit of load.sh, its packages and kubectl
+          image: &python ghcr.io/astral-sh/uv:0.11.18-python3.13-trixie@sha256:c19cda33630429e3aa41fd919c240b167e4ef8abcbaf76f6c4405bedd66cd36c
+          workingDir: /work
+          command:
+            - bash
+            - -euc
+            - |
+              rm -rf repo && git init --quiet repo && cd repo
+              git fetch --quiet --depth 1 https://github.com/gokul-pv/llm-gateway COMMIT
+              git checkout --quiet FETCH_HEAD
+              uv sync --quiet --locked --no-default-groups --group experiments
+              deploy/aws/tools.sh /work/bin
+          env: [{ name: HOME, value: /work }]
+          securityContext: &limits { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: &work [{ name: work, mountPath: /work }]
+      containers:
+        - name: maker # waits for "load.sh test"
+          image: *python
+          workingDir: /work/repo
+          command: [sleep, infinity]
+          env:
+            - { name: HOME, value: /work }
+            - { name: PATH, value: "/work/repo/.venv/bin:/work/bin:/usr/local/bin:/usr/bin:/bin" }
+            - { name: LAB_ON_AWS, value: "yes" }
+          securityContext: *limits
+          volumeMounts: *work
+        - name: bench
+          image: *python
+          workingDir: /work/repo
+          command: [.venv/bin/python, -m, uvicorn, "experiments.cluster.provider:app", --host=0.0.0.0, --port=9000, --no-access-log, --log-level=critical, --lifespan=off, --timeout-keep-alive=120]
+          readinessProbe: { tcpSocket: { port: 9000 }, periodSeconds: 2 }
+          securityContext: *limits
+          volumeMounts: *work
+        - name: psql # as in deploy/tools.sh
+          image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+          command: [sleep, infinity]
+          envFrom: [{ secretRef: { name: llm-gateway-owner } }]
+          securityContext: *limits
+      volumes: [{ name: work, emptyDir: {} }]

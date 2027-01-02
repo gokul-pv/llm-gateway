@@ -19,15 +19,24 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from backend.shared.keys import private_key_text, public_key_text
 from deploy.kind.first_call import app_key, must
-from experiments.cluster.lab import Load, kubectl, node, outcomes, pods, prepare, save, show
+from experiments.cluster.lab import (
+    Load,
+    gateway,
+    kubectl,
+    node,
+    outcomes,
+    pods,
+    prepare,
+    save,
+    show,
+)
 
 CAP = 10**12
-URL = "http://{}:30002/v1/chat/completions"
 
 
 async def stolen_key_in_use(key: str, cancel) -> tuple[Load, float, float]:
     """A thief sends 20 calls a second and has a stream open. After five seconds we act."""
-    async with Load(URL.format(node()), one_connection_each=True) as load:
+    async with Load(f"{gateway(node())}/v1/chat/completions", one_connection_each=True) as load:
         calls = [load.call(key, "openai/quick", at=i / 20) for i in range(200)]
         calls.append(load.call(key, "openai/long", at=1.0))
 
@@ -59,7 +68,11 @@ def gateway_key() -> None:
     worked = [e.due for e in quick if e.how == "answered"]
     fresh = person.post("/gateway-keys", json={"name": "test 2"}).raise_for_status().json()["key"]
     body = {"model": "openai/quick", "messages": [{"role": "user", "content": "hi"}]}
-    again = httpx2.post(URL.format(node()), json=body, headers={"Authorization": f"Bearer {fresh}"})
+    again = httpx2.post(
+        f"{gateway(node())}/v1/chat/completions",
+        json=body,
+        headers={"Authorization": f"Bearer {fresh}"},
+    )
     must(again.status_code == 200, "the new key does not work")
     found = {
         "test": "gateway-key",
@@ -89,7 +102,7 @@ def decryption_key() -> None:
     person, key = app_key(CAP)
     body = {"model": "openai/quick", "messages": [{"role": "user", "content": "hi"}]}
     headers = {"Authorization": f"Bearer {key}"}
-    url = URL.format(node())
+    url = f"{gateway(node())}/v1/chat/completions"
     ask = lambda: httpx2.post(url, json=body, headers=headers, timeout=20)  # noqa: E731
     must(ask().status_code == 200, "the first call did not work")
     old = {p["name"] for p in pods()}

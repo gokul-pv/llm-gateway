@@ -4,8 +4,8 @@
 
 This sends the gateway's calls to our pretend provider, and is needed once before the tests.
 
-Needs the cluster of "make cluster". Everything here is pretend: the keys are made for one test and
-open nothing outside it.
+Needs the cluster of "make cluster". On AWS, aws/load.sh starts these programs inside the cluster.
+Everything here is pretend: the keys are made for one test and open nothing outside it.
 """
 
 import asyncio
@@ -35,16 +35,19 @@ from experiments.cluster.provider import INPUT_NANOS, MODELS, OUTPUT_NANOS
 from experiments.common.processes import ROOT
 
 HERE = Path(__file__).parent
+# Set in aws/lab.yaml. There the gateway under test is a second one, beside the product.
+ON_AWS = "LAB_ON_AWS" in os.environ
+SPACE = "load-test" if ON_AWS else "llm-gateway"
+RESULTS = HERE / "results" / ("aws" if ON_AWS else "")
 KUBECONFIG = str(Path.home() / ".kube" / "kind-llm-gateway")
 PROVIDERS = ("openai", "groq")  # both are the same pretend one; the second is for backups
 PLENTY = 10**15
 
 
 def run(*command: str, text: str | None = None, check: bool = True) -> str:
-    done = subprocess.run(
-        command, input=text, capture_output=True, text=True, cwd=ROOT,
-        env=os.environ | {"KUBECONFIG": KUBECONFIG},
-    )  # fmt: skip
+    # Inside a cluster, kubectl finds the way by itself.
+    env = os.environ if ON_AWS else os.environ | {"KUBECONFIG": KUBECONFIG}
+    done = subprocess.run(command, input=text, capture_output=True, text=True, cwd=ROOT, env=env)
     if check and done.returncode:
         raise RuntimeError(f"{command[0]} {command[1:4]}: {done.stderr.strip()[-600:]}")
     return done.stdout
@@ -56,18 +59,31 @@ def kubectl(*command: str, **more) -> str:
 
 def sql(command: str, data: object = None) -> list[dict]:
     """Rows of one SELECT or of a command with RETURNING. Values travel apart from the command."""
+    place = ["-n", "postgres", "deployment/postgres", "--"]
     psql = ["psql", "-U", "postgres", "-d", "llm_gateway", "-qAt", "-v", "ON_ERROR_STOP=1"]
+    if ON_AWS:
+        place = ["-n", "load-lab", "deployment/lab", "-c", "psql", "--"]
+        psql = ["sh", "-c", 'psql "$LLM_GATEWAY_DATABASE_URL" -qAt -v ON_ERROR_STOP=1']
     text = f"SELECT set_config('lab.data', $lab${json.dumps(data)}$lab$, false) \\g /dev/null\n"
     wrapped = f"WITH found AS ({command}) SELECT coalesce(json_agg(found), '[]') FROM found;\n"  # noqa: S608
-    out = kubectl(
-        "exec", "-i", "-n", "postgres", "deployment/postgres", "--", *psql, text=text + wrapped
-    )
+    out = kubectl("exec", "-i", *place, *psql, text=text + wrapped)
     return json.loads(out)
 
 
 def node() -> str:
+    """Where the test cluster is. On AWS the names inside the cluster are enough."""
+    if ON_AWS:
+        return ""
     path = "{.items[0].status.addresses[0].address}"
     return kubectl("get", "nodes", "-o", f"jsonpath={path}")
+
+
+def gateway(address: str) -> str:
+    return f"http://gateway.{SPACE}:8002" if ON_AWS else f"http://{address}:30002"
+
+
+def provider(address: str) -> str:
+    return "http://bench.load-lab:9000" if ON_AWS else f"http://{address}:30009"
 
 
 @dataclass
@@ -78,8 +94,7 @@ class Who:
     provider_keys: dict[str, str]  # provider: the pretend key
 
 
-def prepare() -> None:
-    """Our provider and its prices, and the gateway sends its calls there."""
+def install_provider() -> None:
     program = (HERE / "provider.py").read_text()
     made = kubectl(
         "create", "configmap", "bench", "-n", "pretend", f"--from-literal=provider.py={program}",
@@ -88,6 +103,12 @@ def prepare() -> None:
     kubectl("apply", "-f", "-", text=made)
     kubectl("apply", "-f", str(HERE / "provider.yaml"))
     kubectl("rollout", "status", "deployment/bench", "-n", "pretend", "--timeout", "2m")
+
+
+def prepare() -> None:
+    """Our provider and its prices, and the gateway sends its calls there."""
+    if not ON_AWS:  # there, load.sh did it
+        install_provider()
     prices = [{"provider": p, "model": m} for p in PROVIDERS for m in MODELS]
     add = """
         INSERT INTO prices (provider, model, starts_on, above_tokens, source,
@@ -128,7 +149,7 @@ FROM json_to_recordset(current_setting('lab.data')::json)
 def customers(number: int, cap: int = PLENTY, backups: dict[str, str] | None = None) -> list[Who]:
     """As the control API stores them: it has only the half of the key pair that locks."""
     path = "jsonpath={.data.LLM_GATEWAY_ENCRYPTION_KEY}"
-    half = kubectl("get", "secret", "llm-gateway-control", "-n", "llm-gateway", "-o", path)
+    half = kubectl("get", "secret", "llm-gateway-control", "-n", SPACE, "-o", path)
     public = public_key_from_text(base64.b64decode(half).decode())
     made, rows = [], []
     for _ in range(number):
@@ -179,7 +200,7 @@ def check_cap(people: list[Who], address: str) -> dict:
     """The reason for all of this. Three sums for each key: the cap, our books, and the provider's
     own bill. It ends the whole test if one of them is wrong."""
     books = sql(BOOKS, [who.workspace for who in people])
-    bills = httpx2.get(f"http://{address}:30009/bills", timeout=10).json()["bills"]
+    bills = httpx2.get(f"{provider(address)}/bills", timeout=10).json()["bills"]
     by_space = {who.workspace: who for who in people}
     total: Counter[str] = Counter()
     worst = 0.0
@@ -201,7 +222,8 @@ def check_cap(people: list[Who], address: str) -> dict:
         total["bill"] += bill["nanos"]
         total["billed_calls"] += bill["calls"]
     if wrong:
-        evidence = HERE / "results" / "WRONG.json"
+        RESULTS.mkdir(exist_ok=True)
+        evidence = RESULTS / "WRONG.json"
         evidence.write_text(json.dumps(wrong, indent=1))
         raise SystemExit(f"STOP: {wrong[0]}\nAll of it is in {evidence}")
     return {"holds": True, "keys": len(books), "highest_share_of_a_cap": round(worst, 4), **total}
@@ -355,9 +377,29 @@ PARTS = {
 }
 
 
+CLOCK = """
+print(open('/sys/fs/cgroup/memory.current').read(), open('/sys/fs/cgroup/cpu.stat').read())
+"""
+
+
+def copies_use() -> tuple[list[int], float]:
+    """MiB that each copy of the gateway uses now, and seconds of processor time of all so far."""
+    memory, seconds = [], 0.0
+    for name in [p["name"] for p in pods() if not p["stopping"]]:
+        words = kubectl(
+            "exec", "-n", SPACE, name, "--", "/usr/local/bin/python3.13", "-c", CLOCK
+        ).split()
+        memory.append(int(words[0]) // 2**20)
+        seconds += int(words[words.index("usage_usec") + 1]) / 1e6
+    return memory, seconds
+
+
 def processor() -> dict[str, float]:
     """Seconds of processor time that each part has used so far. Kind runs on this machine, so all
-    of them are ordinary programs in /proc."""
+    of them are ordinary programs in /proc. On AWS "whole machine" is the one of the load maker,
+    and the numbers of the database are in Amazon's own pages."""
+    if ON_AWS:
+        return {"gateway": copies_use()[1], "whole machine": this_machine()}
     used: dict[str, float] = dict.fromkeys(PARTS, 0.0)
     for folder in Path("/proc").iterdir():
         if not folder.name.isdigit():
@@ -369,9 +411,13 @@ def processor() -> dict[str, float]:
                     times = (folder / "stat").read_text().rpartition(")")[2].split()
                     used[part] += (int(times[11]) + int(times[12])) / os.sysconf("SC_CLK_TCK")
                     break
-    whole = [int(x) for x in Path("/proc/stat").read_text().splitlines()[0].split()[1:]]
-    used["whole machine"] = (sum(whole[:8]) - whole[3] - whole[4]) / os.sysconf("SC_CLK_TCK")
+    used["whole machine"] = this_machine()
     return used
+
+
+def this_machine() -> float:
+    whole = [int(x) for x in Path("/proc/stat").read_text().splitlines()[0].split()[1:]]
+    return (sum(whole[:8]) - whole[3] - whole[4]) / os.sysconf("SC_CLK_TCK")
 
 
 @contextlib.contextmanager
@@ -387,17 +433,26 @@ def measured_processor(into: dict):
     }
 
 
+MACHINE = (
+    "AWS Frankfurt: provider and load maker on one c7i.xlarge, gateway on three t3.large, database "
+    "db.t4g.small with a standby. Without CloudFront and load balancer"
+    if ON_AWS
+    else "Xeon 8488C, 4 processors (2 cores), 15.3 GiB; cluster, database, provider and load maker "
+    "all on this one machine"
+)
+
+
 def save(name: str, found: dict, timings: list[Ended] | None = None) -> None:
     about = {
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "commit": run("git", "rev-parse", "--short", "HEAD").strip(),
-        "machine": "Xeon 8488C, 4 processors (2 cores), 15.3 GiB; cluster, database, provider and "
-        "load maker all on this one machine",
+        "machine": MACHINE,
     }
     if timings is not None:
         names = list(Ended.__dataclass_fields__)
         found["each_call"] = {"columns": names, "rows": [list(asdict(e).values()) for e in timings]}
-    with (HERE / "results" / f"{name}.jsonl").open("a") as file:
+    RESULTS.mkdir(exist_ok=True)
+    with (RESULTS / f"{name}.jsonl").open("a") as file:
         file.write(json.dumps(about | found, separators=(",", ":")) + "\n")
 
 
@@ -409,17 +464,18 @@ def show(title: str, found: dict) -> None:
 
 
 def rollout(path: str) -> str:
-    return kubectl("get", "rollout", "gateway", "-n", "llm-gateway", "-o", f"jsonpath={{{path}}}")
+    return kubectl("get", "rollout", "gateway", "-n", SPACE, "-o", f"jsonpath={{{path}}}")
 
 
 def pods() -> list[dict]:
     found = json.loads(kubectl(
-        "get", "pods", "-n", "llm-gateway", "-o", "json",
+        "get", "pods", "-n", SPACE, "-o", "json",
         "-l", "app.kubernetes.io/component=gateway",
     ))  # fmt: skip
     return [
         {
             "name": p["metadata"]["name"],
+            "node": p["spec"].get("nodeName"),
             "stopping": "deletionTimestamp" in p["metadata"],
             "ready": any(
                 c["type"] == "Ready" and c["status"] == "True"

@@ -4,7 +4,9 @@
 of the [milestones](../product/milestones.md): show that the spending cap holds on real machines while things break,
 then remove everything. It is not a set-up for customers.
 
-*All outside facts and prices on this page were checked on 2026-12-31.*
+**The day itself, step by step: [aws-day.md](aws-day.md).** Some of its checks can take two weeks, so read it early.
+
+*All outside facts and prices on this page were checked on 2026-12-31, those marked on 2027-01-02.*
 
 ```mermaid
 flowchart LR
@@ -32,7 +34,7 @@ Once for an AWS account:
 
 1. **Ask AWS for more processors.** In Service Quotas, region Frankfurt (eu-central-1), look at
    [Running On-Demand Standard instances](https://console.aws.amazon.com/servicequotas/home/services/ec2/quotas/L-1216C47A).
-   We need 8. [The default is 5](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html), and an increase can take days.
+   We need 8, and 12 with the load test. [The default is 5](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html), and an increase can take days.
 2. Open AWS CloudShell in Frankfurt, signed in as an administrator but **not as the root user**. Then:
 
    ```bash
@@ -180,13 +182,25 @@ network, then once from another.
 - The list of what will be created, and the number of the AWS account, can be read by everybody in the logs of this public repository.
   Neither opens a door.
 
+- **In the first seconds of a new pod, the network rules do not hold yet.** AWS's network program sets them up beside the start of the pod, and until
+  then [everything is allowed](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html) (2027-01-02). Its strict way closes this, but then every pod of the cluster needs a rule, also AWS's own. Our
+  programs accept no call before they have started, so we leave it for the test.
+
+## What Terraform does not know
+
+Two scripts of the test day make things outside Terraform, because they live for an hour and the owner runs them without a change to the
+workflow: [`restore.sh`](../../deploy/aws/restore.sh) a second database, and [`load.sh`](../../experiments/cluster/aws/load.sh) one more machine. Both remove
+them again. If that fails or is forgotten, `remove.sh` finds them by name and removes them **first**: they use the network, and Terraform could not remove that before.
+
 ## If something goes wrong
 
 | What you see | Do this |
 |---|---|
 | `create` fails with `VcpuLimitExceeded` | Step 1 above |
+| `create` fails with something about the free tier | The account is on AWS's free plan: [change it](aws-day.md#two-weeks-before) |
+| `create` fails because the database class does not support the version | [Known doubt](aws-day.md#two-weeks-before): another `instance_class` in `deploy/terraform/database.tf` |
 | `create` fails in the middle | Start the whole workflow again, because its list is used up, or run the removal. Both know what is there already |
-| "Your account must be verified" from CloudFront | A new account: ask AWS support to verify it |
+| "Your account must be verified" from CloudFront | A new account: ask AWS support to verify it. Others waited [2 to 9 days](aws-day.md#two-weeks-before), so try it early. Meanwhile run the removal |
 | The removal fails and lists something | Run it once more. If it stays, delete it by hand in the console: it can cost money |
 | A KMS key "pending deletion" after the removal | Nothing. AWS waits at least [7 days](https://docs.aws.amazon.com/kms/latest/developerguide/deleting-keys.html) |
 | No copy of the gateway starts, and the log says `KMS did not open` or `KMS did not answer` | The first: identity or key. The second: the network rule for `169.254.170.23` or for the internet |

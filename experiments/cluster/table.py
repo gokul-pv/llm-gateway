@@ -1,6 +1,7 @@
 """Short tables of the raw results.
 
 uv run python -m experiments.cluster.table delay      # or steps, or streams
+LAB_ON_AWS=yes uv run python -m ...                     # those of AWS. Its database shows as 0
 """
 
 import json
@@ -8,14 +9,14 @@ import statistics
 import sys
 from collections import defaultdict
 
-from experiments.cluster.lab import HERE
+from experiments.cluster.lab import RESULTS
 
 
 def cell(each: list[float]) -> str:
     return f"{statistics.median(each):.1f} ({min(each):.1f} to {max(each):.1f})"
 
 
-rows = [json.loads(x) for x in (HERE / "results" / f"{sys.argv[1]}.jsonl").read_text().splitlines()]
+rows = [json.loads(x) for x in (RESULTS / f"{sys.argv[1]}.jsonl").read_text().splitlines()]
 groups = defaultdict(list)
 for row in rows:
     groups[(row["test"], row["copies"], row.get("stream", True), row["calls_per_second"])].append(
@@ -28,7 +29,7 @@ for (test, copies, stream, rate), found in groups.items():
     good = sum(n for f in found for how, n in f["how"].items() if how.endswith(": answered"))
     every = sum(n for f in found for n in f["how"].values())
     used = [
-        cell([f["processors_used"][part] for f in found])
+        cell([f["processors_used"].get(part, 0) for f in found])
         for part in ("gateway", "database", "whole machine")
     ]
     print(
