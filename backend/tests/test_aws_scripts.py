@@ -28,7 +28,7 @@ KEY = f"arn:aws:kms:eu-central-1:{ACCOUNT}:key/11111111-2222-3333-4444-555555555
 LOCKED = base64.b64encode(b"locked " * 20).decode()
 MASTER = json.dumps({"username": "llm_gateway_owner", "password": "planted/master?:#%"})
 
-type Answers = list[tuple[str, int, str]]
+type Answers = list[tuple[str, int, str | list[str]]]
 
 
 class Computer:
@@ -260,6 +260,154 @@ def test_a_blocked_removal_is_tidied_and_tried_once_more(computer):
     assert len(computer.calls("terraform destroy")) == 2
     assert computer.calls("aws ec2 delete-security-group --group-id sg-1")
     assert computer.calls("aws ec2 delete-network-interface --network-interface-id eni-1")
+
+
+COPY = "db-instance-id,Values=llm-gateway-restored"
+
+
+def test_what_terraform_does_not_know_goes_first(computer):
+    answers: Answers = [
+        ("starts_with", 0, "llm-gateway-restored"),
+        ("list-nodegroups", 0, "llm-gateway-load"),
+        # AWS refuses the first try, because it still makes the copy.
+        (COPY, 0, ["creating", "available", "deleting"]),
+        ("delete-db-instance", 255, ""),
+    ]
+    assert computer.run("remove.sh", answers).returncode == 0
+    order = [call["call"] for call in computer.calls()]
+    removed = [next(i for i, c in enumerate(order) if each in c) for each in (
+        "delete-nodegroup --cluster-name llm-gateway --nodegroup-name llm-gateway-load",
+        "delete-db-instance --db-instance-identifier llm-gateway-restored --skip-final-snapshot",
+        "wait nodegroup-deleted",
+        "wait db-instance-deleted",
+        "terraform destroy",
+    )]  # fmt: skip
+    assert removed == sorted(removed)
+    assert len(computer.calls("aws rds delete-db-instance")) == 2
+
+
+def test_terraform_still_removes_its_part_when_the_rest_stays(computer):
+    computer.run("remove.sh", [("starts_with", 255, "")])
+    assert computer.calls("terraform destroy")
+
+
+# --- restore.sh
+
+
+def books(now: int, calls: int = 3, nanos: int = 5_000, wrong: int = 0) -> str:
+    one = {
+        "tables": {"calls": [calls, f"fingerprint of {nanos}"]},
+        "settled_calls": calls,
+        "charged_nanos": str(nanos),
+        "spent_nanos": str(nanos),
+        "wrong_budgets": wrong,
+    }
+    return json.dumps({"now": now, "books": {"llm_gateway": one}})
+
+
+NOW = 1_800_000_000
+RESTORE: Answers = [
+    (COPY, 0, ["", "creating", "available", "available", "deleting", ""]),
+    ("LatestRestorableTime", 0, ["None", "2027-01-15T07:59:00+00:00", "2027-01-15T08:05:00+00:00"]),
+    ("VpcSecurityGroups", 0, "sg-1"),
+    ("PubliclyAccessible", 0, "copy.example.com\tFalse"),
+    ("get deployment control", 0, "ghcr.io/x/llm-gateway:1@sha256:0"),
+    ("get pod", 0, "Succeeded"),
+    ("logs books-1", 0, books(NOW)),
+    ("logs books-2", 0, books(NOW + 10)),
+    ("logs books-3", 0, books(NOW + 2000)),
+    ("logs books-4", 0, books(NOW + 2010, calls=4)),
+]
+DELETE = "aws rds delete-db-instance --db-instance-identifier llm-gateway-restored"
+
+
+def test_a_restored_copy_is_private_compared_and_removed(computer):
+    done = computer.run("restore.sh", RESTORE)
+    assert done.returncode == 0, done.stderr
+    (order,) = computer.calls("aws rds restore-db-instance-to-point-in-time")
+    for part in (
+        "--source-db-instance-identifier llm-gateway ",
+        "--target-db-instance-identifier llm-gateway-restored ",
+        "--restore-time 2027-01-15T08:00:05Z ",  # between the two looks
+        "--db-subnet-group-name llm-gateway ",
+        "--vpc-security-group-ids sg-1 ",
+        "--no-publicly-accessible ",
+        "--tags Key=Project,Value=llm-gateway ",
+    ):
+        assert part in order["call"]
+    assert len(computer.calls("aws rds describe-db-instances --db-instance-identifier llm-gateway "
+                              "--output text --query DBInstances[0].Latest")) == 3  # fmt: skip
+    pods = [
+        json.loads(call["input"]) for call in computer.calls("kubectl --namespace llm-gateway a")
+    ]
+    assert [pod["spec"]["containers"][0]["command"][-1] for pod in pods] == [
+        "", "", "copy.example.com", "",
+    ]  # fmt: skip
+    assert len(computer.calls(DELETE)) == 1
+    assert "The copy holds every row" in done.stdout and "The copy is gone." in done.stdout
+    assert "only in the real database: 1\n" in done.stdout
+
+
+@pytest.mark.parametrize(
+    ("broken", "says"),
+    [
+        (("restore-db-instance-to-point-in-time", 255, ""), ""),
+        (("PubliclyAccessible", 0, "copy.example.com\tTrue"), "public address"),
+        (("PubliclyAccessible", 255, ""), "public address"),
+        (("get pod books-3", 0, "Failed"), "could not be read"),
+        (("logs books-3", 0, books(NOW, nanos=5_001)), "NOT THE SAME"),
+        (("logs books-3", 255, ""), ""),
+    ],
+)
+def test_the_copy_goes_away_also_when_a_step_fails(computer, broken, says):
+    done = computer.run("restore.sh", [broken, *RESTORE])
+    assert done.returncode != 0
+    assert says in done.stderr
+    assert "holds every row" not in done.stdout
+    assert computer.calls(DELETE) and "The copy is gone." in done.stdout
+
+
+def test_the_removal_waits_until_aws_allows_it(computer):
+    answers: Answers = [
+        # The connection breaks, but AWS has the order and makes the copy. It refuses to delete it.
+        ("restore-db-instance-to-point-in-time", 255, ""),
+        (COPY, 0, ["", "creating", "creating", "available", "deleting", ""]),
+        ("delete-db-instance", 255, ""),
+    ]
+    done = computer.run("restore.sh", [*answers, *RESTORE])
+    assert done.returncode != 0
+    assert len(computer.calls(DELETE)) == 3 and "The copy is gone." in done.stdout
+
+
+def test_a_copy_that_stays_is_said_loudly(computer):
+    stays: Answers = [(COPY, 0, ["", "available"]), ("delete-db-instance", 255, "")]
+    done = computer.run("restore.sh", [*stays, *RESTORE])
+    assert done.returncode == 1
+    assert "STILL THERE AND COSTS MONEY" in done.stderr
+    assert "delete-db-instance --db-instance-identifier llm-gateway-restored" in done.stderr
+
+
+def test_a_forgotten_copy_goes_first(computer):
+    again: Answers = [(COPY, 0, ["available", "available", "", "creating", "available", "x", ""])]
+    done = computer.run("restore.sh", [*again, *RESTORE])
+    assert done.returncode == 0, done.stderr
+    calls = [call["call"] for call in computer.calls("aws rds")]
+    first = next(i for i, call in enumerate(calls) if call.startswith(DELETE))
+    assert first < next(i for i, call in enumerate(calls) if "restore-db-instance" in call)
+
+
+@pytest.mark.parametrize(
+    ("answer", "says"),
+    [
+        (("logs books-2", 0, books(NOW + 10, calls=4)), "Somebody is using the server"),
+        (("logs books-.", 0, books(NOW, calls=0)), "no call in the records"),
+        (("LatestRestorableTime", 0, "None"), "cannot restore that moment"),
+    ],
+)
+def test_nothing_is_restored_without_something_to_prove(computer, answer, says):
+    done = computer.run("restore.sh", [answer, *RESTORE])
+    assert (done.returncode, says in done.stderr) == (1, True)
+    assert not computer.calls("aws rds restore") and not computer.calls(DELETE)
 
 
 # --- versions
