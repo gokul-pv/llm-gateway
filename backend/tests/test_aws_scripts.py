@@ -450,10 +450,15 @@ def test_the_load_test_gets_nothing_of_the_product(computer):
     done = computer.run(LOAD, UP, args=("up",))
     assert done.returncode == 0, done.stderr
     secrets = load_secrets(computer)
-    owner = secrets["llm-gateway-owner"]
-    assert owner["LLM_GATEWAY_DATABASE_URL"] == (
-        "postgresql://llm_gateway_owner:planted%2Fmaster@db.example.com:5432/load_test?sslmode=require"
-    )
+    (made,) = computer.calls("kubectl --namespace llm-gateway exec")
+    administrator, password = made["input"].split()
+    assert administrator == OWNER
+    place = "@db.example.com:5432/load_test?sslmode=require"
+    owner = secrets["llm-gateway-owner"]["LLM_GATEWAY_DATABASE_URL"]
+    assert owner == f"postgresql://load_test_owner:{password}{place}"
+    # The administrator's password goes into that one program and nowhere else.
+    inputs = [call["input"] for call in computer.calls() if "planted" in call["input"]]
+    assert inputs == [made["input"]]
     gateway = load_settings(secrets["llm-gateway-gateway"], GatewaySettings)
     address = gateway.database_url.get_secret_value()
     assert re.fullmatch(
@@ -466,7 +471,7 @@ def test_the_load_test_gets_nothing_of_the_product(computer):
     assert private_key_from_text(private).public_key() == public
 
     seen = done.stdout + done.stderr + "".join(call["call"] for call in computer.calls())
-    for secret in ("planted", private, address):
+    for secret in ("planted", password, private, address):
         assert secret not in seen
     changes = [
         c["call"] for c in computer.calls("kubectl") if re.search("apply|delete|patch", c["call"])

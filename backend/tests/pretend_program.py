@@ -12,7 +12,7 @@ from pathlib import Path
 
 folder = Path(__file__).parent
 name, args = Path(sys.argv[0]).name, " ".join(sys.argv[1:])
-wants_input = "/dev/stdin" in args or args.endswith("--filename -")
+wants_input = "stdin" in args or args.endswith("--filename -")
 call = {"call": f"{name} {args}", "input": sys.stdin.read() if wants_input else ""}
 with (folder / "calls.jsonl").open("a+") as log:
     log.seek(0)

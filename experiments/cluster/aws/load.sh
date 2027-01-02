@@ -60,19 +60,24 @@ send() { # NAMESPACE NAME SETTING VALUE ...
   as_secret "${@:2}" | kubectl apply --server-side --namespace "$1" --filename - >/dev/null
 }
 secrets() {
-  local owner login place app pair private public
+  local administrator password place owner app pair private public
   [[ -z $(kubectl --namespace "$SPACE" get secret llm-gateway-gateway --ignore-not-found --output name) ]] || return 0
-  owner=$(kubectl --namespace "$NAME" get secret llm-gateway-owner --output json |
+  administrator=$(kubectl --namespace "$NAME" get secret llm-gateway-owner --output json |
     jq --raw-output '.data.LLM_GATEWAY_DATABASE_URL | @base64d')
-  login=${owner%@*} place=${owner##*@}
+  place=${administrator##*@}
   [[ $place == */llm_gateway* ]] || fail "The address of the database looks wrong."
+  password=$(openssl rand -hex 32)
+  # The administrator's password stays in the namespace of the product.
+  printf '%s\n' "$administrator" "$password" |
+    kubectl --namespace "$NAME" exec --stdin deployment/control -- /usr/local/bin/python3.13 -c "$(<"$HERE/database.py")"
   place=${place/\/llm_gateway//load_test}
+  owner="postgresql://load_test_owner:$password@$place"
   app="postgresql://load_test_app:$(openssl rand -hex 32)@$place"
   pair=$(openssl genpkey -algorithm X25519)
   private=$(printf '%s\n' "$pair" | openssl pkey -outform DER | tail -c 32 | base64 -w 0)
   public=$(printf '%s\n' "$pair" | openssl pkey -pubout -outform DER | tail -c 32 | base64 -w 0)
-  send "$LAB" llm-gateway-owner DATABASE_URL "$login@$place"
-  send "$SPACE" llm-gateway-owner DATABASE_URL "$login@$place" APP_DATABASE_URL "$app"
+  send "$LAB" llm-gateway-owner DATABASE_URL "$owner"
+  send "$SPACE" llm-gateway-owner DATABASE_URL "$owner" APP_DATABASE_URL "$app"
   send "$SPACE" llm-gateway-control DATABASE_URL "$app" ENCRYPTION_KEY "public-$public" \
     GITHUB_CLIENT_ID unused GITHUB_CLIENT_SECRET unused
   send "$SPACE" llm-gateway-gateway DATABASE_URL "$app" DECRYPTION_KEY "$private" # last: all are there
@@ -90,6 +95,7 @@ up() {
 
   echo "== one more machine, for the load maker and the pretend provider"
   more_machines
+  echo "== a database of its own"
   for space in "$SPACE" "$LAB"; do
     kubectl create namespace "$space" --dry-run=client --output yaml | kubectl apply --filename -
   done
@@ -98,11 +104,7 @@ up() {
   sed "s/COMMIT/$commit/" "$HERE/lab.yaml" | kubectl apply --filename - >/dev/null
   kubectl --namespace "$LAB" rollout status deployment/lab --timeout 8m
 
-  echo "== a second gateway, in a database of its own"
-  # shellcheck disable=SC2016 # the variable is one of the container
-  in_lab psql -- bash -euc 'there="${LLM_GATEWAY_DATABASE_URL/\/load_test//llm_gateway}"
-    [[ $(psql "$there" -qAtc "SELECT 1 FROM pg_database WHERE datname = '\''load_test'\''") == 1 ]] ||
-      psql "$there" -qc "CREATE DATABASE load_test"'
+  echo "== a second gateway"
   # The same version, and the same way to the database, as the product has.
   helm get values "$NAME" --namespace "$NAME" --all --output json |
     jq '{image: (.image | {repository, tag, digest}), databaseEgress}' >"$WORK/product.json"

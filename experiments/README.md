@@ -261,6 +261,19 @@ uv run python -m experiments.cluster.scaling
 uv run python -m experiments.cluster.leaked_key gateway-key   # decryption-key: last, it makes stored keys useless
 ```
 
+**On AWS: prepared, not run.** The same programs, started by [`cluster/aws/load.sh`](cluster/aws/load.sh) ([plan of the day](../docs/guides/aws-day.md#load)). What
+depended on the test cluster, and what stands for it there:
+
+| In the test cluster | On AWS |
+|---|---|
+| Everything on one machine | Load maker and pretend provider on a machine of their own, closed to all others |
+| The product's gateway, with an unsigned image | A second gateway beside the product: the signed image, its own database and key pair, and one file that is laid in |
+| Ports of the machine; `psql` in the database's pod | Names inside the cluster; `psql` in the load maker's pod |
+| Processor time of each part, read on the machine | Only the gateway's copies and the load machine. The database's is on Amazon's pages |
+| `restart` and `freeze` of Postgres | `failover`: the standby takes over |
+| One machine, so none can be lost | `machine`: one with a gateway goes away without a warning |
+| `updates`, `leaked_key` | Not there. The updates are a film of the day, with the product itself |
+
 **Method.** On 2027-01-01 on the development server: 4 processors (2 cores of a Xeon 8488C), 15.3 GiB, and **everything on this
 one machine**: cluster, database, pretend provider, monitoring and load maker. About 0.75 of the 4 processors was always
 used outside our view, by the platform that the server itself runs on. A real cluster has other numbers.
