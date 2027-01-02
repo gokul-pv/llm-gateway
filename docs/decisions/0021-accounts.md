@@ -29,7 +29,12 @@ customer from seeing another's rows if a query forgets its condition?
   against the owner of the tables, whom the rules do not limit ([script](../../experiments/cap/queries.py)).
 - **The caps still hold.** All attack tests now run with the programs' own database user.
 - **Deleting is quick:** an account with 500,000 calls took 0.3 seconds.
-- **Deleting during calls** works. If Postgres has to stop one of the two, the deletion is tried again.
+- **Deleting during calls** works. Until 2026-12-31 the two could wait for each other, because they lock the same
+  rows in another order. Postgres then stopped one of them (a deadlock): 20 times in 40 deletions with 12 busy
+  callers on a busy computer, and one deletion took longer than 5 seconds. Now the deletion first stops
+  new calls of this customer with a lock that belongs to no row (an advisory lock), then waits for those that are
+  just being settled: no deadlock in 25 deletions, the slowest took 0.06 seconds. If the same user changes a key at
+  that moment, Postgres can still stop the deletion. It is then tried again.
 
 ## What it costs us
 

@@ -36,7 +36,7 @@ on a cluster [while streams were running](../../experiments/README.md#failures).
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
 | One customer has 100 calls running in one gateway process | Refuses more until one ends | 429 `too_many_open_calls`; the library tries again | Tested |
 | A provider answers with something that we cannot read | Does not pass it on, because it can contain the key. Charges the full reservation | 502, or an error event in a stream that has begun | Tested |
-| An account is deleted while its calls run | Deletes it at once. Running calls go to their end without a record | The answer, or an error | Tested |
+| An account is deleted while its calls run | Stops new calls of this customer, waits for those that are just being settled, then deletes. Running calls go to their end without a record | The answer, or an error | Tested |
 | A provider key is removed, replaced or marked free while a call uses it | Finishes the call with the old key and charges it to the same budget | Nothing | Tested |
 | A key marked free becomes paid at the moment a call starts | Sends nothing. A free call that is already running stays free | 409 `provider_key_changed`; the library tries again | Tested |
 | A model has no known price | Refuses it on a paid key, until the user enters a price | An error naming the provider | Tested |

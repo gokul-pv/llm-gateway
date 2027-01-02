@@ -51,7 +51,8 @@ async def measure(url: str, ours: str, customers: list[Customer]) -> dict[str, l
             key = hash_gateway_key(who.gateway_key)
             app = await timed("find the app", pool.fetchrow(FIND_APP, key))
             await timed("find key and price", pool.fetch(FIND_ROUTE, who.workspace, *MODEL))
-            reserve = pool.fetchval(RESERVE, who.provider_key, 1000, app["id"], *MODEL, None)
+            values = (who.provider_key, 1000, app["id"], *MODEL, None, who.workspace)
+            reserve = pool.fetchval(RESERVE, *values)
             number = await timed("reserve", reserve)
             await timed("comparison: an empty query", pool.fetchval("SELECT 1"))
             nothing = [None] * 8

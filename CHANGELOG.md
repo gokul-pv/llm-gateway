@@ -81,6 +81,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 ### Fixed
 
 - The chart can be installed without monitoring.
+- Deleting an account while its calls run no longer makes the two wait for each other.
 - The models of NVIDIA are listed, on the page and for apps with a free key. They were missing because NVIDIA publishes no prices.
 - The bar of a cap no longer begins with a green dot.
 - When one copy of the gateway has all its connections to providers in use, a further call waits at most 10 seconds and not 300. It then gets a clear error and costs nothing.

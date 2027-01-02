@@ -170,7 +170,7 @@ Five rounds straight to a Postgres on the same machine, and three from a pod ins
 went over it. One key can do about 410 calls per second (401 to 416). Calls of one key wait for each other, and each waits twice for this disk, which needs about 1 ms.
 On the laptop it was 5,200; we did not look for the reason.
 
-**What does the repair of account deletions cost?** That repair (commit `9412656`, not merged) adds a lock to each reservation. Both versions took turns,
+**What does the repair of account deletions cost?** That [repair](../docs/decisions/0021-accounts.md) adds a lock to each reservation. Both versions took turns,
 with the same number of rounds. **Nothing that we can measure:**
 
 | p99 of reserving, in milliseconds | Without | With the repair |

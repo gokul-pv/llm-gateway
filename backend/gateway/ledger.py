@@ -24,6 +24,15 @@ log = logging.getLogger(__name__)
 
 DATABASE_LIMIT = 5.0  # seconds
 
+# Before the control API deletes an account, it stops new calls and waits for whoever is settling.
+# A starting call locks the budget and then the workspace, settling locks the call and then the
+# budget, and the deletion needs all of them. Without this they could wait for each other.
+# RESERVE and START_FREE hold the same lock together, before any row. Whoever wants it alone gets
+# it in turn, so new calls cannot keep the deletion waiting.
+STOP_NEW_CALLS = "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 0))"
+# A statement of its own, after the one above, so that it also sees the calls that began before it.
+WAIT_FOR_SETTLING = "SELECT id FROM calls WHERE workspace_id = $1 AND status IS NULL FOR UPDATE"
+
 # One statement, so the check and the reservation cannot be separated. Postgres locks the
 # budget row; a second call waits, then checks the updated numbers. The first call of a new month
 # empties the budget. A call that began to wait before midnight finds the new month and uses it.
@@ -35,6 +44,7 @@ WITH allowed AS (
         month = greatest(month, this_month())
     WHERE provider_key_id = $1 AND $2 <= cap_nanos
         - CASE WHEN month < this_month() THEN 0 ELSE spent_nanos + reserved_nanos END
+        AND (SELECT pg_advisory_xact_lock_shared(hashtextextended($7::uuid::text, 0))) IS NOT NULL
     RETURNING provider_key_id, workspace_id, month
 )
 INSERT INTO calls (
@@ -56,6 +66,7 @@ SELECT k.id, k.workspace_id, 0, $2, k.provider, (
 ), $4
 FROM provider_keys k
 WHERE k.id = $1 AND k.free AND k.encrypted_key IS NOT NULL
+    AND (SELECT pg_advisory_xact_lock_shared(hashtextextended($5::uuid::text, 0))) IS NOT NULL
 FOR SHARE OF k
 RETURNING id
 """
@@ -213,13 +224,15 @@ class Ledger:
         backup_of: UUID | None = None,
     ) -> UUID | None:
         return await self.pool.fetchval(
-            RESERVE, provider_key, amount, app.id, provider, model, backup_of
+            RESERVE, provider_key, amount, app.id, provider, model, backup_of, app.workspace
         )
 
     async def start_free(
         self, app: App, provider_key: UUID, model: str, backup_of: UUID | None = None
     ) -> UUID | None:
-        return await self.pool.fetchval(START_FREE, provider_key, app.id, model, backup_of)
+        return await self.pool.fetchval(
+            START_FREE, provider_key, app.id, model, backup_of, app.workspace
+        )
 
     async def refused(
         self, app: App, provider: str | None, model: str | None, status: int, delay_ms: int
