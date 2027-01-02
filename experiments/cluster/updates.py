@@ -21,6 +21,7 @@ from experiments.cluster.lab import (
     Load,
     check_cap,
     customers,
+    gateway,
     kubectl,
     node,
     outcomes,
@@ -95,7 +96,7 @@ def go(what: str, clock, seen: list) -> None:
 
 
 async def test(what: str, address: str, people: list, tight: list) -> tuple[Load, Load, list]:
-    url = f"http://{address}:30002/v1/chat/completions"
+    url = f"{gateway(address)}/v1/chat/completions"
     seen: list = []
     async with (
         Load(url, one_connection_each=True) as short,

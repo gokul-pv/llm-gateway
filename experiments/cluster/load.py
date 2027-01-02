@@ -19,8 +19,9 @@ from experiments.cluster.lab import (
     Load,
     Who,
     check_cap,
+    copies_use,
     customers,
-    kubectl,
+    gateway,
     measured_processor,
     node,
     outcomes,
@@ -28,6 +29,7 @@ from experiments.cluster.lab import (
     percentiles,
     pods,
     prepare,
+    provider,
     save,
     show,
 )
@@ -38,19 +40,6 @@ SMALL_CAP = 1_000_000  # worth about ten calls of this test
 
 def copies() -> int:
     return sum(p["ready"] and not p["stopping"] for p in pods())
-
-
-def memory() -> dict[str, int]:
-    """MiB that each copy of the gateway uses now, as Kubernetes counts it."""
-    names = [p["name"] for p in pods() if not p["stopping"]]
-    found = {}
-    for name in names:
-        text = kubectl(
-            "exec", "-n", "llm-gateway", name, "--", "/usr/local/bin/python3.13", "-c",
-            "print(open('/sys/fs/cgroup/memory.current').read())",
-        )  # fmt: skip
-        found[name] = int(text) // 2**20
-    return found
 
 
 async def at_rate(
@@ -84,7 +73,7 @@ async def ask_too_much(url: str, tight: Who, seconds: float) -> Load:
 def measure(
     address: str, people: list[Who], rate: float, seconds: float, model="quick", stream=True
 ) -> tuple[dict, Load]:
-    url = f"http://{address}:30002/v1/chat/completions"
+    url = f"{gateway(address)}/v1/chat/completions"
     tight = customers(1, cap=SMALL_CAP)
     found: dict = {"calls_per_second": rate, "customers": len(people), "copies": copies()}
 
@@ -95,7 +84,7 @@ def measure(
 
     with measured_processor(found):
         load, refused = uvloop.run(both())
-    found["memory_mib"] = list(memory().values())
+    found["memory_mib"] = copies_use()[0]
     found |= {
         "how": outcomes(load.ended),
         "most_open": load.most_open,
@@ -113,7 +102,7 @@ def delay() -> None:
     percentile."""
     address = node()
     people = customers(50)
-    straight = f"http://{address}:30009/v1/chat/completions"
+    straight = f"{provider(address)}/v1/chat/completions"
     for stream, rate in ((True, 20), (True, 50), (True, 100), (False, 50)):
         direct = uvloop.run(at_rate(straight, people, rate, 8, "quick", stream, direct=True))
         base = percentiles(own_time(direct.ended))

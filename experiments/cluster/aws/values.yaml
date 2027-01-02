@@ -1,0 +1,22 @@
+# The second gateway of the load test on AWS, in a namespace of its own. Everything that differs from the
+# product is in this folder. It starts the product's own signed image, with the network rules and the
+# check of the signature, and with one exception: kustomization.yaml adds a file that sends its calls
+# to a pretend provider.
+
+appUser: load_test_app # its own user, database and key pair, so it can read nothing of the product
+
+gateway:
+  app: pretend_gateway:app
+  env:
+    PRETEND_PROVIDER: http://bench.load-lab:9000
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: load-lab } } }]
+      ports: [{ port: 9000, protocol: TCP }]
+
+# Nobody signs in here. The chart only wants the two addresses.
+control:
+  publicUrl: https://load-test.example.com
+  gatewayUrl: https://load-test.example.com
+
+monitoring:
+  enabled: false # Prometheus and Grafana belong to the product

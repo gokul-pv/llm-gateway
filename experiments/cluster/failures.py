@@ -7,6 +7,11 @@
     uv run python -m experiments.cluster.failures provider    # silent, slow, cut, down; 6 minutes
     uv run python -m experiments.cluster.failures later       # 15 minutes after all of them
 
+On AWS, and only through aws/load.sh, which breaks the thing when this program says so:
+
+    failover        Postgres moves to its standby; 5 minutes
+    machine         a machine with a gateway is gone; 5 minutes
+
 The first four take about a minute. 40 streams of 45 seconds begin, then the failure comes. All the
 time 20 short calls arrive each second, and a customer with a small cap asks for too much.
 """
@@ -22,11 +27,13 @@ from dataclasses import asdict
 import uvloop
 
 from experiments.cluster.lab import (
+    SPACE,
     Ended,
     Load,
     Who,
     check_cap,
     customers,
+    gateway,
     kubectl,
     node,
     outcomes,
@@ -50,11 +57,11 @@ def first_copy() -> str:
 
 
 def kill() -> None:
-    kubectl("delete", "pod", first_copy(), "-n", "llm-gateway", "--force", "--grace-period=0")
+    kubectl("delete", "pod", first_copy(), "-n", SPACE, "--force", "--grace-period=0")
 
 
 def stop() -> None:
-    kubectl("delete", "pod", first_copy(), "-n", "llm-gateway", "--wait=false")
+    kubectl("delete", "pod", first_copy(), "-n", SPACE, "--wait=false")
 
 
 def restart() -> None:
@@ -72,6 +79,16 @@ def freeze() -> None:
         run("docker", "exec", NODE, "ctr", "-n", "k8s.io", "task", "resume", listed[0])
 
 
+def ask_for(what: str) -> Callable[[], None]:
+    """Only the owner's sign-in may do it, and that is in the shell that started this program."""
+
+    def ask() -> None:
+        on = next(p["node"] for p in pods() if p["ready"] and not p["stopping"])
+        print("BREAK", what, on if what == "machine" else "", flush=True)
+
+    return ask
+
+
 def remember(people: list[Who]) -> None:
     known = json.loads(REMEMBER.read_text()) if REMEMBER.exists() else []
     REMEMBER.parent.mkdir(exist_ok=True)
@@ -86,18 +103,20 @@ WHERE charged_nanos IS NULL AND workspace_id IN (
 
 
 async def during(
-    address: str, people: list[Who], tight: Who, failure: Callable[[], None]
+    address: str, people: list[Who], tight: Who, failure: Callable[[], None], seconds: int
 ) -> tuple[Load, dict]:
-    url = f"http://{address}:30002/v1/chat/completions"
+    url = f"{gateway(address)}/v1/chat/completions"
     async with Load(url, one_connection_each=True) as load:
         calls = [
             load.call(people[i % 10].gateway_key, "openai/long", at=i * 0.1) for i in range(40)
         ]
         calls += [
             load.call(people[10 + i % 10].gateway_key, "openai/quick", at=i / 20)
-            for i in range(50 * 20)
+            for i in range(seconds * 20)
         ]
-        calls += [load.call(tight.gateway_key, "openai/quick", at=i / 5) for i in range(50 * 5)]
+        calls += [
+            load.call(tight.gateway_key, "openai/quick", at=i / 5) for i in range(seconds * 5)
+        ]
 
         async def fail() -> dict:
             await asyncio.sleep(FAIL_AT)
@@ -119,10 +138,10 @@ def normal(e: Ended) -> bool:
     return e.how == "answered" or e.how.endswith("spending_cap_reached")
 
 
-def breaks(name: str, failure: Callable[[], None]) -> None:
+def breaks(name: str, failure: Callable[[], None], seconds: int = 50) -> None:
     address = node()
     people, tight = customers(20), customers(1, cap=SMALL_CAP)
-    load, when = uvloop.run(during(address, people, tight[0], failure))
+    load, when = uvloop.run(during(address, people, tight[0], failure, seconds))
     time.sleep(3)
     everybody = people + tight
     found = {
@@ -139,7 +158,7 @@ def breaks(name: str, failure: Callable[[], None]) -> None:
 
 
 async def provider_fails(address: str, people: list[Who], tight: Who) -> Load:
-    url = f"http://{address}:30002/v1/chat/completions"
+    url = f"{gateway(address)}/v1/chat/completions"
     plain, backed = people[:5], people[5:]
     async with Load(url, one_connection_each=True) as load:
         calls = []
@@ -216,6 +235,9 @@ if __name__ == "__main__":
     elif what == "provider":
         prepare()
         provider()
+    elif what in ("failover", "machine"):
+        prepare()
+        breaks(what, ask_for(what), seconds=270)
     else:
         prepare()
         breaks(what, {"kill": kill, "stop": stop, "restart": restart, "freeze": freeze}[what])

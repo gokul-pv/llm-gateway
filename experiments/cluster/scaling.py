@@ -14,9 +14,11 @@ from contextlib import suppress
 import uvloop
 
 from experiments.cluster.lab import (
+    SPACE,
     Load,
     check_cap,
     customers,
+    gateway,
     kubectl,
     node,
     outcomes,
@@ -46,7 +48,7 @@ async def watch(load: Load, seen: list[dict]) -> None:
 
 
 async def test(address: str, people: list, tight: list) -> tuple[Load, Load, list[dict]]:
-    url = f"http://{address}:30002/v1/chat/completions"
+    url = f"{gateway(address)}/v1/chat/completions"
     seen: list[dict] = []
     async with (
         Load(url, one_connection_each=True) as short,
@@ -77,7 +79,7 @@ def main() -> None:
     prepare()
     address = node()
     people, tight = customers(50), customers(1, cap=1_000_000)
-    hpa = json.loads(kubectl("get", "hpa", "gateway", "-n", "llm-gateway", "-o", "json"))["spec"]
+    hpa = json.loads(kubectl("get", "hpa", "gateway", "-n", SPACE, "-o", "json"))["spec"]
     short, streams, seen = uvloop.run(test(address, people, tight))
     counts = [s["ready"] for s in seen]
     found = {
