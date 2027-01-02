@@ -21,7 +21,7 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | 0.4 | Measure the delay of reserving in Postgres | Backend | S | Done on a laptop 2026-12-28: [raw results](../../experiments/cap/speed.json) saved, decision 4 updated |
 | 0.5 | GitHub repository with CI and branch protection | Platform | S | Done 2026-12-28: [a pull request with a failing test](https://github.com/gokul-pv/llm-gateway/pull/2) could not be merged, and nobody is on the list of people who may bypass the rules. A branch must also be up to date with `main` |
 | 0.6 | Prove the secret scan | Security | S | Done 2026-12-28: a commit with a planted fake key was blocked on the laptop, and the check failed in CI |
-| 0.7 | Repeat 0.4 on the development server | Platform | S | Raw results saved; decision 4 says whether 5 ms at p99 holds |
+| 0.7 | Repeat 0.4 on the development server | Platform | S | Done 2027-01-01: [results](../../experiments/README.md#the-same-in-the-finished-product). It holds, except for more than about 200 calls per second on one key. Raw results saved; decision 4 says whether 5 ms at p99 holds |
 
 ## M1. Login and safe keys
 
@@ -94,9 +94,9 @@ A milestone is finished when its checks pass in CI, its documents are updated an
 | # | Task | Role | Size | Check |
 |---|---|---|---|---|
 | 5.1 | Traces, metrics and logs with OpenTelemetry | Platform | M | One call can be followed from start to end, without its text. **Traces and numbers are built and tested** ([decision 25](../decisions/0025-telemetry.md)); logs stay as they are |
-| 5.2 | Load test of the full gateway | Platform | M | Under 10 ms added at p99, with encryption and database |
-| 5.3 | Find the breaking point | Platform | M | A written number: calls per second for one copy and for one key |
-| 5.4 | Break things on purpose | Platform | M | Every row of [failures](../architecture/failures.md) has a passing test |
+| 5.2 | Load test of the full gateway | Platform | M | Under 10 ms added at p99, with encryption and database. **Measured, not reached** on the development server, where everything shares four processors: p50 5 to 7 ms, p99 12 to 18 ms at 20 to 50 calls per second ([results](../../experiments/README.md#6-the-whole-gateway-in-a-cluster)). To repeat on separate machines |
+| 5.3 | Find the breaking point | Platform | M | A written number: calls per second for one copy and for one key. **Done 2027-01-01:** about 150 streams per second for one copy, whose processor is full first; about 410 for one key in the database ([results](../../experiments/README.md#breaking-point)) |
+| 5.4 | Break things on purpose | Platform | M | Every row of [failures](../architecture/failures.md) has a passing test. **Nearly:** tested, and in a cluster with running streams on 2027-01-01 ([results](../../experiments/README.md#failures)). Open: the 10 seconds to connect to a provider, and more than 1,000 open calls in one copy |
 | 5.5 | Alerts and what to do about them | Platform | S | Each alert is set off once on purpose. **Built** ([guide](../guides/alerts.md)). All five went off on purpose: two on the test cluster, three with the same programs in Docker |
 
 ## M6. Kubernetes and AWS
@@ -112,10 +112,10 @@ little memory. The load tests of M5 run there too.
 | 6.2 | Helm chart on a cluster on the development server | Platform | M | One command from an empty cluster to a first call. **Built and tested**: `make cluster` ([guide](../guides/cluster.md)) |
 | 6.3 | Network rules | Security | S | From inside the gateway, an internal address cannot be reached. **Built and tested** on the test cluster: `make cluster-check` |
 | 6.4 | AWS with Terraform | Platform | L | Created and removed again with one command each; cost written down. **Files written and tested with pretend programs, never run on AWS** ([guide](../guides/aws.md)). Check first there: the caller's address and the wait of 120 seconds |
-| 6.5 | Update and go back without downtime | Platform | M | Neither breaks a call during a load test, including long streams. **Built, and tested with few calls**: `make cluster-update`. The load test is open |
+| 6.5 | Update and go back without downtime | Platform | M | Neither breaks a call during a load test, including long streams. **Built and tested** on the test cluster on 2027-01-01: no stream broke in nine updates with streams of four minutes ([results](../../experiments/README.md#updates)). Not yet on several machines or behind a load balancer |
 | 6.6 | Restore a backup | Platform | S | Restored on a new database; time written down |
-| 6.7 | Signed releases without stored tokens | Security | M | An image that is not signed is refused. **Built and tested** on the test cluster. Our own signature exists only after the first merge |
-| 6.8 | Practise a leaked key | Security | S | Time from alarm to cancelled key is written down |
+| 6.7 | Signed releases without stored tokens | Security | M | An image that is not signed is refused. **Built and tested** on the test cluster. The image that GitHub signed for `05f985e` started there on 2027-01-01 |
+| 6.8 | Practise a leaked key | Security | S | Time from alarm to cancelled key is written down. **Done 2027-01-01** with pretend keys: 0.01 seconds for a gateway key, 13 seconds for the decryption key, without the time a person needs ([guide](../guides/leaked-keys.md)) |
 
 ## Order of work for the MVP
 

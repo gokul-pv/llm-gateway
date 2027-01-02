@@ -87,11 +87,14 @@ spec:
             {{- end }}
           envFrom:
             - secretRef: { name: llm-gateway-gateway }
+          {{- /* The cluster refuses an empty "env:" */}}
+          {{- if or .Values.gateway.env .Values.monitoring.enabled }}
           env:
             {{- range $name, $value := .Values.gateway.env }}
             - { name: {{ $name }}, value: {{ $value | quote }} }
             {{- end }}
             {{- include "telemetry-env" . | nindent 12 }}
+          {{- end }}
           resources: {{- toYaml .Values.gateway.resources | nindent 12 }}
           {{- include "probes" . | nindent 10 }}
           lifecycle:
