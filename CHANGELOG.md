@@ -64,6 +64,14 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 - Rate limits that a provider does not send, such as those of Gemini, can be entered on that page. It compares them with the calls through the gateway.
 - A Makefile with the common commands, which CI calls too.
 - A picture of which key does what, traced through one call.
+- A small container image for both programs, and a Helm chart for any Kubernetes cluster. One command starts a test cluster with pretend providers.
+- Images are scanned and signed after each merge. The cluster refuses any other image.
+- Optional numbers for Prometheus and a trace for each call, off by default. They hold no text, key or name.
+- The chart can bring Prometheus, Grafana and Jaeger, with a dashboard and five alerts.
+- A new version of the gateway is checked by its own numbers, and a bad one goes away by itself.
+- The gateway can let AWS KMS open its decryption key at the start.
+- Files to run on AWS for some hours and to remove everything again: Terraform, scripts, workflows and a guide. Not run on AWS yet.
+- Load and failure tests in the test cluster, with their raw results, and a guide for leaked keys.
 
 ### Changed
 
@@ -72,6 +80,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com) and
 
 ### Fixed
 
+- The chart can be installed without monitoring.
 - The models of NVIDIA are listed, on the page and for apps with a free key. They were missing because NVIDIA publishes no prices.
 - The bar of a cap no longer begins with a green dot.
 - On a phone, the page Backups was wider than the screen once there was a backup.

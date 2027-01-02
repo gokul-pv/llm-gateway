@@ -1,0 +1,10 @@
+# Only what the image needs. A new folder stays out until it is named here.
+*
+!backend
+!experiments/common
+!frontend
+!pyproject.toml
+!uv.lock
+**/node_modules
+**/dist
+**/__pycache__

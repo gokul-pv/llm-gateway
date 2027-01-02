@@ -1,0 +1,50 @@
+# Nothing in, nothing out, unless a rule below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: refuse-by-default
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- $internet := dict "to" (list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "100.64.0.0/10" "127.0.0.0/8" "169.254.0.0/16" "172.16.0.0/12" "192.168.0.0/16")))) "ports" (list (dict "port" 443 "protocol" "TCP")) }}
+{{- $dns := dict "to" (list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" "kube-system")) "podSelector" (dict "matchLabels" (dict "k8s-app" "kube-dns")))) "ports" (list (dict "port" 53 "protocol" "UDP") (dict "port" 53 "protocol" "TCP")) }}
+{{- $monitoring := list (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" .Values.monitoring.namespace))) }}
+{{- range $name, $port := dict "gateway" 8002 "control" 8001 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{- include "select" (list $ $name) | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: {{ $port }}, protocol: TCP }]
+    {{- if $.Values.monitoring.enabled }}
+    - from: {{- toYaml $monitoring | nindent 8 }}
+      ports: [{ port: 9464, protocol: TCP }]
+    {{- end }}
+  # The providers and GitHub have changing addresses on the internet, so we cannot name them here.
+  # Every internal address stays closed, also 169.254.169.254, where a cloud gives out passwords.
+  egress:
+    {{- toYaml (list $dns $internet) | nindent 4 }}
+    {{- with $.Values.databaseEgress }}{{ toYaml . | nindent 4 }}{{ end }}
+    {{- with (index $.Values $name).egress }}{{ toYaml . | nindent 4 }}{{ end }}
+    {{- if $.Values.monitoring.enabled }}
+    - to: {{- toYaml $monitoring | nindent 8 }}
+      ports: [{ port: 4318, protocol: TCP }]
+    {{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: migrate
+spec:
+  podSelector:
+    matchLabels: {{- include "select" (list . "migrate") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    {{- toYaml (list $dns) | nindent 4 }}
+    {{- with .Values.databaseEgress }}{{ toYaml . | nindent 4 }}{{ end }}

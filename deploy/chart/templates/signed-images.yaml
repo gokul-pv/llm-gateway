@@ -1,0 +1,46 @@
+{{- if .Values.signedImages.enabled }}
+# In our namespace only images start that this repository's own workflow built and signed on "main".
+# The signature names the workflow, so there is no key to steal. If Kyverno does not answer, nothing
+# new starts; what runs goes on.
+apiVersion: policies.kyverno.io/v1
+kind: NamespacedImageValidatingPolicy
+metadata:
+  name: only-our-signed-images
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration: { timeoutSeconds: 25 }
+  evaluation:
+    background: { enabled: false }
+  autogen: { podControllers: { controllers: [] } } # pods are enough: nothing runs without one
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+  {{- with .Values.signedImages.alsoAllowed }}
+  # Left out: a pod that has nothing but these images, in any version.
+  matchConditions:
+    - name: not-only-allowed-images
+      expression: >-
+        !(object.spec.containers + object.spec.?initContainers.orValue([]) +
+        object.spec.?ephemeralContainers.orValue([])).all(c,
+        {{ toJson . }}.exists(name, c.image.startsWith(name + ":")))
+  {{- end }}
+  matchImageReferences: [{ glob: "*" }]
+  attestors:
+    - name: ourWorkflow
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: {{ .Values.signedImages.workflow }}
+        ctlog: { url: https://rekor.sigstore.dev }
+  validations:
+    {{- range list "containers" "initContainers" "ephemeralContainers" }}
+    - message: this image was not signed by {{ $.Values.signedImages.workflow }}
+      expression: >-
+        images.{{ . }}.map(image, verifyImageSignatures(image, [attestors.ourWorkflow])).all(n, n > 0)
+    {{- end }}
+{{- end }}

@@ -1,11 +1,14 @@
 """What the running programs may do in the database.
 
-They use a database user of their own, which does not own the tables. A person makes that user,
-because users belong to the whole server and a database change must not touch those. See
+They use a database user of their own, which does not own the tables. A database change does not
+make that user, because users belong to the whole server. make_user is a step of its own. See
 docs/decisions/0014-gateway-keys-and-audit-log.md.
 """
 
+from urllib.parse import unquote, urlsplit
+
 import asyncpg
+from pydantic import SecretStr
 
 from backend.shared.service import TOO_POWERFUL
 
@@ -31,6 +34,27 @@ GRANT SELECT, INSERT, UPDATE (charged_nanos, model, status, delay_ms, total_ms, 
     tokens_limit) ON calls TO %1$I;
 GRANT EXECUTE ON FUNCTION delete_account TO %1$I;
 """
+
+
+async def make_user(url: str, user: str, app_url: SecretStr) -> None:
+    """Make the user of the programs if it is missing, with the password from their address. Another
+    password there replaces the old one."""
+    parts = urlsplit(app_url.get_secret_value())
+    if unquote(parts.username or "") != user or not parts.password:
+        raise ValueError(f"LLM_GATEWAY_APP_DATABASE_URL must name the user {user} and a password")
+    connection = await asyncpg.connect(url)
+    try:
+        found = await connection.fetchval("SELECT 1 FROM pg_roles WHERE rolname = $1", user)
+        # Like GRANT below, this takes no separate values. Postgres quotes the two itself.
+        command = await connection.fetchval(
+            "SELECT format($1, $2::text, $3::text)",
+            f"{'ALTER' if found else 'CREATE'} ROLE %I LOGIN PASSWORD %L",
+            user,
+            unquote(parts.password),
+        )
+        await connection.execute(command)
+    finally:
+        await connection.close()
 
 
 async def give_rights(url: str, user: str) -> None:

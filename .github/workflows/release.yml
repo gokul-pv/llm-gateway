@@ -1,0 +1,46 @@
+name: Release
+
+# Every merge becomes an image that a cluster can run: built, scanned, stored and signed. The name of
+# this file is part of the signature. Whoever renames it must also change signedImages.workflow in
+# deploy/chart/values.yaml.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false # a stored image without its signature would be of no use
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # to store the image
+      id-token: write # GitHub confirms to the signing service which workflow this is
+    env:
+      IMAGE: ghcr.io/gokul-pv/llm-gateway
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          ./deploy/tools.sh cosign trivy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: make image scan
+      - name: Store the image, then sign exactly what was stored
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }} # GitHub's own, for this run only
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag llm-gateway:dev "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          stored=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          cosign sign --yes "$stored"
+          cosign verify "$stored" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/heads/main" > /dev/null
+          echo "Signed: \`$stored\`" >> "$GITHUB_STEP_SUMMARY"

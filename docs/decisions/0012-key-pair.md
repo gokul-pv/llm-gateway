@@ -37,5 +37,5 @@ means locking all stored keys again, and there is no tool for that yet.
 
 ## What would change our mind
 
-Nothing before M6. Then decision 7 applies, and the service must not hold real customers' keys
+Nothing before M6. Then [decision 26](0026-kms-opens-the-key-once.md) applies, and the service must not hold real customers' keys
 without it.

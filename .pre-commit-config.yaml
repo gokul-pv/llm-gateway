@@ -10,6 +10,8 @@ repos:
       - id: check-merge-conflict
       - id: check-toml
       - id: check-yaml
+        exclude: ^deploy/chart/templates/ # templates, not YAML yet; "helm lint" reads them
+        args: [--allow-multiple-documents] # as Kubernetes writes them
       - id: detect-private-key
       # Recorded answers must keep every byte, also the line ends.
       - id: end-of-file-fixer

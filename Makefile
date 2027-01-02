@@ -16,7 +16,7 @@ GATEWAY_ENV ?= $(HOME)/.config/llm-gateway/gateway.settings
 # The database user of the programs. It must not own the tables.
 APP_USER ?= llm_gateway_app
 
-.PHONY: help setup check check-backend check-page test test-page build migrate dev control gateway
+.PHONY: help setup check check-backend check-page test test-page build migrate dev control gateway image scan cluster cluster-check cluster-update cluster-down
 
 help: ## List the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -58,3 +58,21 @@ control: ## Run only the control API and the web page, on port 8001
 
 gateway: ## Run only the gateway, on port 8002
 	uv run --env-file "$(GATEWAY_ENV)" uvicorn backend.gateway.app:app --port 8002
+
+image: ## Build the container image of both programs
+	docker build --file deploy/Dockerfile --target product --tag llm-gateway:dev .
+
+scan: ## Look for known serious problems in that image. One without a repair does not count
+	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln,secret llm-gateway:dev
+
+cluster: ## Only on the development server: a test cluster, from nothing to a first answer
+	./deploy/kind/up.sh
+
+cluster-check: ## In that cluster: network rules, unsigned images, no shell
+	./deploy/kind/check.sh
+
+cluster-update: ## In that cluster: a good and a bad new version while calls arrive. About 6 minutes
+	./deploy/kind/update.sh
+
+cluster-down: ## Remove the test cluster
+	kind delete cluster --name llm-gateway --kubeconfig "$(HOME)/.kube/kind-llm-gateway"

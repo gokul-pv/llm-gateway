@@ -1,0 +1,126 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gateway
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  labels: {{- include "labels" (list . "gateway") | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "select" (list . "gateway") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8002
+      targetPort: http
+      {{- with .Values.service.gatewayNodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+---
+# A Deployment that changes its copies step by step and goes back by itself.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: gateway
+  labels: {{- include "labels" (list . "gateway") | nindent 4 }}
+spec:
+  # No "replicas": the autoscaler below owns that number, and an update must not reset it.
+  # https://argo-rollouts.readthedocs.io/en/stable/features/hpa-support/ (checked 2026-12-31)
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 180
+  progressDeadlineAbort: true # a new version that never starts goes away again
+  selector:
+    matchLabels: {{- include "select" (list . "gateway") | nindent 6 }}
+  strategy:
+    canary:
+      # Without a traffic router, the share of calls is the share of copies: a quarter of four is one.
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        - setWeight: 25
+        {{- if .Values.monitoring.enabled }}
+        - analysis: &check
+            templates: [{ templateName: gateway-errors }]
+            args:
+              - name: revision
+                valueFrom: { podTemplateHashValue: Latest }
+        - setWeight: 50
+        - analysis: *check
+        {{- else }}
+        - pause: {} # nothing measures the new version, so a person decides
+        - setWeight: 50
+        - pause: { duration: 60s }
+        {{- end }}
+  template:
+    metadata:
+      labels: {{- include "labels" (list . "gateway") | nindent 8 }}
+    spec:
+      serviceAccountName: gateway
+      {{- include "pod-security" . | nindent 6 }}
+      # Longer than uvicorn waits, so that it can still settle the calls that it cuts off.
+      terminationGracePeriodSeconds: {{ add .Values.gateway.stopSeconds 30 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "select" (list . "gateway") | nindent 14 }}
+      containers:
+        - name: gateway
+          {{- include "container-security" . | nindent 10 }}
+          args:
+            - uvicorn
+            - {{ .Values.gateway.app }}
+            - --host=0.0.0.0
+            - --port=8002
+            - --no-access-log
+            - --no-proxy-headers
+            - --timeout-keep-alive={{ .Values.keepAliveSeconds }}
+            - --timeout-graceful-shutdown={{ .Values.gateway.stopSeconds }}
+          ports:
+            - { name: http, containerPort: 8002 }
+            {{- if .Values.monitoring.enabled }}
+            - { name: metrics, containerPort: 9464 }
+            {{- end }}
+          envFrom:
+            - secretRef: { name: llm-gateway-gateway }
+          {{- /* The cluster refuses an empty "env:" */}}
+          {{- if or .Values.gateway.env .Values.monitoring.enabled }}
+          env:
+            {{- range $name, $value := .Values.gateway.env }}
+            - { name: {{ $name }}, value: {{ $value | quote }} }
+            {{- end }}
+            {{- include "telemetry-env" . | nindent 12 }}
+          {{- end }}
+          resources: {{- toYaml .Values.gateway.resources | nindent 12 }}
+          {{- include "probes" . | nindent 10 }}
+          lifecycle:
+            # New calls still arrive until every node knows that this copy is going away.
+            preStop: { sleep: { seconds: 10 } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: gateway
+spec:
+  scaleTargetRef: { apiVersion: argoproj.io/v1alpha1, kind: Rollout, name: gateway }
+  minReplicas: {{ .Values.gateway.copies }}
+  maxReplicas: {{ .Values.gateway.mostCopies }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ .Values.gateway.cpuPercent }} }
+---
+# While machines are repaired or replaced, at most one copy may be missing.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "select" (list . "gateway") | nindent 6 }}

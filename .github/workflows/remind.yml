@@ -1,0 +1,30 @@
+name: Still running on AWS?
+
+# Fails while something was deployed and not removed. GitHub then sends its usual email about a failed
+# workflow. It compares only GitHub's own list of runs, so it needs no access to AWS.
+on:
+  schedule:
+    - cron: "41 */3 * * *"
+
+permissions: {}
+
+jobs:
+  remind:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          newest() { # "0" if there is none, which is older than every date
+            gh run list --workflow "$1" --limit 1 "${@:2}" --json createdAt --jq '.[0].createdAt // "0"'
+          }
+          deployed=$(newest deploy.yml)
+          removed=$(newest remove.yml --status success)
+          if [[ $deployed > $removed ]]; then
+            echo "::error::Deployed $deployed and not removed since. It costs money: run \"Remove from AWS\"."
+            exit 1
+          fi

@@ -53,7 +53,7 @@ class Settings(BaseModel):
             )
         return value
 
-    @field_validator("database_url")
+    @field_validator("database_url", "app_database_url", check_fields=False)
     @classmethod
     def is_postgres(cls, value: SecretStr) -> SecretStr:
         # Checked here, because the driver's own errors can print a part of the password.
@@ -66,6 +66,12 @@ class Settings(BaseModel):
         if parts.scheme != "postgresql" or parts.fragment or not database or "/" in database:
             raise ValueError(ADDRESS)
         return value
+
+
+class MigrationSettings(Settings):
+    """Only for backend/migrations/run.py, which works as the owner of the tables."""
+
+    app_database_url: SecretStr | None = None  # the programs' own, to make their user from it
 
 
 class ControlSettings(Settings):

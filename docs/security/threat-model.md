@@ -5,18 +5,18 @@ follows one key from the browser to the provider and asks at each step: who coul
 steal it, and what stops them?
 
 **Status: partly built.** The "Built in" column names the milestone. In the product and tested:
-steps 3 and 5, step 7 without the network rule, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8. Step 9 in part, see below.
+steps 3 and 5, step 7 with the network rule on a test cluster, the encryption of step 4, signing in (with a pretend GitHub), gateway keys, provider keys, the audit log, and step 8. Step 9 in part, see below.
 
 ## Step by step
 
 | # | Where the key is | Who could take it | What stops them | Built in |
 |---|---|---|---|---|
 | 1 | Typed into the web page | A malicious script on the page | Strict content security policy; no outside scripts; field is never filled again ([decision 22](../decisions/0022-the-web-page.md), built and tested in a browser) | M4 |
-| 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address | M1 |
+| 2 | On its way to us | Someone on the network | HTTPS only; key in the request body, never in the address. On AWS, HTTPS ends at CloudFront, and [the rest of the way](../guides/aws.md#what-is-not-as-good-as-it-should-be) is inside AWS | M1 |
 | 3 | In the control API's memory | Someone who breaks into it | Encrypted at once and dropped; the service cannot decrypt | M1 |
 | 4 | In the database and backups | Someone with a copy, for example through SQL injection | Encrypted; the key that opens them is not in the database | M1 |
 | 5 | Swapped between users in the database | Someone who can write to the database | Encryption is tied to the owner's id, so a moved key does not decrypt | M1 |
-| 6 | In the gateway's memory | Someone who breaks into the gateway | Each provider key is opened for one call and not kept. The key that opens them all is in memory the whole time; container without a shell, read-only and not root | M1, M6 |
+| 6 | In the gateway's memory | Someone who breaks into the gateway | Each provider key is opened for one call and not kept. The key that opens them all is in memory the whole time; container without a shell, read-only and not root (tested on the [test cluster](../guides/cluster.md)) | M1, M6 |
 | 7 | Sent to the provider | Someone who changes the address | Fixed list of addresses; no redirects; network rule on outgoing traffic | M2, M6 |
 | 8 | In logs, errors and traces | Anyone who can read logs | Special type that prints as `***`; headers never logged; traces get only fixed words, never an error's text; planted-key search in CI | M1 |
 | 9 | After the user deletes it, or the whole account | Someone with an old backup | Removed from the database; backups expire; the page advises cancelling it at the provider | M1 |
@@ -52,7 +52,7 @@ A stolen GitHub token from us could not touch anyone's code. We drop the token r
 is signed in. They go with the account ([decision 24](../decisions/0024-name-photo-and-theme.md)). In the database they are not encrypted.
 
 **Sign-ins:** one address may finish ten in a minute, because each makes us ask GitHub once. An attacker with
-many addresses can do more. **Still open:** a stolen session can delete the account. The page asks the user
+many addresses can do more. A forged address in `X-Forwarded-For` does not help ([how](../guides/aws.md#who-the-caller-is), **tested**). **Still open:** a stolen session can delete the account. The page asks the user
 to type a word first, but that does not stop a thief.
 
 **Step 8 so far:** a test puts a planted key into every field of every route of the control API, and

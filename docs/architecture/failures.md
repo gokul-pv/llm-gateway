@@ -3,7 +3,8 @@
 Rule: **when we are not sure that a call is allowed and affordable, we refuse it.**
 A refused call is annoying. An uncapped one can cost real money.
 
-"Tested" means in the product, against a pretend provider. "Experiment" means tested only there.
+"Tested" means in the product, against a pretend provider. The most important rows were also tried
+on a cluster [while streams were running](../../experiments/README.md#failures). "Experiment" means tested only there.
 
 | What fails | What the gateway does | What the caller sees | Status |
 |---|---|---|---|
@@ -28,6 +29,8 @@ A refused call is annoying. An uncapped one can cost real money.
 | The month changes while a call runs | The call counts in the month in which it started. The new month begins at zero | Nothing | Tested |
 | No connection to the provider | Releases the reservation, because nothing was sent | 502, or 504 after 10 seconds | Tested for 502 |
 | Provider is slow | Gives up after a time limit for each phase: 10 seconds to connect, 300 seconds of silence. Charges the full reservation | 504, or an error event in a stream that has begun | Tested for silence; the limit to connect is built, not tested |
+| On AWS: an answer without streaming is silent for more than 120 seconds | CloudFront cuts it. The gateway goes on and charges the real cost ([details](../guides/aws.md#a-silent-call-is-cut-after-120-seconds)) | 504 from CloudFront. OpenAI's library tries again, and each try costs money | From AWS's documents, not tested |
+| One copy has 1,000 calls open at providers | Further calls wait for a free connection, up to 300 seconds, with their money reserved. Probably too long: connecting has 10 seconds | Silence, then the answer, or 504 | Found in a [load test](../../experiments/README.md#breaking-point), not repaired |
 | A request is larger than 2 MiB | Stops reading. Counts while reading, because a caller can leave out or falsify the size | 413 | Tested |
 | A request does not arrive within 30 seconds | Closes the connection, so that slow callers cannot use them all up | 408 | Tested |
 | Caller stays connected but stops reading a stream | After 60 seconds, closes the provider call and charges the full reservation | An answer without an end | Tested |
@@ -38,13 +41,13 @@ A refused call is annoying. An uncapped one can cost real money.
 | A key marked free becomes paid at the moment a call starts | Sends nothing. A free call that is already running stays free | 409 `provider_key_changed`; the library tries again | Tested |
 | A model has no known price | Refuses it on a paid key, until the user enters a price | An error naming the provider | Tested |
 | Nobody takes the traces, or the port for numbers is taken | Drops what does not fit in memory, or goes on without numbers | Nothing | Tested |
-| A new version is being rolled out | Old copies take no new calls and finish open ones | Nothing | Planned, M6 |
+| A new version is being rolled out | Old copies take no new calls and get 10 minutes to finish open ones ([how](../decisions/0027-how-a-new-version-goes-out.md)) | Nothing | Tested on a cluster: no stream of four minutes broke in nine updates |
 
 ## Two details that are easy to miss
 
 **Silence can break a stream.** A model may think for a long time without sending
-anything. AWS's load balancer closes a connection after 60 silent seconds by default
-([idle timeout](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html),
+anything. On AWS, CloudFront closes the connection after 120 silent seconds, and the load balancer
+after 310. We set both; the load balancer's default is 60 ([idle timeout](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-load-balancer-attributes.html),
 checked 2026-12-28). The gateway sends a small comment line every 15 seconds.
 Clients ignore these.
 
