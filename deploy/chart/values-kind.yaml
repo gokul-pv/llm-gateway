@@ -40,3 +40,7 @@ service:
 # The image is built on this computer, so nobody signed it. Every other image still needs it.
 signedImages:
   alsoAllowed: [docker.io/library/llm-gateway-pretend]
+
+# With it, Prometheus judges a new version. See docs/guides/cluster.md.
+monitoring:
+  enabled: true

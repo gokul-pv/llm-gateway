@@ -1,0 +1,15 @@
+{{- /* Puts the addresses of our pods into the load balancer that Terraform made. Its two groups come
+from "terraform output chart_values". The AWS Load Balancer Controller does the work. */}}
+{{- range $name, $group := (.Values.aws).targetGroups }}
+---
+apiVersion: elbv2.k8s.aws/v1beta1
+kind: TargetGroupBinding
+metadata:
+  name: {{ $name }}
+spec:
+  targetGroupARN: {{ $group }}
+  targetType: ip
+  serviceRef:
+    name: {{ $name }}
+    port: http
+{{- end }}

@@ -1,0 +1,30 @@
+# The provider of experiments/cluster, beside the one that "make cluster" starts. lab.py puts
+# provider.py into the ConfigMap. The port 30009 is open on the cluster's own address only.
+apiVersion: v1
+kind: Service
+metadata: { name: bench, namespace: pretend }
+spec:
+  type: NodePort
+  selector: { app: bench }
+  ports: [{ port: 9000, nodePort: 30009 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: bench, namespace: pretend }
+spec:
+  strategy: { type: Recreate } # its bill is in its memory
+  selector: { matchLabels: { app: bench } }
+  template:
+    metadata: { labels: { app: bench } }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: bench
+          image: docker.io/library/llm-gateway-pretend:dev
+          args: [uvicorn, "provider:app", --app-dir=/bench, --host=0.0.0.0, --port=9000, --no-access-log, --log-level=critical, --lifespan=off, --timeout-keep-alive=120]
+          readinessProbe: { tcpSocket: { port: 9000 }, periodSeconds: 2 }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 1Gi }
+          volumeMounts: [{ name: program, mountPath: /bench }]
+      volumes: [{ name: program, configMap: { name: bench } }]

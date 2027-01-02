@@ -9,13 +9,13 @@ called an ADR (architecture decision record).
 | [1](0001-two-services.md) | Split login and forwarding into two services | Agent (Claude) | Accepted |
 | [2](0002-python-backend.md) | Python with FastAPI and Starlette | Human (project owner) chose Python; the agent chose the libraries | Accepted |
 | [3](0003-direct-http-calls.md) | Call providers directly over HTTP | Agent (Claude) | Accepted |
-| [4](0004-postgres-before-redis.md) | Keep budgets in Postgres and leave Redis out at first | Agent (Claude) | Accepted; the cap is proven on Postgres, the speed is open at p99 |
+| [4](0004-postgres-before-redis.md) | Keep budgets in Postgres and leave Redis out at first | Agent (Claude) | Accepted; the cap is proven on Postgres, and the speed is enough up to about 200 calls per second on one key |
 | [5](0005-openai-format-only.md) | Apps always use OpenAI's format | Human (project owner); the agent interpreted the details | Accepted |
 | [6](0006-refuse-when-unsure.md) | Refuse a call when the cap cannot be checked | Agent (Claude) | Accepted |
 | [7](0007-envelope-encryption.md) | Encrypt each provider key with its own data key | Agent (Claude) | Replaced by [26](0026-kms-opens-the-key-once.md) before it was built |
 | [8](0008-github-login.md) | Sign in with GitHub, without access to code | Human (project owner) chose GitHub; the agent chose the details | Accepted; built, tested with a pretend GitHub; the real one works |
 | [9](0009-react-frontend.md) | React, TypeScript and Vite for the web page | Agent (Claude) | Accepted, not built |
-| [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted; the chart is built, AWS is not |
+| [10](0010-kubernetes-on-aws.md) | Kubernetes with Helm; AWS set up with Terraform | Human (project owner) asked for AWS and Kubernetes; the agent chose the tools | Accepted; the chart is built, the files for AWS are written |
 | [11](0011-failover.md) | Switch to another provider only when the user allowed it | Human (project owner) asked for failover; the agent chose the rules | Accepted; built and tested |
 | [12](0012-key-pair.md) | Lock provider keys with a key pair until there is a cloud key service | Agent (Claude) | Accepted; built and tested |
 | [13](0013-login-details.md) | Login details: one day, a short public list, the attempt in a cookie | Agent (Claude) | Accepted; built, tested with a pretend GitHub; the real one works |

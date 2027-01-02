@@ -1,0 +1,35 @@
+name: Remove from AWS
+
+# Deletes everything that deploy.yml made, with all data, and fails if something is left.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: aws
+
+jobs:
+  remove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    environment: aws # waits for the owner's approval
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT }}:role/github-llm-gateway-deploy
+          aws-region: eu-central-1
+          role-duration-seconds: 7200
+      - name: Get the tools and Terraform's state
+        env:
+          BUCKET: llm-gateway-state-${{ vars.AWS_ACCOUNT }}
+        run: |
+          deploy/aws/tools.sh "$RUNNER_TEMP/tools"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/tools/terraform" -chdir=deploy/terraform init -input=false -backend-config="bucket=$BUCKET"
+      - run: deploy/aws/remove.sh

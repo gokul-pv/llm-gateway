@@ -1,0 +1,9 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.monitoring.namespace }}
+  labels:
+    # Kubernetes itself refuses a pod here that wants more rights than it needs.
+    pod-security.kubernetes.io/enforce: restricted
+{{- end }}

@@ -9,7 +9,8 @@ image:
 #   llm-gateway-owner    LLM_GATEWAY_DATABASE_URL (owner of the tables), only for the migration
 #   llm-gateway-control  LLM_GATEWAY_DATABASE_URL and the five settings of the control API that
 #                        are not set below
-#   llm-gateway-gateway  LLM_GATEWAY_DATABASE_URL and LLM_GATEWAY_DECRYPTION_KEY
+#   llm-gateway-gateway  LLM_GATEWAY_DATABASE_URL and LLM_GATEWAY_DECRYPTION_KEY. On AWS the
+#                        locked key instead: LLM_GATEWAY_LOCKED_DECRYPTION_KEY, LLM_GATEWAY_KMS_KEY
 
 appUser: llm_gateway_app # the programs' database user. It must exist and not own the tables
 
@@ -59,3 +60,18 @@ signedImages:
 monitoring:
   enabled: false
   namespace: monitoring
+  # Fixed by version and by content. Each was at least 7 days old when we chose it.
+  images:
+    prometheus: prom/prometheus:v3.17.0-distroless@sha256:da69494562e9fa47571082e3f58f1441f39c5056095f374105ba71480a32245e
+    grafana: grafana/grafana:13.4.1-distroless@sha256:f7c88e29d25c4fa73c4fdce494830fa7141a7ade75d1afcb03df277590eddf4c
+    jaeger: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+  resources:
+    prometheus:
+      requests: { cpu: 50m, memory: 100Mi }
+      limits: { memory: 256Mi }
+    grafana:
+      requests: { cpu: 50m, memory: 150Mi }
+      limits: { memory: 384Mi }
+    jaeger:
+      requests: { cpu: 25m, memory: 50Mi }
+      limits: { memory: 256Mi }

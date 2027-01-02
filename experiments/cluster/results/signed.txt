@@ -1,0 +1,13 @@
+image of 05f985e168a3698e101a096d2e16065d87f783a6: sha256:6826b2516b512b331a839a3bea73c2ac70ceafdaa854fb1c6de32d93039243eb
+signatures by our own workflow: 1
+the signed image runs after 14 seconds:
+POD                        STATE       IMAGE
+control-787875d59c-hmgvz   Running     ghcr.io/gokul-pv/llm-gateway@sha256:6826b2516b512b331a839a3bea73c2ac70ceafdaa854fb1c6de32d93039243eb
+gateway-78b4f9cf86-flgnj   Running     ghcr.io/gokul-pv/llm-gateway@sha256:6826b2516b512b331a839a3bea73c2ac70ceafdaa854fb1c6de32d93039243eb
+migrate-jxk9g              Succeeded   ghcr.io/gokul-pv/llm-gateway@sha256:6826b2516b512b331a839a3bea73c2ac70ceafdaa854fb1c6de32d93039243eb
+its control API says: {"status":"ok"}
+its gateway says: {"status":"ok"}
+what nobody signed, in the same namespace:
+  refused: docker.io/library/llm-gateway-pretend:dev
+  refused: gcr.io/distroless/cc-debian13:nonroot
+  refused: ghcr.io/aquasecurity/trivy:0.77.0
